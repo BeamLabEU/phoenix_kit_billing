@@ -30,7 +30,9 @@ defmodule PhoenixKitBilling.ProviderRefunds do
 
   ## Idempotency
 
-  - Every provider call carries an idempotency key (Stripe's `Idempotency-Key`):
+  - Every provider call carries an idempotency key (Stripe's `Idempotency-Key`,
+    PayPal's `PayPal-Request-Id`; EveryPay's API takes none, so a retry there after
+    a lost answer is a second refund, which its report then books):
     `:idempotency_key` with the payment's uuid appended, or by default one made of
     the payment, the refunds already recorded against it and the amount. A retry
     made before the first is in the ledger - two concurrent clicks, a crash
@@ -44,6 +46,9 @@ defmodule PhoenixKitBilling.ProviderRefunds do
     the invoice lock. A refund id already in the ledger is not booked again, and
     neither is a part the provider's refund webhook booked first (the webhook
     reconciles the charge's running total, so whichever lands second adds nothing).
+    A refund Stripe answers a retry with (`Idempotent-Replayed`) was made before the
+    retry, perhaps booked by the webhook in between: it is booked up to the charge's
+    running total, read back from Stripe.
 
   ## Results
 
@@ -275,7 +280,12 @@ defmodule PhoenixKitBilling.ProviderRefunds do
   defp plan(_invoice, _payments, :invalid), do: {:error, :invalid_amount}
 
   defp plan(invoice, payments, nil) do
-    {:ok, allocate(payments, invoice.paid_amount)}
+    # Nothing paid (refunded by hand already) while a payment still looks
+    # refundable: there is nothing to give back, not a refund of nothing.
+    case allocate(payments, invoice.paid_amount || Decimal.new(0)) do
+      [] -> {:error, :already_refunded}
+      plan -> {:ok, plan}
+    end
   end
 
   defp plan(invoice, payments, %Decimal{} = amount) do
@@ -412,6 +422,8 @@ defmodule PhoenixKitBilling.ProviderRefunds do
     reference = refund.provider_refund_id || refund.id
     refund_id = unless reference in payment_ids(payment), do: reference
     payment_data = payment.provider_data || %{}
+    # Read before the lock: a provider call never runs under the invoice lock.
+    provider_total = replayed_refund_total(refund, payment, invoice.currency)
 
     ledger_attrs = %{
       payment_method: payment.payment_method,
@@ -435,7 +447,9 @@ defmodule PhoenixKitBilling.ProviderRefunds do
       Billing.record_provider_refund(
         invoice,
         ledger_attrs,
-        fn locked -> unbooked_part(locked, payment, refund_id, previous_refunds, refunded) end,
+        fn locked ->
+          unbooked_part(locked, payment, refund_id, previous_refunds, refunded, provider_total)
+        end,
         admin_user
       )
 
@@ -459,23 +473,94 @@ defmodule PhoenixKitBilling.ProviderRefunds do
   end
 
   # Under the invoice lock: nothing when this refund id is booked already, else
-  # what the ledger lacks of it - a webhook may have booked it (without the id)
-  # since `before` was read.
-  defp unbooked_part(locked, payment, refund_id, previous_refunds, refunded) do
+  # what the ledger lacks of it.
+  #
+  # A new refund: what a webhook booked (without the id) since `before` was read
+  # overlaps it.
+  #
+  # A refund the provider answered a retry with (the key was used before, the
+  # first answer was lost): it was made before this attempt, so a webhook may have
+  # booked it before `before` was read, and the overlap above cannot see that. It
+  # is booked up to the payment's running total instead, the rule the refund
+  # webhook books by, so whichever of the two lands second adds nothing. A total
+  # read before a concurrent refund books too little at worst, and that refund's
+  # own webhook books the rest.
+  defp unbooked_part(locked, payment, refund_id, previous_refunds, refunded, provider_total) do
     refunds = refund_rows(locked.uuid)
 
     if Billing.refund_id_recorded?(locked, refund_id) do
       {:error, :already_recorded}
     else
       missing =
-        payment
-        |> unidentified_webhook_amount(previous_refunds)
-        |> Decimal.add(refunded)
-        |> Decimal.sub(unidentified_webhook_amount(payment, refunds))
-        |> Decimal.min(refunded)
+        case provider_total do
+          {:ok, total} ->
+            total
+            |> Decimal.sub(booked_on_payment(payment, refunds))
+            |> Decimal.min(refunded)
+
+          :unknown ->
+            payment
+            |> unidentified_webhook_amount(previous_refunds)
+            |> Decimal.add(refunded)
+            |> Decimal.sub(unidentified_webhook_amount(payment, refunds))
+            |> Decimal.min(refunded)
+        end
 
       if Decimal.positive?(missing), do: {:ok, missing}, else: {:error, :already_recorded}
     end
+  end
+
+  # For a replayed refund only, the provider's running total of refunds on the
+  # payment, in the invoice's currency; else (or unreadable, another currency)
+  # `:unknown`. A new refund is not booked by the total: a total that has not
+  # caught up with it yet would book nothing for money that left.
+  defp replayed_refund_total(
+         %RefundResult{metadata: %{"idempotent_replayed" => true}},
+         payment,
+         currency
+       ),
+       do: provider_refunded_total(payment, currency)
+
+  defp replayed_refund_total(_refund, _payment, _currency), do: :unknown
+
+  defp provider_refunded_total(%Transaction{provider_transaction_id: id} = payment, currency)
+       when is_binary(id) and is_binary(currency) do
+    with {:ok, %{amount_refunded_total: total, currency: code}}
+         when is_integer(total) and is_binary(code) <-
+           Providers.refunded_total(payment.payment_method, id),
+         true <- String.upcase(code) == String.upcase(currency),
+         {:ok, amount} <- MinorUnits.from_minor_units(total, currency) do
+      {:ok, amount}
+    else
+      _ -> :unknown
+    end
+  end
+
+  defp provider_refunded_total(_payment, _currency), do: :unknown
+
+  # What the ledger holds against the payment's running total, counted as the
+  # refund webhook counts it (`WebhookProcessor`): every refund of its method that
+  # names it or names no payment (one recorded by hand), less those put back.
+  defp booked_on_payment(payment, refunds) do
+    ids = payment_ids(payment)
+
+    refunds
+    |> Enum.filter(fn refund ->
+      data = refund.provider_data || %{}
+
+      refund.payment_method == payment.payment_method and not reversed?(data) and
+        (names_payment?(data, ids, payment.uuid) or names_no_payment?(data))
+    end)
+    |> Enum.reduce(Decimal.new(0), fn refund, sum ->
+      Decimal.add(sum, Decimal.abs(refund.amount))
+    end)
+  end
+
+  defp names_no_payment?(data) do
+    Enum.all?(
+      ["refunded_transaction_uuid", "charge_id", "payment_intent_id"],
+      &is_nil(data[&1])
+    )
   end
 
   # Only an unidentified webhook row can overlap this refund. A different

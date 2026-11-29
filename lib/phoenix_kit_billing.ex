@@ -3676,12 +3676,7 @@ defmodule PhoenixKitBilling do
         insert_numbered_invoice(build, config, source, guard)
 
       {:error, :currency_too_precise} ->
-        {:error,
-         Ecto.Changeset.add_error(
-           %{draft | action: :insert},
-           :currency,
-           "has more than two decimal places, which billing's amounts cannot hold"
-         )}
+        {:error, too_precise_currency_error(%{draft | action: :insert})}
     end
   end
 
@@ -3913,7 +3908,8 @@ defmodule PhoenixKitBilling do
   Returns `{:ok, invoice}`, `{:error, :invoice_not_editable}`,
   `{:error, :invoice_trashed}` for an invoice in the trash,
   `{:error, :order_trashed}` when the edit moves it onto an order in the trash,
-  `{:error, :invoice_not_found}` or `{:error, changeset}`. Refusals are
+  `{:error, :invoice_not_found}` or `{:error, changeset}` (also for a currency
+  with more than two decimal places, as `create_invoice/2` refuses it). Refusals are
   returned, not rolled back, so a transaction of the caller's stays usable.
   """
   def update_invoice(%Invoice{} = invoice, attrs) do
@@ -3936,12 +3932,39 @@ defmodule PhoenixKitBilling do
       changeset = Invoice.changeset(locked, attrs)
 
       # Before the counter is touched: a refusal has written nothing.
-      with :ok <- ensure_relinked_order_takes_invoice(changeset) do
+      with :ok <- ensure_relinked_order_takes_invoice(changeset),
+           {:ok, changeset} <- ensure_ledger_currency(changeset) do
         update_numbered_locked(changeset, invoice_number: "invoice", receipt_number: "receipt")
       end
     else
       {:error, :invoice_not_editable}
     end
+  end
+
+  # A draft moved to a currency the ledger cannot hold is refused as a new invoice
+  # in it is (`check_ledger_currency/1`).
+  defp ensure_ledger_currency(changeset) do
+    case Ecto.Changeset.get_change(changeset, :currency) do
+      nil ->
+        {:ok, changeset}
+
+      code ->
+        case check_ledger_currency(code) do
+          :ok ->
+            {:ok, changeset}
+
+          {:error, :currency_too_precise} ->
+            {:error, too_precise_currency_error(%{changeset | action: :update})}
+        end
+    end
+  end
+
+  defp too_precise_currency_error(changeset) do
+    Ecto.Changeset.add_error(
+      changeset,
+      :currency,
+      "has more than two decimal places, which billing's amounts cannot hold"
+    )
   end
 
   # An edit that moves the invoice onto another order is held to the rule for a
@@ -6414,8 +6437,9 @@ defmodule PhoenixKitBilling do
       {:ok, transaction} = Billing.record_refund(invoice, %{amount: "50.00", description: "Partial refund"}, admin)
 
   Returns `{:ok, transaction}`, `{:error, :invalid_amount}` for an amount that
-  is not positive, or `{:error, :exceeds_paid_amount}` when the amount is more
-  than the invoice has been paid. The bound is checked on the invoice struct
+  is not positive, `{:error, :already_recorded}` when `:provider_transaction_id`
+  names a refund the invoice already holds, or `{:error, :exceeds_paid_amount}`
+  when the amount is more than the invoice has been paid. The bound is checked on the invoice struct
   first and again on the invoice row under lock, so a stale `invoice` cannot
   refund more than is currently paid.
 

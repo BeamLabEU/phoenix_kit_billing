@@ -211,12 +211,16 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
 
     case Billing.refund_at_provider(invoice, attrs, current_scope) do
       {:ok, results} ->
-        Enum.each(results, fn %{refund: refund, transaction: transaction} ->
+        # A refund already in the ledger (the webhook booked it first, or a retry
+        # got the same refund back) was logged when it was booked.
+        results
+        |> Enum.filter(&match?(%{transaction: %{}}, &1))
+        |> Enum.each(fn %{refund: refund, transaction: transaction} ->
           Activity.log("billing.refund_recorded",
             actor_uuid: actor_uuid(socket),
             actor_role: actor_role(socket),
             resource_type: "transaction",
-            resource_uuid: transaction && transaction.uuid,
+            resource_uuid: transaction.uuid,
             metadata: %{
               "invoice_number" => invoice.invoice_number,
               "amount" => to_string(refund.amount),

@@ -189,6 +189,10 @@ defmodule PhoenixKitBilling.Invoice do
   # input can neither forge them nor wipe them. A new invoice has none; a stored
   # one keeps what it has.
   @billing_owned_metadata ["void", "pay_link_generation", "voided_by_refund", "refund_failures"]
+  # An atom key is cast as it is and stored under its string: dropped as well, or
+  # `%{voided_by_refund: ...}` would forge the trail on a new invoice.
+  @billing_owned_metadata_keys @billing_owned_metadata ++
+                                 Enum.map(@billing_owned_metadata, &String.to_atom/1)
 
   defp keep_void_trail(changeset) do
     case fetch_change(changeset, :metadata) do
@@ -206,7 +210,7 @@ defmodule PhoenixKitBilling.Invoice do
         put_change(
           changeset,
           :metadata,
-          metadata |> Map.drop(@billing_owned_metadata) |> Map.merge(kept)
+          metadata |> Map.drop(@billing_owned_metadata_keys) |> Map.merge(kept)
         )
 
       _ ->

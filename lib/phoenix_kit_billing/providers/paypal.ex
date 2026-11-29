@@ -345,8 +345,18 @@ defmodule PhoenixKitBilling.Providers.PayPal do
           %{note_to_payer: note}
       end
 
-    request(:post, "/v2/payments/captures/#{capture_id}/refund", token, body)
+    request(:post, "/v2/payments/captures/#{capture_id}/refund", token, body,
+      request_id: request_id_for(opts[:idempotency_key])
+    )
   end
+
+  # PayPal answers a repeated `PayPal-Request-Id` with the refund it already made,
+  # so a retry after a lost answer does not refund twice. The caller's key is
+  # hashed: PayPal caps the header at 108 characters.
+  defp request_id_for(key) when is_binary(key) and key != "",
+    do: "pkb_" <> Base.url_encode64(:crypto.hash(:sha256, key), padding: false)
+
+  defp request_id_for(_key), do: nil
 
   defp verify_webhook_via_api(token, payload, headers) when is_map(headers) do
     webhook_id = Settings.get_setting("billing_paypal_webhook_id", "")
@@ -507,13 +517,13 @@ defmodule PhoenixKitBilling.Providers.PayPal do
   # HTTP Helpers
   # ============================================
 
-  defp request(method, path, token, body \\ nil) do
+  defp request(method, path, token, body \\ nil, request_opts \\ []) do
     url = "#{base_url()}#{path}"
 
     headers = [
       {"Authorization", "Bearer #{token}"},
       {"Content-Type", "application/json"},
-      {"PayPal-Request-Id", generate_request_id()}
+      {"PayPal-Request-Id", request_opts[:request_id] || generate_request_id()}
     ]
 
     opts =

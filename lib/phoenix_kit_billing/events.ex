@@ -60,7 +60,7 @@ defmodule PhoenixKitBilling.Events do
   end
 
   @doc """
-  Subscribes to the events of ONE invoice, on `phoenix_kit:billing:invoice:<uuid>`.
+  Subscribes to the events of ONE invoice, on `phoenix_kit:billing:invoices:invoice:<uuid>`.
 
   Every invoice event (`:invoice_created`, `:invoice_sent`, `:invoice_paid`,
   `:invoice_voided`, `:invoice_trashed`, `:invoice_restored`) and every

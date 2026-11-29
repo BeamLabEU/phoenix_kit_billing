@@ -451,10 +451,10 @@ defmodule PhoenixKitBilling.Providers.Stripe do
   def create_refund(provider_transaction_id, amount, opts) do
     with {:ok, config} <- ensure_configured(),
          {:ok, params} <- build_refund_params(provider_transaction_id, amount, opts) do
-      case stripe_request(:post, "/refunds", params, config, idempotency_headers(opts)) do
+      case stripe_response(:post, "/refunds", params, config, idempotency_headers(opts)) do
         {:ok,
          %{"id" => id, "amount" => amount_cents, "currency" => currency, "status" => status} =
-             refund} ->
+             refund, response} ->
           with {:ok, refunded_amount} <- MinorUnits.from_minor_units(amount_cents, currency) do
             {:ok,
              %RefundResult{
@@ -466,13 +466,17 @@ defmodule PhoenixKitBilling.Providers.Stripe do
                  %{
                    "charge_id" => refund["charge"],
                    "payment_intent_id" => refund["payment_intent"],
-                   "currency" => currency
+                   "currency" => currency,
+                   # Stripe answered the idempotency key with a refund an earlier
+                   # request made (`ProviderRefunds` books it against the charge's
+                   # running total).
+                   "idempotent_replayed" => replayed?(response)
                  }
                  |> Map.reject(fn {_key, value} -> is_nil(value) end)
              }}
           end
 
-        {:ok, unexpected} ->
+        {:ok, unexpected, _response} ->
           Logger.error("Stripe refund response missing an expected field: #{inspect(unexpected)}")
           {:error, :unexpected_response}
 
@@ -485,6 +489,9 @@ defmodule PhoenixKitBilling.Providers.Stripe do
       end
     end
   end
+
+  defp replayed?(response),
+    do: Req.Response.get_header(response, "idempotent-replayed") == ["true"]
 
   defp build_refund_params(provider_transaction_id, amount, opts) do
     with {:ok, params} <-
@@ -651,6 +658,14 @@ defmodule PhoenixKitBilling.Providers.Stripe do
   end
 
   defp stripe_request(method, path, body, config, extra_headers \\ []) do
+    case stripe_response(method, path, body, config, extra_headers) do
+      {:ok, response_body, _response} -> {:ok, response_body}
+      error -> error
+    end
+  end
+
+  # `stripe_request/5` with the response, for a caller that reads a header.
+  defp stripe_response(method, path, body, config, extra_headers) do
     url = "https://api.stripe.com/v1#{path}"
 
     headers =
@@ -679,8 +694,8 @@ defmodule PhoenixKitBilling.Providers.Stripe do
     request = request_opts |> Keyword.merge(extra_opts) |> Req.new()
 
     case Req.request(request) do
-      {:ok, %{status: status, body: response_body}} when status in 200..299 ->
-        {:ok, response_body}
+      {:ok, %{status: status, body: response_body} = response} when status in 200..299 ->
+        {:ok, response_body, response}
 
       {:ok, %{status: _status, body: %{"error" => error}}} ->
         {:error, error}

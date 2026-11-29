@@ -8,6 +8,8 @@ defmodule PhoenixKitBilling.GuestInvoicesTest do
   use PhoenixKitBilling.LiveCase, async: false
   use Oban.Testing, repo: PhoenixKitBilling.Test.Repo
 
+  import ExUnit.CaptureLog
+
   alias PhoenixKit.PubSub.Manager
   alias PhoenixKit.Settings
   alias PhoenixKitBilling, as: Billing
@@ -158,6 +160,7 @@ defmodule PhoenixKitBilling.GuestInvoicesTest do
       {:ok, _} = Billing.update_invoice(draft, %{metadata: %{"note" => "x"}})
       {:ok, _} = Billing.update_invoice(draft, %{metadata: %{"pay_link_generation" => 0}})
       {:ok, _} = Billing.update_invoice(draft, %{metadata: nil})
+      {:ok, _} = Billing.update_invoice(draft, %{metadata: %{pay_link_generation: 0}})
 
       {:ok, invoice, _} = Billing.send_invoice(Repo.get!(Invoice, draft.uuid), send_email: false)
       assert Billing.get_invoice_by_pay_token(old_token) == nil
@@ -318,6 +321,53 @@ defmodule PhoenixKitBilling.GuestInvoicesTest do
       {:ok, view, _html} = live(conn, "/billing/pay/" <> InvoiceLinks.token(invoice))
 
       assert render_click(view, "pay", %{"provider" => "paypal"}) =~ "not available"
+      refute_received {:stripe, _, _}
+    end
+
+    test "what the provider answered with a refusal is logged, not shown", %{conn: conn} do
+      invoice = guest_invoice!()
+      {:ok, view, _html} = live(conn, "/billing/pay/" <> InvoiceLinks.token(invoice))
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        conn
+        |> Plug.Conn.put_status(401)
+        |> Req.Test.json(%{
+          "error" => %{
+            "message" => "Invalid API Key provided: sk_live_****abcd",
+            "request_log_url" => "https://dashboard.stripe.test/logs/req_1"
+          }
+        })
+      end)
+
+      log =
+        capture_log(fn ->
+          html = view |> element("button", "Stripe") |> render_click()
+          assert html =~ "could not be started"
+          refute html =~ "sk_live"
+          refute html =~ "request_log_url"
+        end)
+
+      assert log =~ invoice.invoice_number
+    end
+
+    test "a link revoked while the page is open stops showing the invoice", %{conn: conn} do
+      invoice = guest_invoice!()
+      {:ok, view, _html} = live(conn, "/billing/pay/" <> InvoiceLinks.token(invoice))
+      {:ok, _} = Billing.revoke_invoice_pay_links(invoice)
+
+      html = render_click(view, "pay", %{"provider" => "stripe"})
+
+      assert html =~ "invalid or has expired"
+      refute html =~ invoice.invoice_number
+      refute has_element?(view, "button", "Stripe")
+      refute_received {:stripe, _, _}
+    end
+
+    test "a pay event without a provider is ignored", %{conn: conn} do
+      invoice = guest_invoice!()
+      {:ok, view, _html} = live(conn, "/billing/pay/" <> InvoiceLinks.token(invoice))
+
+      assert render_click(view, "pay", %{}) =~ invoice.invoice_number
       refute_received {:stripe, _, _}
     end
   end

@@ -5669,6 +5669,11 @@ msgstr ""
 msgid "This link is invalid or has expired."
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/guest_invoice.ex
+#, elixir-autogen, elixir-format
+msgid "The payment could not be started. Please try again later."
+msgstr ""
+
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:68
 #, elixir-autogen, elixir-format
 msgid "This payment method is not available."

@@ -28,15 +28,21 @@ defmodule PhoenixKitBilling.OrderPaymentTest do
 
     counter = :counters.new(1, [])
 
-    Req.Test.stub(__MODULE__, fn conn ->
-      :counters.add(counter, 1, 1)
-      n = :counters.get(counter, 1)
+    Req.Test.stub(__MODULE__, fn
+      # A void closes the invoice's open session: Stripe answers it expired. Not a
+      # session opened, so not counted.
+      %{request_path: "/v1/checkout/sessions/" <> _} = conn ->
+        Req.Test.json(conn, %{"object" => "checkout.session", "status" => "expired"})
 
-      Req.Test.json(conn, %{
-        "id" => "cs_test_#{n}",
-        "url" => "https://checkout.stripe.test/#{n}",
-        "expires_at" => System.os_time(:second) + 86_400
-      })
+      conn ->
+        :counters.add(counter, 1, 1)
+        n = :counters.get(counter, 1)
+
+        Req.Test.json(conn, %{
+          "id" => "cs_test_#{n}",
+          "url" => "https://checkout.stripe.test/#{n}",
+          "expires_at" => System.os_time(:second) + 86_400
+        })
     end)
 
     stripe = option!("stripe", %{type: "online", provider: "stripe", active: true})

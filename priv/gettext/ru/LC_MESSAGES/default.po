@@ -5684,6 +5684,11 @@ msgstr "Этот счёт аннулирован и не может быть о�
 msgid "This link is invalid or has expired."
 msgstr "Эта ссылка недействительна или устарела."
 
+#: lib/phoenix_kit_billing/web/guest_invoice.ex
+#, elixir-autogen, elixir-format
+msgid "The payment could not be started. Please try again later."
+msgstr "Не удалось начать оплату. Пожалуйста, попробуйте позже."
+
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:68
 #, elixir-autogen, elixir-format
 msgid "This payment method is not available."

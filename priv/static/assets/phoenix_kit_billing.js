@@ -40,7 +40,10 @@
     var copy = closest(event.target, "[data-pkb-copy]");
 
     if (copy && window.navigator && window.navigator.clipboard) {
-      window.navigator.clipboard.writeText(copy.getAttribute("data-pkb-copy"));
+      var done = window.navigator.clipboard.writeText(copy.getAttribute("data-pkb-copy"));
+
+      // Refused (no focus, no permission): nothing to report, and no unhandled rejection.
+      if (done && typeof done.catch === "function") done.catch(function () {});
     }
   });
 })();

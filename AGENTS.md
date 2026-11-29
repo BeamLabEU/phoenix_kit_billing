@@ -299,7 +299,10 @@ payments (newest first, each up to what it took less the refunds recorded agains
 it) with an idempotency key, then books the refund under its own id with
 `refunded_transaction_uuid`, `charge_id` and `payment_intent_id` in
 `provider_data`, through `record_provider_refund/4` under the invoice lock. What
-the webhook's running total already booked is not booked again, and vice versa.
+the webhook's running total already booked is not booked again, and vice versa; a
+refund Stripe answers a retried key with (`Idempotent-Replayed`) is booked up to the
+charge's running total (`refunded_total/1`), since the webhook may have booked it
+between the attempts. PayPal gets the key as `PayPal-Request-Id`; EveryPay takes none.
 The admin refund dialog takes this path for a provider method with a payment on
 the invoice, unless "Already refunded at the provider - only record it" is ticked.
 A refund that names no payment (recorded by hand) counts once, through

@@ -38,6 +38,8 @@ defmodule PhoenixKitBilling.InvoiceLinks do
 
   import Ecto.Query, only: [from: 2]
 
+  require Logger
+
   @salt "phoenix_kit_billing:invoice_link"
   @generation_key "pay_link_generation"
   @default_max_age 60 * 60 * 24 * 180
@@ -125,8 +127,24 @@ defmodule PhoenixKitBilling.InvoiceLinks do
   end
 
   defp secret do
-    usable(Application.get_env(:phoenix_kit_billing, :invoice_link_secret)) ||
-      endpoint_secret()
+    case Application.get_env(:phoenix_kit_billing, :invoice_link_secret) do
+      nil ->
+        endpoint_secret()
+
+      configured ->
+        usable(configured) || unusable_secret()
+    end
+  end
+
+  # A configured secret that is too short is not used: say so, or rotating it to
+  # revoke every link would quietly do nothing.
+  defp unusable_secret do
+    Logger.warning(
+      "[Billing] :invoice_link_secret is set but shorter than 32 bytes; invoice links " <>
+        "are signed with the endpoint's secret_key_base instead"
+    )
+
+    endpoint_secret()
   end
 
   defp endpoint_secret do

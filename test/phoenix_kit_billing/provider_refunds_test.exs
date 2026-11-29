@@ -422,6 +422,27 @@ defmodule PhoenixKitBilling.ProviderRefundsTest do
       assert {:error, %Ecto.Changeset{errors: [currency: _]}} =
                Billing.create_invoice(fixture_user(), %{total: Decimal.new("5"), currency: "EUR"})
     end
+
+    test "is refused for a draft moved to it" do
+      {:ok, _usd} =
+        Billing.create_currency(%{
+          code: "USD",
+          name: "US Dollar",
+          symbol: "$",
+          exchange_rate: "1.1"
+        })
+
+      {:ok, draft} =
+        Billing.create_invoice(fixture_user(), %{total: Decimal.new("5"), currency: "USD"})
+
+      {:ok, _} =
+        Billing.update_currency(Billing.get_currency_by_code("EUR"), %{decimal_places: 3})
+
+      assert {:error, %Ecto.Changeset{errors: [currency: _]}} =
+               Billing.update_invoice(draft, %{currency: "EUR"})
+
+      assert Repo.get!(Invoice, draft.uuid).currency == "USD"
+    end
   end
 
   describe "idempotency" do
@@ -478,6 +499,76 @@ defmodule PhoenixKitBilling.ProviderRefundsTest do
 
       assert length(refunds(invoice)) == 2
       assert Decimal.equal?(Repo.get!(Invoice, invoice.uuid).paid_amount, "10.00")
+    end
+
+    # Stripe as it answers a key it has seen: the refund an earlier request made,
+    # marked `Idempotent-Replayed`, and the charge's running total.
+    defp stub_replayed_refund(refunded_cents) do
+      test_pid = self()
+
+      Req.Test.stub(__MODULE__, fn
+        %{method: "GET"} = conn ->
+          send(test_pid, :total_read)
+
+          Req.Test.json(conn, %{
+            "id" => "pi_123",
+            "object" => "payment_intent",
+            "latest_charge" => %{
+              "id" => "ch_1",
+              "object" => "charge",
+              "amount_refunded" => refunded_cents,
+              "currency" => "eur"
+            }
+          })
+
+        conn ->
+          {:ok, body, conn} = Plug.Conn.read_body(conn)
+          params = URI.decode_query(body)
+
+          conn
+          |> Plug.Conn.put_resp_header("idempotent-replayed", "true")
+          |> Req.Test.json(%{
+            "id" => "re_first",
+            "object" => "refund",
+            "amount" => String.to_integer(params["amount"]),
+            "currency" => "eur",
+            "status" => "succeeded",
+            "charge" => "ch_1",
+            "payment_intent" => "pi_123"
+          })
+      end)
+    end
+
+    test "a retry after a lost answer, with the webhook booked between, is not doubled" do
+      invoice = paid_invoice()
+
+      # The dialog's first attempt made the refund at Stripe but its answer was lost;
+      # charge.refunded then booked it (without the refund id). The retry under the
+      # same key gets that refund back, and Stripe's total says nothing is missing.
+      capture_log(fn -> deliver(charge_refunded(1000)) end)
+      assert [_webhook_row] = refunds(invoice)
+      stub_replayed_refund(1000)
+
+      assert {:ok, [%{transaction: nil}]} =
+               Billing.refund_at_provider(Repo.get!(Invoice, invoice.uuid), %{
+                 amount: "10.00",
+                 idempotency_key: "dialog-1"
+               })
+
+      assert_received :total_read
+      assert [_only] = refunds(invoice)
+      assert Decimal.equal?(Repo.get!(Invoice, invoice.uuid).paid_amount, Decimal.new("20.00"))
+    end
+
+    test "a replayed refund nothing booked yet is booked once" do
+      invoice = paid_invoice()
+      stub_replayed_refund(1000)
+
+      assert {:ok, [%{transaction: %Transaction{} = booked}]} =
+               Billing.refund_at_provider(invoice, %{amount: "10.00", idempotency_key: "dialog-2"})
+
+      assert Decimal.equal?(booked.amount, Decimal.new("-10.00"))
+      assert booked.provider_transaction_id == "re_first"
     end
 
     test "a webhook that books the refund while the call is in flight is not doubled" do

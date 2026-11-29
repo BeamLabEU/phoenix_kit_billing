@@ -14,6 +14,8 @@ defmodule PhoenixKitBilling.Web.GuestInvoice do
   use Phoenix.LiveView
   use Gettext, backend: PhoenixKitBilling.Gettext
 
+  require Logger
+
   import PhoenixKitBilling.Web.Components.CurrencyDisplay
   import PhoenixKitBilling.Web.Components.InvoiceStatusBadge
 
@@ -46,11 +48,32 @@ defmodule PhoenixKitBilling.Web.GuestInvoice do
   end
 
   @impl true
-  def handle_event("pay", %{"provider" => name}, socket) do
-    # Re-read through the token: the invoice may have been paid or voided since.
-    with %Invoice{} = invoice <- InvoiceLinks.invoice_from_token(socket.assigns.token),
-         provider when not is_nil(provider) <- find_provider(name),
-         true <- payable?(invoice) || :not_payable do
+  def handle_event("pay", %{"provider" => name}, socket) when is_binary(name) do
+    # Re-read through the token: the invoice may have been paid or voided since,
+    # and the link revoked or expired.
+    case InvoiceLinks.invoice_from_token(socket.assigns.token) do
+      %Invoice{} = invoice ->
+        pay(socket, invoice, find_provider(name), name)
+
+      nil ->
+        {:noreply,
+         socket
+         |> assign(invoice: nil, providers: [])
+         |> put_flash(:error, gettext("This link is invalid or has expired."))}
+    end
+  end
+
+  def handle_event("pay", _params, socket), do: {:noreply, socket}
+
+  defp pay(socket, invoice, nil, _name) do
+    {:noreply,
+     socket
+     |> assign(:invoice, invoice)
+     |> put_flash(:error, gettext("This payment method is not available."))}
+  end
+
+  defp pay(socket, invoice, provider, name) do
+    if payable?(invoice) do
       back = Routes.base_url() <> Paths.invoice_pay(socket.assigns.token)
 
       case Billing.create_checkout_session(invoice, provider,
@@ -62,18 +85,31 @@ defmodule PhoenixKitBilling.Web.GuestInvoice do
 
         {:error, reason} ->
           {:noreply,
-           socket |> assign(:invoice, invoice) |> put_flash(:error, Errors.message(reason))}
+           socket
+           |> assign(:invoice, invoice)
+           |> put_flash(:error, checkout_error(invoice, provider, reason))}
       end
     else
-      nil ->
-        {:noreply, put_flash(socket, :error, gettext("This payment method is not available."))}
-
-      _ ->
-        {:noreply,
-         socket
-         |> assign(:invoice, InvoiceLinks.invoice_from_token(socket.assigns.token))
-         |> put_flash(:error, Errors.message(:invoice_not_payable))}
+      {:noreply,
+       socket
+       |> assign(:invoice, invoice)
+       |> put_flash(:error, Errors.message(:invoice_not_payable))}
     end
+  end
+
+  # The visitor holds nothing but a link: a refusal billing names (an atom) is
+  # shown, while what a provider or a changeset answered (API messages, request
+  # log URLs, field errors) goes to the log only.
+  defp checkout_error(_invoice, _provider, reason) when is_atom(reason),
+    do: Errors.message(reason)
+
+  defp checkout_error(invoice, provider, reason) do
+    Logger.error(
+      "[Billing] #{provider} checkout for invoice #{invoice.invoice_number} could not be " <>
+        "started from its payment link: #{inspect(reason)}"
+    )
+
+    gettext("The payment could not be started. Please try again later.")
   end
 
   @impl true

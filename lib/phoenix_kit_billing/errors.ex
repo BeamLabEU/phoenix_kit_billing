@@ -130,6 +130,9 @@ defmodule PhoenixKitBilling.Errors do
   def message(:already_paid), do: gettext("This has already been paid.")
   def message(:already_refunded), do: gettext("This payment has already been refunded.")
 
+  def message(:already_recorded),
+    do: gettext("This refund id is already recorded on this invoice.")
+
   def message(:already_trashed), do: gettext("This record is already in the trash.")
 
   def message(:authentication_failed),

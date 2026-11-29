@@ -253,7 +253,16 @@ The admin invoice page shows the link of a payable invoice, and a guest's
 invoice email links to it. A draft's link opens nothing until the invoice is
 sent. `revoke_invoice_pay_links/1` (the admin page's **New link**) stops every
 link issued so far for that one invoice - for a link sent to the wrong address -
-and the next `invoice_pay_url/1` is a new one; rotating the secret stops them all.
+and the next `invoice_pay_url/1` is a new one; rotating the secret stops them all
+(it must be at least 32 bytes: a shorter one is not used, and a warning is logged).
+
+The token is in the URL, so the request log shows it. Keep it out by adding it to
+the host's filtered parameters:
+
+```elixir
+# config/config.exs
+config :phoenix, :filter_parameters, ["password", "token"]
+```
 
 ### Voiding an invoice with an open checkout
 
