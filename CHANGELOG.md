@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 0.30.0 - 2026-11-29
 
 Refunds now move money at the payment provider, a refund the provider fails later is put back,
 voiding an invoice closes its open checkout first, and an invoice can be sent to a payer without
