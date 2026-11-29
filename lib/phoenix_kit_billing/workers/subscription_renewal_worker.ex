@@ -13,9 +13,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
   ## Scheduling
 
   The worker runs daily from Oban's crontab. Billing declares the entry itself
-  (`PhoenixKitBilling.oban_crons/0`, with the `billing` queue in `oban_queues/0`), and
-  `mix phoenix_kit.install` / `mix phoenix_kit.update` write both into the host's Oban
-  config, which then holds:
+  (its `c:PhoenixKit.Module.oban_crons/0` callback, with the `billing` queue in
+  `c:PhoenixKit.Module.oban_queues/0`), and `mix phoenix_kit.install` /
+  `mix phoenix_kit.update` write both into the host's Oban config, which then holds:
 
   ```elixir
   config :my_app, Oban,
