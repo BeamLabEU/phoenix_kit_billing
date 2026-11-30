@@ -1,6 +1,13 @@
 defmodule PhoenixKitBilling.Web.OrderForm do
   @moduledoc """
   Order form LiveView for creating and editing orders.
+
+  The form edits the name, description, quantity and unit price of a line, and
+  the line total follows from the last two. Whatever else a stored line carries
+  (type, item identity, chosen options, tax and shipping flags) was written by
+  the code that placed the order and is read by other modules, so saving writes
+  it back. The one exception: a new unit price turns off `price_on_request` and
+  `pay_on_delivery`, which say the line has no amount to show.
   """
 
   use Phoenix.LiveView
@@ -24,6 +31,9 @@ defmodule PhoenixKitBilling.Web.OrderForm do
   alias PhoenixKitBilling.Order
   alias PhoenixKitBilling.Paths
   alias PhoenixKitBilling.Web.Trail
+
+  @editable_line_fields ~w(name description quantity unit_price)
+  @no_amount_flags ~w(price_on_request pay_on_delivery)
 
   @impl true
   def mount(params, session, socket) do
@@ -161,7 +171,9 @@ defmodule PhoenixKitBilling.Web.OrderForm do
         name: item["name"] || "",
         description: item["description"] || "",
         quantity: item["quantity"] || 1,
-        unit_price: item["unit_price"] || "0.00"
+        unit_price: item["unit_price"] || "0.00",
+        # The line as the order has it; a row added in the form has none.
+        stored: item
       }
     end)
   end
@@ -210,7 +222,9 @@ defmodule PhoenixKitBilling.Web.OrderForm do
 
   @impl true
   def handle_event("add_line_item", _params, socket) do
-    new_id = length(socket.assigns.line_items)
+    # One past the highest id, not the row count: after a removal the count is
+    # the id of a row that is still there, and the two would be edited as one.
+    new_id = Enum.max(Enum.map(socket.assigns.line_items, & &1.id), fn -> -1 end) + 1
     new_item = %{id: new_id, name: "", description: "", quantity: 1, unit_price: "0.00"}
     {:noreply, assign(socket, :line_items, socket.assigns.line_items ++ [new_item])}
   end
@@ -229,9 +243,10 @@ defmodule PhoenixKitBilling.Web.OrderForm do
   end
 
   @impl true
-  def handle_event("update_line_item", params, socket) do
+  def handle_event("update_line_item", %{"field" => field} = params, socket)
+      when field in @editable_line_fields do
     id = String.to_integer(params["id"])
-    field = String.to_existing_atom(params["field"])
+    field = String.to_existing_atom(field)
     value = params["value"]
 
     items =
@@ -245,6 +260,9 @@ defmodule PhoenixKitBilling.Web.OrderForm do
 
     {:noreply, assign(socket, :line_items, items)}
   end
+
+  # Any other field name is not an input of the form.
+  def handle_event("update_line_item", _params, socket), do: {:noreply, socket}
 
   @impl true
   def handle_event("save", %{"order" => order_params}, socket) do
@@ -263,19 +281,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
       line_items =
         socket.assigns.line_items
         |> Enum.filter(&(&1.name != ""))
-        |> Enum.map(fn item ->
-          quantity = parse_number(item.quantity, 1)
-          unit_price = parse_decimal(item.unit_price)
-          total = Decimal.mult(unit_price, quantity)
-
-          %{
-            "name" => item.name,
-            "description" => item.description,
-            "quantity" => quantity,
-            "unit_price" => Decimal.to_string(unit_price),
-            "total" => Decimal.to_string(total)
-          }
-        end)
+        |> Enum.map(&build_line_item/1)
 
       # Calculate totals with tax using Order.calculate_totals
       {subtotal, tax_amount, total} =
@@ -293,6 +299,37 @@ defmodule PhoenixKitBilling.Web.OrderForm do
 
       save_order(socket, order_params)
     end)
+  end
+
+  # The edited fields over the stored line, so the other keys survive the save.
+  defp build_line_item(item) do
+    quantity = parse_number(item.quantity, 1)
+    unit_price = parse_decimal(item.unit_price)
+    total = Decimal.mult(unit_price, quantity)
+
+    item
+    |> Map.get(:stored, %{})
+    |> clear_flags_on_new_price(unit_price)
+    |> Map.merge(%{
+      "name" => item.name,
+      "description" => item.description,
+      "quantity" => quantity,
+      "unit_price" => Decimal.to_string(unit_price),
+      "total" => Decimal.to_string(total)
+    })
+  end
+
+  # Pages print a label in place of the amount of a line flagged this way, which
+  # would hide a price the admin has just entered.
+  defp clear_flags_on_new_price(stored, unit_price) do
+    if Decimal.equal?(parse_decimal(stored["unit_price"]), unit_price) do
+      stored
+    else
+      Map.new(stored, fn
+        {flag, true} when flag in @no_amount_flags -> {flag, false}
+        pair -> pair
+      end)
+    end
   end
 
   # The statuses the form can set from the current one (see `Order.changeset/2`):
