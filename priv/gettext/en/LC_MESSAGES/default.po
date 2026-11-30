@@ -5748,3 +5748,8 @@ msgstr "Without the provider's refund id, a later refund of this payment made at
 #, elixir-autogen, elixir-format
 msgid "This refund id is already recorded on this invoice."
 msgstr "This refund id is already recorded on this invoice."
+
+#: lib/phoenix_kit_billing/web/order_form.ex
+#, elixir-autogen, elixir-format
+msgid "The total would be below zero: the order's discount is larger than what is left on it."
+msgstr "The total would be below zero: the order's discount is larger than what is left on it."

@@ -51,17 +51,31 @@ defmodule PhoenixKitBilling.Web.OrderFormLineKeysTest do
     %{conn: put_test_scope(conn, fake_scope()), user: fixture_user()}
   end
 
-  defp order_with(user, lines) do
+  defp order_with(user, lines, attrs \\ %{}) do
     {:ok, order} =
-      Billing.create_order(user, %{
-        "total" => Decimal.new("20.00"),
-        "currency" => "EUR",
-        "status" => "pending",
-        "billing_snapshot" => %{"email" => "g@example.com"},
-        "line_items" => lines
-      })
+      Billing.create_order(
+        user,
+        Map.merge(
+          %{
+            "total" => Decimal.new("20.00"),
+            "currency" => "EUR",
+            "status" => "pending",
+            "billing_snapshot" => %{"email" => "g@example.com"},
+            "line_items" => lines
+          },
+          attrs
+        )
+      )
 
     order
+  end
+
+  defp totals(order) do
+    order = Billing.get_order!(order.uuid)
+
+    Map.new(~w(subtotal discount_amount tax_rate tax_amount total)a, fn key ->
+      {key, order |> Map.fetch!(key) |> Decimal.normalize() |> Decimal.to_string(:normal)}
+    end)
   end
 
   defp edit(conn, order) do
@@ -98,7 +112,7 @@ defmodule PhoenixKitBilling.Web.OrderFormLineKeysTest do
     render_hook(view, "save", %{"order" => %{"notes" => "call before delivery"}})
 
     assert Billing.get_order!(order.uuid).notes == "call before delivery"
-    assert by_value(saved_lines(order)) == by_value([@product_line, @shipping_line])
+    assert saved_lines(order) == [@product_line, @shipping_line]
   end
 
   test "changing a quantity changes only that line's quantity and total", %{
@@ -163,6 +177,259 @@ defmodule PhoenixKitBilling.Web.OrderFormLineKeysTest do
     assert by_value(saved_lines(order)) == by_value([@product_line])
   end
 
+  describe "a line sold from the catalogue" do
+    test "cannot be renamed, so it cannot become another item", %{conn: conn, user: user} do
+      order = order_with(user, [@product_line])
+      view = edit(conn, order)
+
+      assert has_element?(view, "input[name='line_item_0_name'][readonly]")
+
+      type_into(view, 0, "name", "Bowl")
+      render_hook(view, "save", %{"order" => %{}})
+
+      assert saved_lines(order) == [@product_line]
+    end
+
+    test "a line without a catalogue item can still be renamed", %{conn: conn, user: user} do
+      plain = Map.delete(@product_line, "catalogue_item_uuid")
+      order = order_with(user, [plain])
+      view = edit(conn, order)
+
+      refute has_element?(view, "input[name='line_item_0_name'][readonly]")
+
+      type_into(view, 0, "name", "Bowl")
+      render_hook(view, "save", %{"order" => %{}})
+
+      assert [%{"name" => "Bowl", "sku" => "VASE-1"}] = saved_lines(order)
+    end
+  end
+
+  describe "order totals" do
+    # As a storefront checkout stores them: the subtotal is the goods, shipping
+    # is added on top and not taxed, and the discount is shared between taxed
+    # and untaxed goods. 20.00 of the 30.00 is taxed, so 2.00 of the 3.00
+    # discount comes off the taxed part: 18.00 at 20% is 3.60.
+    @taxed %{@product_line | "taxable" => true}
+    @untaxed %{
+      "name" => "E-book",
+      "description" => "",
+      "quantity" => 1,
+      "unit_price" => "10.00",
+      "total" => "10.00",
+      "type" => "product",
+      "taxable" => false
+    }
+    @courier %{@shipping_line | "unit_price" => "5.00", "total" => "5.00"}
+
+    setup %{user: user} do
+      # Today's settings differ from the rate the order was placed at.
+      Settings.update_setting("billing_tax_enabled", "true")
+      Settings.update_setting("billing_default_tax_rate", "9")
+
+      order =
+        order_with(user, [@taxed, @untaxed, @courier], %{
+          "subtotal" => "30.00",
+          "discount_amount" => "3.00",
+          "tax_rate" => "0.20",
+          # A cent off what a recompute gives: kept totals are visibly kept.
+          "tax_amount" => "3.59",
+          "total" => "35.59"
+        })
+
+      %{order: order}
+    end
+
+    @stored %{
+      subtotal: "30",
+      discount_amount: "3",
+      tax_rate: "0.2",
+      tax_amount: "3.59",
+      total: "35.59"
+    }
+
+    test "stay as stored when no line changed", %{conn: conn, order: order} do
+      view = edit(conn, order)
+
+      # Leaving inputs without changing them, and a blank added row, change nothing.
+      type_into(view, 0, "qty", "2")
+      type_into(view, 0, "price", "10,00")
+      render_click(view, "add_line_item")
+      render_hook(view, "save", %{"order" => %{"notes" => "call first"}})
+
+      assert totals(order) == @stored
+      assert saved_lines(order) == [@taxed, @untaxed, @courier]
+    end
+
+    test "cannot be set by the client", %{conn: conn, order: order} do
+      view = edit(conn, order)
+
+      forged = %{
+        "total" => "1",
+        "subtotal" => "1",
+        "tax_amount" => "0",
+        "tax_rate" => "0",
+        "line_items" => []
+      }
+
+      render_hook(view, "save", %{"order" => forged})
+
+      assert totals(order) == @stored
+      assert saved_lines(order) == [@taxed, @untaxed, @courier]
+    end
+
+    # Goods 40.00, 30.00 of it taxed; 2.25 of the discount comes off the taxed
+    # part: 27.75 at 20% is 5.55. Total 40.00 - 3.00 + 5.00 + 5.55.
+    test "follow the order's discount, tax rate and taxable lines on a change", %{
+      conn: conn,
+      order: order
+    } do
+      view = edit(conn, order)
+
+      type_into(view, 0, "qty", "3")
+      render_hook(view, "save", %{"order" => %{}})
+
+      assert totals(order) == %{
+               subtotal: "40",
+               discount_amount: "3",
+               tax_rate: "0.2",
+               tax_amount: "5.55",
+               total: "47.55"
+             }
+    end
+
+    # 1.00 of goods, 3.00 of discount, 5.00 of shipping: the discount takes the
+    # goods and 2.00 more, as the storefront works it out. No tax is left.
+    test "a discount larger than the goods is kept, and the figures add up", %{
+      conn: conn,
+      order: order
+    } do
+      view = edit(conn, order)
+
+      render_click(view, "remove_line_item", %{"id" => "0"})
+      type_into(view, 1, "price", "1")
+      render_hook(view, "save", %{"order" => %{}})
+
+      assert totals(order) == %{
+               subtotal: "1",
+               discount_amount: "3",
+               tax_rate: "0.2",
+               tax_amount: "0",
+               total: "3"
+             }
+    end
+
+    test "a total that would be below zero is refused with a reason", %{conn: conn, order: order} do
+      view = edit(conn, order)
+
+      render_click(view, "remove_line_item", %{"id" => "0"})
+      render_click(view, "remove_line_item", %{"id" => "2"})
+      type_into(view, 1, "price", "1")
+      html = render_hook(view, "save", %{"order" => %{}})
+
+      assert html =~ "The total would be below zero"
+      assert totals(order) == @stored
+    end
+
+    test "of a new order take the tax rate of the profile's country", %{conn: conn, user: user} do
+      {:ok, _profile} =
+        Billing.create_billing_profile(user, %{
+          "type" => "individual",
+          "first_name" => "Ada",
+          "last_name" => "Lovelace",
+          "country" => "EE"
+        })
+
+      {:ok, view, _html} = live(conn, "/en/admin/billing/orders/new")
+
+      view
+      |> element("select[name='user_uuid']")
+      |> render_change(%{"user_uuid" => user.uuid})
+
+      type_into(view, 0, "name", "Item")
+      type_into(view, 0, "price", "100")
+      render_hook(view, "save", %{"order" => %{"currency" => "EUR"}})
+
+      assert [created] =
+               user.uuid
+               |> Billing.list_user_orders()
+               |> Enum.filter(&Decimal.equal?(&1.subtotal, 100))
+
+      assert totals(created) == %{
+               subtotal: "100",
+               discount_amount: "0",
+               tax_rate: "0.24",
+               tax_amount: "24",
+               total: "124"
+             }
+    end
+
+    test "a plain order keeps its discount", %{conn: conn, user: user} do
+      line = %{"name" => "Item", "quantity" => 2, "unit_price" => "10.00", "total" => "20.00"}
+
+      order =
+        order_with(user, [line], %{
+          "subtotal" => "20.00",
+          "discount_amount" => "2.00",
+          "total" => "18.00"
+        })
+
+      view = edit(conn, order)
+      render_hook(view, "save", %{"order" => %{"notes" => "call first"}})
+
+      assert %{subtotal: "20", total: "18"} = totals(order)
+
+      view = edit(conn, order)
+      type_into(view, 0, "qty", "3")
+      render_hook(view, "save", %{"order" => %{}})
+
+      assert %{subtotal: "30", discount_amount: "2", total: "28"} = totals(order)
+    end
+  end
+
+  describe "amounts stored as numbers" do
+    @numeric %{"name" => "Item", "quantity" => 1.5, "unit_price" => 99, "total" => 148.5}
+
+    test "are kept by a save that changes no line", %{conn: conn, user: user} do
+      order = order_with(user, [@numeric])
+      view = edit(conn, order)
+
+      render_hook(view, "save", %{"order" => %{"notes" => "call first"}})
+
+      assert saved_lines(order) == [@numeric]
+    end
+
+    test "are not read as nothing when the line changes", %{conn: conn, user: user} do
+      order = order_with(user, [@numeric])
+      view = edit(conn, order)
+
+      type_into(view, 0, "desc", "gift")
+      render_hook(view, "save", %{"order" => %{}})
+
+      assert [%{"quantity" => 1.5, "unit_price" => "99", "total" => total}] = saved_lines(order)
+      assert canonical(total) == "148.5"
+    end
+  end
+
+  describe "a forged update of a row" do
+    for {label, params} <- [
+          {"a map value", %{"id" => "0", "field" => "description", "value" => %{"a" => "b"}}},
+          {"no value", %{"id" => "0", "field" => "unit_price"}},
+          {"a nil value", %{"id" => "0", "field" => "unit_price", "value" => nil}},
+          {"a word as the id", %{"id" => "abc", "field" => "description", "value" => "x"}},
+          {"no id", %{"field" => "description", "value" => "x"}}
+        ] do
+      test "with #{label} changes nothing", %{conn: conn, user: user} do
+        order = order_with(user, [@product_line])
+        view = edit(conn, order)
+
+        render_hook(view, "update_line_item", unquote(Macro.escape(params)))
+        render_hook(view, "save", %{"order" => %{}})
+
+        assert saved_lines(order) == [@product_line]
+      end
+    end
+  end
+
   describe "a new unit price" do
     # `price_on_request` and `pay_on_delivery` say the line has no amount to
     # show. Pages print the label in place of the figure, so an amount the
@@ -185,6 +452,18 @@ defmodule PhoenixKitBilling.Web.OrderFormLineKeysTest do
                  Map.merge(%{on_request | "price_on_request" => false}, priced),
                  Map.merge(%{@shipping_line | "pay_on_delivery" => false}, delivered)
                ])
+    end
+
+    test "an unchanged price leaves price on request in place", %{conn: conn, user: user} do
+      on_request = %{@product_line | "unit_price" => "0", "total" => "0"}
+      on_request = %{on_request | "price_on_request" => true}
+      order = order_with(user, [on_request])
+      view = edit(conn, order)
+
+      type_into(view, 0, "qty", "3")
+      render_hook(view, "save", %{"order" => %{}})
+
+      assert [%{"price_on_request" => true, "quantity" => 3}] = saved_lines(order)
     end
 
     test "the same amount written another way keeps them", %{conn: conn, user: user} do

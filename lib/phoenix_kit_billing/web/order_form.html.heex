@@ -127,12 +127,13 @@
                       <input
                         type="text"
                         value={item.name}
-                        class="input input-sm w-full"
+                        class={["input input-sm w-full", catalogue_line?(item) && "bg-base-200"]}
                         placeholder={gettext("Item name")}
                         phx-blur="update_line_item"
                         phx-value-id={item.id}
                         phx-value-field="name"
                         name={"line_item_#{item.id}_name"}
+                        readonly={catalogue_line?(item)}
                       />
                     </td>
                     <td>

@@ -5620,3 +5620,8 @@ msgstr "Без ID повернення в провайдера пізніше п
 #, elixir-autogen, elixir-format
 msgid "This refund id is already recorded on this invoice."
 msgstr "Цей ID повернення вже записано за цим рахунком."
+
+#: lib/phoenix_kit_billing/web/order_form.ex
+#, elixir-autogen, elixir-format
+msgid "The total would be below zero: the order's discount is larger than what is left on it."
+msgstr "Підсумок був би меншим за нуль: знижка замовлення більша за те, що в ньому залишилося."

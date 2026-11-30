@@ -5749,3 +5749,8 @@ msgstr "Ilma pakkuja tagasimakse ID-ta ei pruugita selle makse hilisemat tagasim
 #, elixir-autogen, elixir-format
 msgid "This refund id is already recorded on this invoice."
 msgstr "See tagasimakse ID on sellel arvel juba kirjendatud."
+
+#: lib/phoenix_kit_billing/web/order_form.ex
+#, elixir-autogen, elixir-format
+msgid "The total would be below zero: the order's discount is larger than what is left on it."
+msgstr "Kogusumma oleks alla nulli: tellimuse allahindlus on suurem kui sellele alles jäänud summa."
