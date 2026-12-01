@@ -1,6 +1,24 @@
 defmodule PhoenixKitBilling.Web.OrderForm do
   @moduledoc """
   Order form LiveView for creating and editing orders.
+
+  The form edits the name, description, quantity and unit price of a line, and
+  the line total follows from the last two. Whatever else a stored line carries
+  (type, item identity, chosen options, tax and shipping flags) was written by
+  the code that placed the order and is read by other modules, so saving writes
+  it back, and a line whose inputs did not change is written back as it is. A
+  new unit price turns off `price_on_request` and `pay_on_delivery`, which say
+  the line has no amount to show. A line sold from the catalogue cannot be
+  renamed: it would still be that item.
+
+  Editing line text preserves the stored order totals and quoted line amounts.
+  Changes to quantities, prices or the set of lines trigger repricing at the
+  order's own tax rate and discount. An order that carries tax with a rate of 0 has
+  its rate read from the stored amounts; where they give none, its lines cannot
+  be changed here.
+
+  Of the order's own fields the save takes from the client only those the form
+  has an input for: currency, status and the two kinds of notes.
   """
 
   use Phoenix.LiveView
@@ -24,6 +42,13 @@ defmodule PhoenixKitBilling.Web.OrderForm do
   alias PhoenixKitBilling.Order
   alias PhoenixKitBilling.Paths
   alias PhoenixKitBilling.Web.Trail
+
+  @input_names %{name: "name", description: "desc", quantity: "qty", unit_price: "price"}
+  @editable_line_fields ~w(name description quantity unit_price)
+  @no_amount_flags ~w(price_on_request pay_on_delivery)
+  # The order inputs taken from the client. The customer and the billing profile
+  # come from the assigns, and the amounts are worked out here.
+  @form_params ~w(currency status notes internal_notes)
 
   @impl true
   def mount(params, session, socket) do
@@ -156,15 +181,27 @@ defmodule PhoenixKitBilling.Web.OrderForm do
     items
     |> Enum.with_index()
     |> Enum.map(fn {item, idx} ->
-      %{
-        id: idx,
-        name: item["name"] || "",
-        description: item["description"] || "",
-        quantity: item["quantity"] || 1,
-        unit_price: item["unit_price"] || "0.00"
-      }
+      # `stored` is the line as the order has it; a row added in the form has none.
+      item |> form_row() |> Map.merge(%{id: idx, stored: item})
     end)
   end
+
+  # What the inputs show for a stored line.
+  defp form_row(line) do
+    %{
+      name: line["name"] || "",
+      description: line["description"] || "",
+      quantity: line["quantity"] || 1,
+      unit_price: line["unit_price"] || "0.00"
+    }
+  end
+
+  # A line sold from the catalogue is that item: under another name it would
+  # still be written off as it.
+  defp catalogue_line?(%{stored: %{"type" => "product", "catalogue_item_uuid" => uuid}}),
+    do: is_binary(uuid)
+
+  defp catalogue_line?(_item), do: false
 
   @impl true
   def handle_event("select_user", %{"user_uuid" => user_uuid}, socket) do
@@ -210,15 +247,17 @@ defmodule PhoenixKitBilling.Web.OrderForm do
 
   @impl true
   def handle_event("add_line_item", _params, socket) do
-    new_id = length(socket.assigns.line_items)
+    # One past the highest id, not the row count: after a removal the count is
+    # the id of a row that is still there, and the two would be edited as one.
+    new_id = Enum.max(Enum.map(socket.assigns.line_items, & &1.id), fn -> -1 end) + 1
     new_item = %{id: new_id, name: "", description: "", quantity: 1, unit_price: "0.00"}
     {:noreply, assign(socket, :line_items, socket.assigns.line_items ++ [new_item])}
   end
 
   @impl true
   def handle_event("remove_line_item", %{"id" => id}, socket) do
-    id = String.to_integer(id)
-    items = Enum.reject(socket.assigns.line_items, &(&1.id == id))
+    # Compared as text, as in `update_line_item`.
+    items = Enum.reject(socket.assigns.line_items, &(to_string(&1.id) == id))
 
     items =
       if Enum.empty?(items),
@@ -228,15 +267,18 @@ defmodule PhoenixKitBilling.Web.OrderForm do
     {:noreply, assign(socket, :line_items, items)}
   end
 
+  # No id: not something the button of a row sends.
+  def handle_event("remove_line_item", _params, socket), do: {:noreply, socket}
+
   @impl true
-  def handle_event("update_line_item", params, socket) do
-    id = String.to_integer(params["id"])
-    field = String.to_existing_atom(params["field"])
-    value = params["value"]
+  def handle_event("update_line_item", %{"id" => id, "field" => field, "value" => value}, socket)
+      when field in @editable_line_fields and is_binary(value) do
+    field = String.to_existing_atom(field)
 
     items =
       Enum.map(socket.assigns.line_items, fn item ->
-        if item.id == id do
+        # Compared as text, so an id that is no row's changes nothing.
+        if to_string(item.id) == id and not (field == :name and catalogue_line?(item)) do
           Map.put(item, field, value)
         else
           item
@@ -246,52 +288,239 @@ defmodule PhoenixKitBilling.Web.OrderForm do
     {:noreply, assign(socket, :line_items, items)}
   end
 
+  # Not something an input of the form sends.
+  def handle_event("update_line_item", _params, socket), do: {:noreply, socket}
+
   @impl true
-  def handle_event("save", %{"order" => order_params}, socket) do
+  def handle_event("save", %{"order" => order_params} = submitted, socket) do
     Authz.authorize(socket, :manage_orders, fn ->
-      # Get tax rate - prefer country-based rate from billing profile, fallback to config
-      tax_rate =
-        case socket.assigns.country_tax_rate do
-          %Decimal{} = rate ->
-            rate
+      rows = Enum.map(socket.assigns.line_items, &submitted_row(&1, submitted))
 
-          _ ->
-            config = Billing.get_config()
-            get_tax_rate_decimal(config)
-        end
+      socket = assign(socket, :line_items, rows)
 
-      line_items =
-        socket.assigns.line_items
-        |> Enum.filter(&(&1.name != ""))
-        |> Enum.map(fn item ->
-          quantity = parse_number(item.quantity, 1)
-          unit_price = parse_decimal(item.unit_price)
-          total = Decimal.mult(unit_price, quantity)
+      case build_lines(Enum.reject(rows, &(&1.name == ""))) do
+        {:ok, lines} ->
+          fields = if socket.assigns.order, do: @form_params, else: @form_params -- ["status"]
 
-          %{
-            "name" => item.name,
-            "description" => item.description,
-            "quantity" => quantity,
-            "unit_price" => Decimal.to_string(unit_price),
-            "total" => Decimal.to_string(total)
-          }
-        end)
+          order_params
+          |> Map.take(fields)
+          |> Map.put("user_uuid", socket.assigns.selected_user_uuid)
+          |> Map.put("billing_profile_uuid", socket.assigns.selected_billing_profile_uuid)
+          |> price_and_save(socket, lines)
 
-      # Calculate totals with tax using Order.calculate_totals
-      {subtotal, tax_amount, total} =
-        Order.calculate_totals(line_items, tax_rate, Decimal.new("0"))
+        :error ->
+          {:noreply,
+           put_flash(
+             socket,
+             :error,
+             gettext("Enter a positive whole quantity and a non-negative unit price.")
+           )}
+      end
+    end)
+  end
 
-      order_params =
-        order_params
-        |> Map.put("line_items", line_items)
-        |> Map.put("subtotal", Decimal.to_string(subtotal))
-        |> Map.put("tax_rate", Decimal.to_string(tax_rate))
-        |> Map.put("tax_amount", Decimal.to_string(tax_amount))
-        |> Map.put("total", Decimal.to_string(total))
-        |> Map.put("user_uuid", socket.assigns.selected_user_uuid)
-        |> Map.put("billing_profile_uuid", socket.assigns.selected_billing_profile_uuid)
+  # Enter can submit before blur. Use the submitted inputs of the rows this
+  # socket knows, with the same catalogue-name restriction as the blur handler.
+  defp submitted_row(row, params) do
+    fields = if catalogue_line?(row), do: Map.delete(@input_names, :name), else: @input_names
 
-      save_order(socket, order_params)
+    Enum.reduce(fields, row, fn {field, suffix}, acc ->
+      case params["line_item_#{row.id}_#{suffix}"] do
+        value when is_binary(value) -> Map.put(acc, field, value)
+        _ -> acc
+      end
+    end)
+  end
+
+  defp build_lines(rows) do
+    Enum.reduce_while(rows, {:ok, []}, fn row, {:ok, lines} ->
+      case build_line_item(row) do
+        {:ok, line} -> {:cont, {:ok, [line | lines]}}
+        :error -> {:halt, :error}
+      end
+    end)
+    |> case do
+      {:ok, lines} -> {:ok, Enum.reverse(lines)}
+      :error -> :error
+    end
+  end
+
+  defp price_and_save(params, socket, line_items) do
+    case put_lines_and_totals(params, socket, line_items) do
+      {:ok, params} ->
+        save_order(socket, params)
+
+      :error ->
+        message =
+          gettext(
+            "This order has tax but no usable tax rate, so its lines cannot be changed here. Nothing was saved."
+          )
+
+        {:noreply, put_flash(socket, :error, message)}
+    end
+  end
+
+  defp build_line_item(row) do
+    stored = Map.get(row, :stored, %{})
+    loaded = form_row(stored)
+
+    text =
+      for key <- [:name, :description],
+          row[key] != loaded[key] or stored == %{},
+          into: %{},
+          do: {Atom.to_string(key), row[key]}
+
+    line = Map.merge(stored, text)
+
+    if stored != %{} and to_string(row.quantity) == to_string(loaded.quantity) and
+         to_string(row.unit_price) == to_string(loaded.unit_price) do
+      {:ok, line}
+    else
+      update_line_amounts(line, row, loaded, stored == %{})
+    end
+  end
+
+  defp update_line_amounts(line, row, loaded, new?) do
+    with {:ok, quantity} <- Number.parse_decimal(row.quantity),
+         :gt <- Decimal.compare(quantity, 0),
+         same_quantity = !new? and Decimal.equal?(quantity, parse_decimal(loaded.quantity)),
+         true <- same_quantity or Decimal.integer?(quantity),
+         {:ok, price} <- Number.parse_decimal(row.unit_price, min: 0) do
+      same_price = !new? and Decimal.equal?(price, parse_decimal(loaded.unit_price))
+
+      line =
+        if same_quantity, do: line, else: Map.put(line, "quantity", Decimal.to_integer(quantity))
+
+      line =
+        if same_price,
+          do: line,
+          else:
+            line
+            |> clear_price_flags()
+            |> Map.put("unit_price", Decimal.to_string(price, :normal))
+
+      if same_quantity and same_price do
+        {:ok, line}
+      else
+        total = Decimal.mult(quantity, price)
+        {:ok, Map.put(line, "total", Decimal.to_string(total, :normal))}
+      end
+    else
+      _ -> :error
+    end
+  end
+
+  defp put_lines_and_totals(params, %{assigns: %{order: %Order{line_items: lines}}}, lines),
+    do: {:ok, params}
+
+  defp put_lines_and_totals(params, %{assigns: %{order: %Order{} = order}} = socket, lines) do
+    pricing_fields = fn items -> Enum.map(items || [], &Map.drop(&1, ["name", "description"])) end
+
+    if pricing_fields.(lines) == pricing_fields.(order.line_items),
+      do: {:ok, Map.put(params, "line_items", lines)},
+      else: reprice(params, socket, lines)
+  end
+
+  defp put_lines_and_totals(params, socket, lines), do: reprice(params, socket, lines)
+
+  defp reprice(params, socket, line_items) do
+    with {:ok, tax_rate, discount} <- pricing_terms(socket) do
+      {subtotal, tax_amount, total} = calculate_totals(line_items, tax_rate, discount)
+
+      {:ok,
+       Map.merge(params, %{
+         "line_items" => line_items,
+         "subtotal" => Decimal.to_string(subtotal),
+         "discount_amount" => Decimal.to_string(discount),
+         "tax_rate" => Decimal.to_string(tax_rate),
+         "tax_amount" => Decimal.to_string(tax_amount),
+         "total" => Decimal.to_string(total)
+       })}
+    end
+  end
+
+  # A stored order is priced on its own terms. A new one takes the rate of the
+  # billing profile's country, else the configured one, and has no discount.
+  defp pricing_terms(%{assigns: %{order: %Order{} = order}}) do
+    discount = order.discount_amount || Decimal.new(0)
+
+    with {:ok, tax_rate} <- stored_tax_rate(order, discount),
+         do: {:ok, tax_rate, discount}
+  end
+
+  defp pricing_terms(%{assigns: %{country_tax_rate: %Decimal{} = rate}}),
+    do: {:ok, rate, Decimal.new(0)}
+
+  defp pricing_terms(_socket),
+    do: {:ok, get_tax_rate_decimal(Billing.get_config()), Decimal.new(0)}
+
+  # The first storefront release stored the tax amount and left the rate at 0, so
+  # pricing a change at the stored rate would drop the tax. Such a rate is read
+  # back from the stored amounts, to the four places the column holds.
+  defp stored_tax_rate(order, discount) do
+    rate = order.tax_rate || Decimal.new(0)
+    tax = order.tax_amount || Decimal.new(0)
+
+    if Decimal.equal?(rate, 0) and Decimal.compare(tax, 0) == :gt do
+      {_subtotal, base} = goods_amounts(order.line_items || [], discount)
+      rate_from_amounts(tax, base)
+    else
+      {:ok, rate}
+    end
+  end
+
+  # With no taxable goods, or more tax than goods, there is no rate to read.
+  defp rate_from_amounts(tax, base) do
+    if Decimal.compare(base, 0) == :gt and Decimal.compare(tax, base) != :gt,
+      do: {:ok, tax |> Decimal.div(base) |> Decimal.round(4)},
+      else: :error
+  end
+
+  # Shipping lines are added on top: not in the subtotal, not taxed, not
+  # discounted. This is how the storefront prices an order.
+  #
+  # The discount comes off whole, even where it exceeds the goods, so that
+  # subtotal - discount + shipping + tax stays the total.
+  defp calculate_totals(line_items, tax_rate, discount) do
+    shipping = Enum.filter(line_items, &(&1["type"] == "shipping"))
+    {subtotal, taxable_base} = goods_amounts(line_items, discount)
+    tax_amount = taxable_base |> Decimal.mult(tax_rate) |> Decimal.round(2)
+
+    total =
+      subtotal
+      |> Decimal.sub(discount)
+      |> Decimal.add(sum_totals(shipping))
+      |> Decimal.add(tax_amount)
+
+    {subtotal, tax_amount, total}
+  end
+
+  # The goods' subtotal and the amount tax is due on. A line with
+  # `"taxable" => false` carries no tax, and the discount is shared between taxed
+  # and untaxed goods in proportion, so only the taxed share lowers the tax.
+  defp goods_amounts(line_items, discount) do
+    goods = Enum.reject(line_items, &(&1["type"] == "shipping"))
+    subtotal = sum_totals(goods)
+    taxed = goods |> Enum.reject(&(&1["taxable"] == false)) |> sum_totals()
+
+    # Multiplied before dividing, so the division's rounding cannot move a cent.
+    taxed_discount =
+      if Decimal.equal?(subtotal, 0),
+        do: Decimal.new(0),
+        else: discount |> Decimal.mult(taxed) |> Decimal.div(subtotal)
+
+    {subtotal, taxed |> Decimal.sub(taxed_discount) |> Decimal.max(0)}
+  end
+
+  defp sum_totals(lines),
+    do: Enum.reduce(lines, Decimal.new(0), &Decimal.add(&2, parse_decimal(&1["total"])))
+
+  # Pages print a label in place of the amount of a line flagged this way, which
+  # would hide a price the admin has just entered.
+  defp clear_price_flags(line) do
+    Map.new(line, fn
+      {flag, true} when flag in @no_amount_flags -> {flag, false}
+      pair -> pair
     end)
   end
 
@@ -347,7 +576,10 @@ defmodule PhoenixKitBilling.Web.OrderForm do
          |> push_navigate(to: Routes.path("/admin/billing/orders"))}
 
       {:error, %Ecto.Changeset{} = changeset} ->
-        {:noreply, assign(socket, :form, to_form(changeset))}
+        {:noreply,
+         socket
+         |> flash_total_error(changeset)
+         |> assign(:form, to_form(changeset))}
 
       # A refusal that is not about a field: an order in the trash, or one that
       # can no longer be edited.
@@ -359,6 +591,21 @@ defmodule PhoenixKitBilling.Web.OrderForm do
       require Logger
       Logger.error("Order save failed: #{Exception.message(e)}")
       {:noreply, put_flash(socket, :error, gettext("Something went wrong. Please try again."))}
+  end
+
+  # The form has no input for the total, so nothing else would say why the order
+  # did not save. It goes below zero when the discount exceeds what is left.
+  defp flash_total_error(socket, changeset) do
+    if Keyword.has_key?(changeset.errors, :total) do
+      message =
+        gettext(
+          "The total would be below zero: the order's discount is larger than what is left on it."
+        )
+
+      put_flash(socket, :error, message)
+    else
+      socket
+    end
   end
 
   defp handle_billing_profile_selection(profile_uuid, socket) do
@@ -382,25 +629,12 @@ defmodule PhoenixKitBilling.Web.OrderForm do
      |> assign(:country_vat_percent, country_vat_percent)}
   end
 
-  defp parse_number(value, _default) when is_integer(value), do: value
-
-  defp parse_number(value, default) when is_binary(value) do
-    case Integer.parse(value) do
-      {num, _} -> num
-      :error -> default
-    end
-  end
-
-  defp parse_number(_, default), do: default
-
-  defp parse_decimal(value) when is_binary(value) do
+  defp parse_decimal(value) do
     case Number.parse_decimal(value) do
       {:ok, decimal} -> decimal
       {:error, _reason} -> Decimal.new(0)
     end
   end
-
-  defp parse_decimal(_), do: Decimal.new(0)
 
   defp get_tax_rate_decimal(config) do
     if config.tax_enabled do

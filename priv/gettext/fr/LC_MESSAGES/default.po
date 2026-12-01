@@ -5607,3 +5607,18 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "This refund id is already recorded on this invoice."
 msgstr ""
+
+#: lib/phoenix_kit_billing/web/order_form.ex
+#, elixir-autogen, elixir-format
+msgid "The total would be below zero: the order's discount is larger than what is left on it."
+msgstr ""
+
+#: lib/phoenix_kit_billing/web/order_form.ex
+#, elixir-autogen, elixir-format
+msgid "This order has tax but no usable tax rate, so its lines cannot be changed here. Nothing was saved."
+msgstr ""
+
+#: lib/phoenix_kit_billing/web/order_form.ex
+#, elixir-autogen, elixir-format
+msgid "Enter a positive whole quantity and a non-negative unit price."
+msgstr ""
