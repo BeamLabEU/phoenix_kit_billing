@@ -716,4 +716,83 @@ defmodule PhoenixKitBilling.Web.OrderFormLineKeysTest do
       end
     end
   end
+
+  # None of these is something the form sends, and none may crash the page: an
+  # unhandled event kills the LiveView and drops the admin's open form.
+  describe "a forged save that is not the form's shape" do
+    for {label, params} <- [
+          {"no order map", %{}},
+          {"a string as the order", %{"order" => "forged"}},
+          {"nil as the order", %{"order" => nil}},
+          {"a list as the order", %{"order" => ["a"]}}
+        ] do
+      test "with #{label} saves nothing and keeps the page", %{conn: conn, user: user} do
+        order = order_with(user, [@product_line])
+        view = edit(conn, order)
+
+        html = render_hook(view, "save", unquote(Macro.escape(params)))
+
+        assert html =~ "Edit Order"
+        assert saved_lines(order) == [@product_line]
+      end
+    end
+
+    test "with a map as a field the form edits ignores the value", %{conn: conn, user: user} do
+      order = order_with(user, [@product_line])
+      view = edit(conn, order)
+
+      render_hook(view, "save", %{
+        "order" => %{
+          "currency" => %{"a" => "b"},
+          "status" => %{"a" => "b"},
+          "notes" => %{"a" => "b"}
+        }
+      })
+
+      saved = Billing.get_order!(order.uuid)
+      assert saved.currency == "EUR"
+      assert saved.status == "pending"
+      assert saved.notes == nil
+      assert saved.line_items == [@product_line]
+    end
+  end
+
+  describe "a forged select event" do
+    test "with a map as the user uuid selects nothing and keeps the page", %{
+      conn: conn,
+      user: user
+    } do
+      order = order_with(user, [@product_line])
+      view = edit(conn, order)
+
+      html = render_hook(view, "select_user", %{"user_uuid" => %{"a" => "b"}})
+      html = render_hook(view, "select_user", %{})
+
+      # The forged value changed nothing: the order's customer stays selected.
+      assert html =~ ~s(value="#{user.uuid}" selected)
+      render_hook(view, "save", %{"order" => %{}})
+
+      assert Billing.get_order!(order.uuid).user_uuid == user.uuid
+    end
+
+    test "with a map as the profile uuid selects nothing and keeps the page", %{
+      conn: conn,
+      user: user
+    } do
+      order = order_with(user, [@product_line])
+      view = edit(conn, order)
+
+      html = render_hook(view, "select_billing_profile", %{"profile_uuid" => %{"a" => "b"}})
+
+      html =
+        render_hook(view, "select_billing_profile", %{
+          "order" => %{"billing_profile_uuid" => %{"a" => "b"}}
+        })
+
+      render_hook(view, "select_billing_profile", %{})
+
+      assert html =~ "Edit Order"
+      assert Billing.get_order!(order.uuid).billing_profile_uuid == nil
+    end
+  end
 end

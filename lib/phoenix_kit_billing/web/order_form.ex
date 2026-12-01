@@ -204,7 +204,10 @@ defmodule PhoenixKitBilling.Web.OrderForm do
   defp catalogue_line?(_item), do: false
 
   @impl true
-  def handle_event("select_user", %{"user_uuid" => user_uuid}, socket) do
+  # Only a string is a value the select can have sent; anything else changes
+  # nothing, so a forged event cannot clear the selection and then save it.
+  def handle_event("select_user", %{"user_uuid" => user_uuid}, socket)
+      when is_binary(user_uuid) do
     user_uuid = if user_uuid == "", do: nil, else: user_uuid
     billing_profiles = if user_uuid, do: Billing.list_user_billing_profiles(user_uuid), else: []
 
@@ -231,19 +234,27 @@ defmodule PhoenixKitBilling.Web.OrderForm do
      |> assign(:country_vat_percent, country_vat_percent)}
   end
 
+  # Not something the select sends.
+  def handle_event("select_user", _params, socket), do: {:noreply, socket}
+
   @impl true
   def handle_event(
         "select_billing_profile",
         %{"order" => %{"billing_profile_uuid" => profile_uuid}},
         socket
-      ) do
+      )
+      when is_binary(profile_uuid) do
     handle_billing_profile_selection(profile_uuid, socket)
   end
 
   @impl true
-  def handle_event("select_billing_profile", %{"profile_uuid" => profile_uuid}, socket) do
+  def handle_event("select_billing_profile", %{"profile_uuid" => profile_uuid}, socket)
+      when is_binary(profile_uuid) do
     handle_billing_profile_selection(profile_uuid, socket)
   end
+
+  # Not something the select sends.
+  def handle_event("select_billing_profile", _params, socket), do: {:noreply, socket}
 
   @impl true
   def handle_event("add_line_item", _params, socket) do
@@ -292,7 +303,8 @@ defmodule PhoenixKitBilling.Web.OrderForm do
   def handle_event("update_line_item", _params, socket), do: {:noreply, socket}
 
   @impl true
-  def handle_event("save", %{"order" => order_params} = submitted, socket) do
+  def handle_event("save", %{"order" => order_params} = submitted, socket)
+      when is_map(order_params) do
     Authz.authorize(socket, :manage_orders, fn ->
       rows = Enum.map(socket.assigns.line_items, &submitted_row(&1, submitted))
 
@@ -302,8 +314,11 @@ defmodule PhoenixKitBilling.Web.OrderForm do
         {:ok, lines} ->
           fields = if socket.assigns.order, do: @form_params, else: @form_params -- ["status"]
 
+          # The form's own inputs are text and select fields, so the values it
+          # sends are strings; a value of another type is not from this form.
           order_params
           |> Map.take(fields)
+          |> Map.filter(fn {_field, value} -> is_binary(value) end)
           |> Map.put("user_uuid", socket.assigns.selected_user_uuid)
           |> Map.put("billing_profile_uuid", socket.assigns.selected_billing_profile_uuid)
           |> price_and_save(socket, lines)
@@ -318,6 +333,9 @@ defmodule PhoenixKitBilling.Web.OrderForm do
       end
     end)
   end
+
+  # Not something the form sends: no "order" map.
+  def handle_event("save", _params, socket), do: {:noreply, socket}
 
   # Enter can submit before blur. Use the submitted inputs of the rows this
   # socket knows, with the same catalogue-name restriction as the blur handler.

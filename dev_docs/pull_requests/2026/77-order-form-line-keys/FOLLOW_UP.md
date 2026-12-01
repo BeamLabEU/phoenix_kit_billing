@@ -8,3 +8,10 @@
 The LiveView regression tests submit a description without blur on a quoted line, submit an invalid price, check preservation of legacy numeric values, and verify that a new order starts in draft.
 
 The full suite ran 1,855 tests. Eight database setup queries were cancelled during the parallel run. All eight passed with `mix test --failed --max-cases 1`. The focused order-form suite also passed all 36 tests in a separate run.
+
+## Mistral follow-up (see MISTRAL_REVIEW.md)
+
+- The `save` event no longer crashes the LiveView on a forged submit: a missing or non-map `"order"` is a no-op catch-all clause, and the taken order fields are filtered to binaries, so a map/list value can neither reach `Map.take/2` nor the changeset-and-re-render that raised on it.
+- `select_user` / `select_billing_profile` only match binary uuids and have no-op catch-alls, so a forged event can no longer crash the template's `to_string/1` or clear the selection and save the cleared `user_uuid` over the order's customer.
+- Seven regression tests added to `order_form_line_keys_test.exs` (forged save shapes, map-valued edited fields, forged select events); the suite is now 43 tests, 0 failures.
+- Full `mix test`: 1,862 tests, 0 failures. `mix precommit`: clean (compile `--warnings-as-errors`, format, credo `--strict`, dialyzer 3 known skips / 0 unnecessary, `deps.unlock --check-unused`, `hex.audit`).
