@@ -5768,3 +5768,8 @@ msgstr "Этот ID возврата уже записан по этому сч�
 #, elixir-autogen, elixir-format
 msgid "The total would be below zero: the order's discount is larger than what is left on it."
 msgstr "Итог получился бы меньше нуля: скидка заказа больше того, что в нём осталось."
+
+#: lib/phoenix_kit_billing/web/order_form.ex
+#, elixir-autogen, elixir-format
+msgid "This order has tax but no usable tax rate, so its lines cannot be changed here. Nothing was saved."
+msgstr "В заказе есть налог, но нет пригодной налоговой ставки, поэтому изменить его позиции здесь нельзя. Ничего не сохранено."

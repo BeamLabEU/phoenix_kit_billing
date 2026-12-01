@@ -476,4 +476,209 @@ defmodule PhoenixKitBilling.Web.OrderFormLineKeysTest do
       assert [%{"pay_on_delivery" => true, "type" => "shipping"}] = saved_lines(order)
     end
   end
+
+  describe "the save takes only what the form edits from the client" do
+    test "so other order fields cannot be set", %{conn: conn, user: user} do
+      order = order_with(user, [@product_line])
+      view = edit(conn, order)
+      before = Billing.get_order!(order.uuid)
+
+      forged = %{
+        "notes" => "call first",
+        "metadata" => %{"shipping_pay_on_delivery" => false},
+        "order_number" => "FORGED-1",
+        "paid_at" => "2026-01-01T00:00:00Z",
+        "confirmed_at" => "2026-01-01T00:00:00Z",
+        "payment_method" => "paypal",
+        "discount_code" => "FREE",
+        "base_currency" => "USD",
+        "base_total" => "1",
+        "exchange_rate" => "2",
+        "billing_snapshot" => %{"email" => "forged@example.com"}
+      }
+
+      render_hook(view, "save", %{"order" => forged})
+
+      saved = Billing.get_order!(order.uuid)
+      assert saved.notes == "call first"
+
+      fields = ~w(order_number paid_at confirmed_at payment_method discount_code
+                  base_currency base_total exchange_rate billing_snapshot)a
+
+      assert Map.take(saved, fields) == Map.take(before, fields)
+      refute Map.has_key?(saved.metadata, "shipping_pay_on_delivery")
+    end
+  end
+
+  # The first storefront release stored the tax amount and left the rate at 0.
+  describe "an order that stored its tax but not the rate" do
+    @goods %{"name" => "Item", "quantity" => 1, "unit_price" => "77.00", "total" => "77.00"}
+    @delivery %{@shipping_line | "unit_price" => "3.00", "total" => "3.00"}
+
+    setup %{user: user} do
+      # Not the rate the order was placed at, so using it would show.
+      Settings.update_setting("billing_tax_enabled", "true")
+      Settings.update_setting("billing_default_tax_rate", "9")
+
+      stored = %{
+        "subtotal" => "77.00",
+        "tax_rate" => "0",
+        "tax_amount" => "15.40",
+        "total" => "95.40"
+      }
+
+      %{stored: stored, order: order_with(user, [@goods, @delivery], stored)}
+    end
+
+    test "keeps its totals while the lines do not change", %{conn: conn, order: order} do
+      view = edit(conn, order)
+
+      render_hook(view, "save", %{"order" => %{"notes" => "call first"}})
+
+      assert %{tax_rate: "0", tax_amount: "15.4", total: "95.4"} = totals(order)
+    end
+
+    # 15.40 on 77.00 is 20%: 154.00 of goods carry 30.80.
+    test "is recalculated at the rate its stored amounts show", %{conn: conn, order: order} do
+      view = edit(conn, order)
+
+      type_into(view, 0, "qty", "2")
+      render_hook(view, "save", %{"order" => %{}})
+
+      assert totals(order) == %{
+               subtotal: "154",
+               discount_amount: "0",
+               tax_rate: "0.2",
+               tax_amount: "30.8",
+               total: "187.8"
+             }
+    end
+
+    # An order of that release as it is stored: four goods lines with no
+    # `taxable` key, which are taxed, and a shipping line, which is not.
+    # 15.40 on 77.00 is 20%; one more of the 9.00 line makes 86.00 and 17.20.
+    test "of the first release's shape keeps its shipping and its rate", %{
+      conn: conn,
+      user: user,
+      stored: stored
+    } do
+      goods =
+        for {name, amount} <- [{"A", "59.00"}, {"B", "9.00"}, {"C", "6.00"}, {"D", "3.00"}] do
+          %{
+            "name" => name,
+            "quantity" => 1,
+            "unit_price" => amount,
+            "total" => amount,
+            "type" => "product"
+          }
+        end
+
+      shipping = %{
+        "name" => "Shipping: slow",
+        "quantity" => 1,
+        "unit_price" => "3.00",
+        "total" => "3.00",
+        "type" => "shipping"
+      }
+
+      order =
+        order_with(
+          user,
+          goods ++ [shipping],
+          Map.put(stored, "metadata", %{"source" => "shop_checkout"})
+        )
+
+      view = edit(conn, order)
+
+      type_into(view, 1, "qty", "2")
+      render_hook(view, "save", %{"order" => %{}})
+
+      assert totals(order) == %{
+               subtotal: "86",
+               discount_amount: "0",
+               tax_rate: "0.2",
+               tax_amount: "17.2",
+               total: "106.2"
+             }
+
+      assert List.last(saved_lines(order)) == shipping
+      assert Billing.get_order!(order.uuid).metadata["source"] == "shop_checkout"
+    end
+
+    for {label, line, tax} <- [
+          {"no taxable goods", %{"taxable" => false}, "15.40"},
+          {"less taxable goods than tax", %{}, "100.00"}
+        ] do
+      test "with #{label} has no rate to read, so a line change is refused", %{
+        conn: conn,
+        user: user,
+        stored: stored
+      } do
+        lines = [Map.merge(@goods, unquote(Macro.escape(line))), @delivery]
+        order = order_with(user, lines, %{stored | "tax_amount" => unquote(tax)})
+        before = totals(order)
+        view = edit(conn, order)
+
+        type_into(view, 0, "qty", "2")
+        html = render_hook(view, "save", %{"order" => %{}})
+
+        assert html =~ "has tax but no usable tax rate"
+        assert totals(order) == before
+        assert saved_lines(order) == lines
+      end
+    end
+  end
+
+  test "changing the billing profile of a stored order does not change its tax rate", %{
+    conn: conn,
+    user: user
+  } do
+    {:ok, profile} =
+      Billing.create_billing_profile(user, %{
+        "type" => "individual",
+        "first_name" => "Ada",
+        "last_name" => "Lovelace",
+        "country" => "EE"
+      })
+
+    line = %{"name" => "Item", "quantity" => 1, "unit_price" => "100.00", "total" => "100.00"}
+
+    order =
+      order_with(user, [line], %{
+        "subtotal" => "100.00",
+        "tax_rate" => "0.20",
+        "tax_amount" => "20.00",
+        "total" => "120.00"
+      })
+
+    view = edit(conn, order)
+
+    render_hook(view, "select_billing_profile", %{
+      "order" => %{"billing_profile_uuid" => profile.uuid}
+    })
+
+    type_into(view, 0, "qty", "2")
+    render_hook(view, "save", %{"order" => %{}})
+
+    assert Billing.get_order!(order.uuid).billing_profile_uuid == profile.uuid
+    assert %{tax_rate: "0.2", tax_amount: "40", total: "240"} = totals(order)
+  end
+
+  describe "a forged removal of a row" do
+    for {label, params} <- [
+          {"a word as the id", %{"id" => "abc"}},
+          {"a map as the id", %{"id" => %{"a" => "b"}}},
+          {"no id", %{}}
+        ] do
+      test "with #{label} removes nothing", %{conn: conn, user: user} do
+        order = order_with(user, [@product_line, @shipping_line])
+        view = edit(conn, order)
+
+        render_hook(view, "remove_line_item", unquote(Macro.escape(params)))
+        render_hook(view, "save", %{"order" => %{}})
+
+        assert saved_lines(order) == [@product_line, @shipping_line]
+      end
+    end
+  end
 end
