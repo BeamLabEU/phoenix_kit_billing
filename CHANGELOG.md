@@ -4,6 +4,50 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.31.0 - 2026-12-06
+
+The admin order form keeps everything a stored order line carries when it saves, and prices a
+change on the order's own terms (PR #77). PhoenixKit core 3.11.0 is now the minimum.
+
+**Upgrading.**
+
+- **Requires `phoenix_kit >= 3.11.0`** (was `>= 3.5.0`). Billing now calls core's
+  `PhoenixKitWeb.CSP` directly. A host on an older core has to upgrade core first.
+
+### Changed
+
+- **Core floor 3.11.0.** The print pages' style nonce (`PhoenixKitBilling.Web.CSP.nonce/1`)
+  and the public payment page's `live_session` use core's `PhoenixKitWeb.CSP` without
+  checking that it exists first. `CoreCompat` lists the three functions.
+- **Order edits keep the stored line.** Saving the form writes back what a stored line holds
+  beyond its four inputs: type, catalogue item, chosen options, tax and shipping flags.
+  A line whose inputs did not change is saved exactly as it was stored, quoted total
+  included. Changing only a name or description leaves the order's totals alone.
+- **Changed amounts are priced on the order's own terms:** its stored tax rate and discount,
+  with shipping lines untaxed and undiscounted, the way the storefront prices them. Changing
+  the billing profile of a stored order no longer changes its tax rate. An order that stored
+  its tax but a rate of 0 has the rate read back from its stored amounts. Where those give
+  none, its lines cannot be changed in the form.
+- A line sold from the catalogue cannot be renamed in the form. A new unit price turns off
+  `price_on_request` and `pay_on_delivery`.
+
+### Fixed
+
+- The order form saves what is in the inputs when it is submitted with Enter before the
+  field loses focus.
+- An invalid price or quantity no longer becomes 0 or a truncated number. The order is not
+  saved, and the form says why. A stored fractional quantity survives edits to other fields.
+- A total that the order's discount would push below zero is reported, not silently refused.
+- A new order always starts as `draft`. The submitted status is ignored, since its select
+  is disabled.
+- The save takes only the form's own fields from the client: currency, status and the two
+  kinds of notes.
+- A row added after a removal no longer shares its id with a row that is still there. The
+  two were edited as one.
+- Forged form events can no longer crash the order form or change the order. These are a
+  save without the form's shape, a non-uuid customer, and a billing profile that is not
+  the selected customer's.
+
 ## 0.30.0 - 2026-11-29
 
 Refunds now move money at the payment provider, a refund the provider fails later is put back,
