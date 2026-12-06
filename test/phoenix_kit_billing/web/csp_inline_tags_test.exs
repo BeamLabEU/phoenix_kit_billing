@@ -83,28 +83,20 @@ defmodule PhoenixKitBilling.Web.CSPInlineTagsTest do
     assert offenders == [], Enum.join(offenders, "\n")
   end
 
-  test "nonce/1 answers nil or a string, whichever core is installed" do
-    for kind <- [:script, :style] do
-      nonce = CSP.nonce(kind)
-      assert is_nil(nonce) or is_binary(nonce)
-    end
+  test "nonce/1 is nil when the page has none" do
+    assert CSP.nonce(:script) == nil
+    assert CSP.nonce(:style) == nil
   end
 
-  test "nonce/1 is core's nonce where core has one" do
-    if Code.ensure_loaded?(PhoenixKitWeb.CSP) and function_exported?(PhoenixKitWeb.CSP, :nonce, 1) do
-      # The way a live session hands the page's nonces to a LiveView process.
-      session = %{"phoenix_kit_csp_nonces" => %{"style" => "style-nonce"}}
+  test "nonce/1 is core's nonce" do
+    # The way a live session hands the page's nonces to a LiveView process.
+    session = %{"phoenix_kit_csp_nonces" => %{"style" => "style-nonce"}}
 
-      # credo:disable-for-next-line Credo.Check.Refactor.Apply
-      # Through a variable: the published core has no such module to name.
-      core = PhoenixKitWeb.CSP
-      {:cont, _socket} = core.on_mount(:default, %{}, session, %Phoenix.LiveView.Socket{})
+    {:cont, _socket} =
+      PhoenixKitWeb.CSP.on_mount(:default, %{}, session, %Phoenix.LiveView.Socket{})
 
-      assert CSP.nonce(:style) == "style-nonce"
-      assert CSP.nonce(:script) == nil
-    else
-      assert CSP.nonce(:style) == nil
-    end
+    assert CSP.nonce(:style) == "style-nonce"
+    assert CSP.nonce(:script) == nil
   end
 
   defp sources(glob) do

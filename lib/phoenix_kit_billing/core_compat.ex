@@ -3,9 +3,9 @@ defmodule PhoenixKitBilling.CoreCompat do
   The PhoenixKit core surface this package calls, in one list, checked against
   whichever core actually resolved.
 
-  `mix.exs` requires `phoenix_kit >= 3.5.0 and < 4.0.0` — every core from
-  3.5.0 through 3.x, and nothing else (see `core_pin_conformance_test.exs`).
-  Admitting a minor is not the same as working on one: 3.6 may move or drop
+  `mix.exs` requires `phoenix_kit >= 3.11.0 and < 4.0.0` — every core from
+  3.11.0 through 3.x, and nothing else (see `core_pin_conformance_test.exs`).
+  Admitting a minor is not the same as working on one: 3.12 may move or drop
   anything. What this module buys is a legible failure — the surface is declared
   here, so a core that moved something reports a named list at boot and in the
   test suite, instead of raising `UndefinedFunctionError` at whichever call site
@@ -108,6 +108,12 @@ defmodule PhoenixKitBilling.CoreCompat do
     # both referenced from HEEx / a quoted route, which no call extractor sees.
     {PhoenixKitWeb.Components.LayoutWrapper, :app_layout, 1},
     {PhoenixKitWeb.Users.Auth, :on_mount, 4},
+    # The host's CSP nonce: on the print pages' inline <style> tags
+    # (Web.CSP.nonce/1), and carried into the public payment page's connected
+    # LiveView by its live_session (Web.Routes) - a quoted route again.
+    {PhoenixKitWeb.CSP, :nonce, 1},
+    {PhoenixKitWeb.CSP, :live_session, 1},
+    {PhoenixKitWeb.CSP, :on_mount, 4},
     # Billing → Settings → Printed Documents: the logo and footer are saved in
     # one transaction; the logo picker's uploads go to the host's branding
     # folder.

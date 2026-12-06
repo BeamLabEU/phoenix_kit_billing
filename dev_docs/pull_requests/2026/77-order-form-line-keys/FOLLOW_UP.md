@@ -15,3 +15,18 @@ The full suite ran 1,855 tests. Eight database setup queries were cancelled duri
 - `select_user` / `select_billing_profile` only match binary uuids and have no-op catch-alls, so a forged event can no longer crash the template's `to_string/1` or clear the selection and save the cleared `user_uuid` over the order's customer.
 - Seven regression tests added to `order_form_line_keys_test.exs` (forged save shapes, map-valued edited fields, forged select events); the suite is now 43 tests, 0 failures.
 - Full `mix test`: 1,862 tests, 0 failures. `mix precommit`: clean (compile `--warnings-as-errors`, format, credo `--strict`, dialyzer 3 known skips / 0 unnecessary, `deps.unlock --check-unused`, `hex.audit`).
+
+## Claude follow-up (see CLAUDE_REVIEW.md)
+
+- `select_user` takes only `""` or a valid uuid. A forged non-uuid string used to reach
+  the profile query and crash the LiveView with `Ecto.Query.CastError`.
+- `select_billing_profile` takes only a profile listed for the selected customer. A
+  forged uuid of another customer's profile used to put their address on the order. The
+  listed struct supplies the country, so the selection no longer queries the database.
+- The duplicate `alias PhoenixKit.Utils.Routes` is gone.
+- Two regression tests were added to `order_form_line_keys_test.exs`, which now has 45
+  tests. Both fail without the fix.
+- The core floor is raised to 3.11.0. The `PhoenixKitWeb.CSP` feature detection is
+  gone, the `CoreCompat` entries and the pin test are updated, and so are the docs.
+- Full `mix test`: 1864 tests, 0 failures, none excluded.
+- `mix precommit`: clean.

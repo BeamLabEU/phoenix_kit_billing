@@ -11,7 +11,7 @@ they live in this module's tables and providers only collect money. Ships admin
 LiveViews for every entity, two customer pages, print views, provider webhook
 endpoints, and Oban workers for renewals and dunning.
 
-- **Depends on:** `phoenix_kit` `>= 3.5.0 and < 4.0.0` (Hex). No sibling `phoenix_kit_*` deps.
+- **Depends on:** `phoenix_kit` `>= 3.11.0 and < 4.0.0` (Hex). No sibling `phoenix_kit_*` deps.
   Runtime libraries: `phoenix_live_view ~> 1.1`, `phoenix ~> 1.7`,
   `ecto_sql ~> 3.13`, `oban ~> 2.20`, `uuidv7 ~> 1.0`, `stripity_stripe ~> 3.2`,
   `req ~> 0.5`, `jason ~> 1.4`, `gettext ~> 1.0`.
@@ -193,22 +193,22 @@ alone.
 ## Content-Security-Policy
 
 The package has to work on a host whose policy allows inline code by nonce only
-(`script-src 'self' 'nonce-…'`; core's `guides/content-security-policy.md`), and
-on the published core, which has no `PhoenixKitWeb.CSP` and no `data-pk-*`
-listeners.
+(`script-src 'self' 'nonce-…'`; core's `guides/content-security-policy.md`).
+The nonce comes from core's `PhoenixKitWeb.CSP`, which every admitted core (3.11.0
+and later) ships.
 
 - **Every inline `<style>` (and `<script>`, should one ever appear) carries
-  `nonce={PhoenixKitBilling.Web.CSP.nonce(:style)}`.** The helper feature-detects
-  core's `PhoenixKitWeb.CSP.nonce/1` and answers `nil` on an older core, which
-  renders no attribute. Do not call `PhoenixKitWeb.CSP` by name: it does not
-  compile against the core floor.
+  `nonce={PhoenixKitBilling.Web.CSP.nonce(:style)}`.** The helper returns core's
+  `PhoenixKitWeb.CSP.nonce/1`, `nil` when the host sets none, which renders no
+  attribute.
 - **No inline event handlers** (`onclick=`, `onsubmit=` …): no nonce covers an
   attribute. Use a `phx-` binding where LiveView can do it. What needs the browser
   goes into `priv/static/assets/phoenix_kit_billing.js`, one delegated click
   listener keyed on this package's own attributes: `data-pkb-print` (prints the
   page) and `data-pkb-copy="text"` (copies the text). Not core's `data-pk-*`:
-  the published core does not handle them. A new behaviour gets a new
-  `data-pkb-*` attribute there and a case in `test/js/billing_handlers_test.cjs`.
+  core has no print handler, and both behaviours stay in one file under one test.
+  A new behaviour gets a new `data-pkb-*` attribute there and a case in
+  `test/js/billing_handlers_test.cjs`.
 - The file reaches the page through core's `:phoenix_kit_js_sources` compiler
   (the host's `phoenix_kit_modules.js`). It is hand-written, has no build step,
   and must survive being loaded twice.
@@ -329,7 +329,7 @@ the endpoint's `secret_key_base` (or `:invoice_link_secret`), 180 days by defaul
 the invoice's link generation (`metadata["pay_link_generation"]`), which
 `revoke_invoice_pay_links/1` moves on to stop that invoice's links; a token of a
 draft or of an invoice in the trash finds nothing. The page's `live_session` takes
-core's `PhoenixKitWeb.CSP` session and on_mount when core has the module.
+core's `PhoenixKitWeb.CSP` session and on_mount.
 
 **Reinstating a cancelled order.** `reinstate_order/3` (`reason`, `actor_uuid:`;
 no actor when the system does it) takes a `cancelled` order back to
@@ -516,13 +516,14 @@ setting.
 
 ### Core compatibility
 
-`mix.exs` requires `phoenix_kit >= 3.5.0 and < 4.0.0` — every core from 3.5.0
-through 3.x and nothing else. 3.5.0 is the ecosystem-wide minimum core. Core 3.x
+`mix.exs` requires `phoenix_kit >= 3.11.0 and < 4.0.0` — every core from 3.11.0
+through 3.x and nothing else. 3.11.0 is the core this package is built and tested
+against; it is the first whose `PhoenixKitWeb.CSP` billing calls unguarded. Core 3.x
 does not create this module's tables; this module's own chain builds them.
 Adopting a newer core API means raising the floor in the same commit.
 `test/core_pin_conformance_test.exs` guards the requirement in both directions:
-it fails if the pin is re-narrowed to a single minor (a three-segment `~> 3.5.0`
-admits no 3.6), if it re-admits a core below the floor, or if a local
+it fails if the pin is re-narrowed to a single minor (a three-segment `~> 3.11.0`
+admits no 3.12), if it re-admits a core below the floor, or if a local
 `path:` override reaches a commit.
 
 That covers *which* core resolves, not whether it still exports what this package

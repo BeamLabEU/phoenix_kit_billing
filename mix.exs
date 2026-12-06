@@ -111,9 +111,10 @@ defmodule PhoenixKitBilling.MixProject do
       # transitively via ex_aws/stripity_stripe - so scoping it to the environments
       # that actually resolve it costs consumers nothing.
       {:hackney, "~> 4.0", override: true, only: [:dev, :test]},
-      # Floor 3.5.0, the ecosystem-wide minimum core. The ceiling is open
-      # through core 3.x (see test/core_pin_conformance_test.exs).
-      pk_dep(:phoenix_kit, ">= 3.5.0 and < 4.0.0"),
+      # Floor 3.11.0: `PhoenixKitWeb.CSP` (the print pages' style nonce and the
+      # public payment page's live_session) is called unguarded. The ceiling is
+      # open through core 3.x (see test/core_pin_conformance_test.exs).
+      pk_dep(:phoenix_kit, ">= 3.11.0 and < 4.0.0"),
       # mdex_native (pulled in transitively through phoenix_kit's mdex dep)
       # builds from source when MDEX_NATIVE_BUILD=1 is set in the
       # environment; that path requires rustler itself, not just

@@ -526,7 +526,7 @@ language for a guest payer or an account without a preference. Billing explicitl
 installs that language for its own copy, including when the sender has set a
 Gettext backend locale. Dates use core's translated month names and locale-aware
 ordering, in both sends and previews. This works from the supported core floor
-of 3.5.0.
+of 3.11.0.
 
 Each email's built-in copy (`PhoenixKitBilling.EmailDefaults`) has three parts:
 
@@ -586,7 +586,7 @@ This module implements `css_sources/0` returning `[:phoenix_kit_billing]`, so Ph
 
 The module ships one small script, `priv/static/assets/phoenix_kit_billing.js`, declared by `js_sources/0`: PhoenixKit's `:phoenix_kit_js_sources` compiler folds it into `phoenix_kit_modules.js`, which the installer already loads from your root layout. It makes the **Print** button of the printable documents and the **Copy** buttons of the webhook URLs work. If those buttons do nothing, check that the compiler is in your `mix.exs` `compilers:` and that the root layout loads `phoenix_kit_modules.js`.
 
-The module renders no inline event handlers, and its inline `<style>` tags (the printable documents) carry your Content-Security-Policy nonce when PhoenixKit core is one that supports it (`config :phoenix_kit, csp_nonce_assign_key:`); on an older core they render as before. Inline `style="…"` attributes are still used, so keep `style-src-attr 'unsafe-inline'`.
+The module renders no inline event handlers, and its inline `<style>` tags (the printable documents) carry your Content-Security-Policy nonce (`config :phoenix_kit, csp_nonce_assign_key:`); with no nonce configured they render without one. Inline `style="…"` attributes are still used, so keep `style-src-attr 'unsafe-inline'`.
 
 ## Architecture
 

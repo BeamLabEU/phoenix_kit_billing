@@ -24,7 +24,6 @@ defmodule PhoenixKitBilling.Web.OrderForm do
   use Phoenix.LiveView
   use Gettext, backend: PhoenixKitBilling.Gettext
   import PhoenixKitWeb.Components.Core.AdminPageHeader
-  alias PhoenixKit.Utils.Routes
   alias PhoenixKitBilling.Web.Authz
   import PhoenixKitWeb.Components.Core.DecimalInput
   import PhoenixKitWeb.Components.Core.Icon
@@ -36,6 +35,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
   alias PhoenixKit.Utils.CountryData
   alias PhoenixKit.Utils.Number
   alias PhoenixKit.Utils.Routes
+  alias PhoenixKit.Utils.UUID
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.Activity
   alias PhoenixKitBilling.Errors
@@ -204,34 +204,15 @@ defmodule PhoenixKitBilling.Web.OrderForm do
   defp catalogue_line?(_item), do: false
 
   @impl true
-  # Only a string is a value the select can have sent; anything else changes
-  # nothing, so a forged event cannot clear the selection and then save it.
+  # Only a uuid or the empty option is a value the select can have sent;
+  # anything else changes nothing, so a forged event can neither clear the
+  # selection and then save it nor reach the profile query, which raises on
+  # text that is not a uuid.
   def handle_event("select_user", %{"user_uuid" => user_uuid}, socket)
       when is_binary(user_uuid) do
-    user_uuid = if user_uuid == "", do: nil, else: user_uuid
-    billing_profiles = if user_uuid, do: Billing.list_user_billing_profiles(user_uuid), else: []
-
-    # Auto-select default profile if available, otherwise select first profile
-    default_profile = Enum.find(billing_profiles, & &1.is_default)
-    selected_profile = default_profile || List.first(billing_profiles)
-    selected_profile_uuid = if selected_profile, do: selected_profile.uuid, else: nil
-
-    # Get country tax info for selected profile
-    {country_tax_rate, country_name, country_vat_percent} =
-      if selected_profile do
-        get_country_tax_info(selected_profile.country)
-      else
-        {nil, nil, nil}
-      end
-
-    {:noreply,
-     socket
-     |> assign(:selected_user_uuid, user_uuid)
-     |> assign(:billing_profiles, billing_profiles)
-     |> assign(:selected_billing_profile_uuid, selected_profile_uuid)
-     |> assign(:country_tax_rate, country_tax_rate)
-     |> assign(:country_name, country_name)
-     |> assign(:country_vat_percent, country_vat_percent)}
+    if user_uuid == "" or UUID.valid?(user_uuid),
+      do: select_user(user_uuid, socket),
+      else: {:noreply, socket}
   end
 
   # Not something the select sends.
@@ -626,25 +607,51 @@ defmodule PhoenixKitBilling.Web.OrderForm do
     end
   end
 
-  defp handle_billing_profile_selection(profile_uuid, socket) do
-    profile_uuid = if profile_uuid == "", do: nil, else: profile_uuid
+  defp select_user(user_uuid, socket) do
+    user_uuid = if user_uuid == "", do: nil, else: user_uuid
+    billing_profiles = if user_uuid, do: Billing.list_user_billing_profiles(user_uuid), else: []
 
+    # Auto-select default profile if available, otherwise select first profile
+    default_profile = Enum.find(billing_profiles, & &1.is_default)
+    selected_profile = default_profile || List.first(billing_profiles)
+    selected_profile_uuid = if selected_profile, do: selected_profile.uuid, else: nil
+
+    # Get country tax info for selected profile
     {country_tax_rate, country_name, country_vat_percent} =
-      if profile_uuid do
-        case Billing.get_billing_profile(profile_uuid) do
-          nil -> {nil, nil, nil}
-          profile -> get_country_tax_info(profile.country)
-        end
+      if selected_profile do
+        get_country_tax_info(selected_profile.country)
       else
         {nil, nil, nil}
       end
 
     {:noreply,
      socket
-     |> assign(:selected_billing_profile_uuid, profile_uuid)
+     |> assign(:selected_user_uuid, user_uuid)
+     |> assign(:billing_profiles, billing_profiles)
+     |> assign(:selected_billing_profile_uuid, selected_profile_uuid)
      |> assign(:country_tax_rate, country_tax_rate)
      |> assign(:country_name, country_name)
      |> assign(:country_vat_percent, country_vat_percent)}
+  end
+
+  # The select offers the customer's own profiles and nothing else (no empty
+  # option), so any other value changes nothing: a forged event cannot put
+  # another customer's address on the order.
+  defp handle_billing_profile_selection(profile_uuid, socket) do
+    case Enum.find(socket.assigns.billing_profiles, &(&1.uuid == profile_uuid)) do
+      nil ->
+        {:noreply, socket}
+
+      profile ->
+        {rate, country_name, vat_percent} = get_country_tax_info(profile.country)
+
+        {:noreply,
+         socket
+         |> assign(:selected_billing_profile_uuid, profile.uuid)
+         |> assign(:country_tax_rate, rate)
+         |> assign(:country_name, country_name)
+         |> assign(:country_vat_percent, vat_percent)}
+    end
   end
 
   defp parse_decimal(value) do

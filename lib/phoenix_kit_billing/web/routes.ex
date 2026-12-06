@@ -45,24 +45,15 @@ defmodule PhoenixKitBilling.Web.Routes do
   # The page renders core's app layout, whose inline <style>/<script> tags carry
   # the host's CSP nonce. The first render gets it from the request; core's
   # `PhoenixKitWeb.CSP` carries it into the connected LiveView (session + on_mount),
-  # so tags patched in after connect keep it. A core without that module (the
-  # published floor) gets the live_session as before.
-  @core_csp PhoenixKitWeb.CSP
-
+  # so tags patched in after connect keep it.
   @doc false
   def public_session_opts(extra_on_mount) do
     on_mount = extra_on_mount ++ [{PhoenixKitWeb.Users.Auth, :phoenix_kit_mount_current_scope}]
 
-    if core_csp?() do
-      [session: {@core_csp, :live_session, []}, on_mount: [@core_csp | on_mount]]
-    else
-      [on_mount: on_mount]
-    end
-  end
-
-  defp core_csp? do
-    Code.ensure_loaded?(@core_csp) and function_exported?(@core_csp, :live_session, 1) and
-      function_exported?(@core_csp, :on_mount, 4)
+    [
+      session: {PhoenixKitWeb.CSP, :live_session, []},
+      on_mount: [PhoenixKitWeb.CSP | on_mount]
+    ]
   end
 
   defp localized_scope(prefix) when prefix in ["/", ""], do: "/:locale"

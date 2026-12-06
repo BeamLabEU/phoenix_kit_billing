@@ -794,5 +794,46 @@ defmodule PhoenixKitBilling.Web.OrderFormLineKeysTest do
       assert html =~ "Edit Order"
       assert Billing.get_order!(order.uuid).billing_profile_uuid == nil
     end
+
+    test "with text that is not a uuid selects nothing and keeps the page", %{
+      conn: conn,
+      user: user
+    } do
+      order = order_with(user, [@product_line])
+      view = edit(conn, order)
+
+      html = render_hook(view, "select_user", %{"user_uuid" => "not-a-uuid"})
+
+      assert html =~ ~s(value="#{user.uuid}" selected)
+      render_hook(view, "save", %{"order" => %{}})
+
+      assert Billing.get_order!(order.uuid).user_uuid == user.uuid
+    end
+
+    test "with another customer's profile selects nothing", %{conn: conn, user: user} do
+      {:ok, own} =
+        Billing.create_billing_profile(user, %{
+          "type" => "individual",
+          "first_name" => "Ada",
+          "last_name" => "Lovelace",
+          "country" => "EE"
+        })
+
+      {:ok, other} =
+        Billing.create_billing_profile(fixture_user(), %{
+          "type" => "individual",
+          "first_name" => "Grace",
+          "last_name" => "Hopper",
+          "country" => "FI"
+        })
+
+      order = order_with(user, [@product_line], %{"billing_profile_uuid" => own.uuid})
+      view = edit(conn, order)
+
+      render_hook(view, "select_billing_profile", %{"profile_uuid" => other.uuid})
+      render_hook(view, "save", %{"order" => %{}})
+
+      assert Billing.get_order!(order.uuid).billing_profile_uuid == own.uuid
+    end
   end
 end

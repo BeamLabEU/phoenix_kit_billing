@@ -1603,7 +1603,7 @@ defmodule PhoenixKitBilling.Migrations do
     # prefix core would refuse produces index names that differ from
     # core's while every command still exits 0, breaking the one contract
     # adoption rests on: core's exact object names.
-    # Core's validator ships with every core this package admits (>= 3.5.0).
+    # Core's validator ships with every core this package admits (>= 3.11.0).
     Helpers.validate_prefix!(prefix)
 
     prefix
