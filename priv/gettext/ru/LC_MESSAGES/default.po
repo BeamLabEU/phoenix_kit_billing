@@ -5778,3 +5778,63 @@ msgstr "В заказе есть налог, но нет пригодной на
 #, elixir-autogen, elixir-format
 msgid "Enter a positive whole quantity and a non-negative unit price."
 msgstr "Введите целое положительное количество и неотрицательную цену за единицу."
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Assign to user"
+msgstr "Назначить пользователю"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Assign order %{number} to a user?"
+msgstr "Назначить заказ %{number} пользователю?"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "The order, its invoices and their payments that have no user are given to this user. Amounts and billing details stay as they are. This cannot be undone here."
+msgstr "Заказ, его счета и платежи по ним, у которых нет пользователя, перейдут этому пользователю. Суммы и платёжные данные не изменятся. Отменить это здесь нельзя."
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Search by name or email"
+msgstr "Поиск по имени или email"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Searching…"
+msgstr "Поиск…"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "No matches"
+msgstr "Совпадений нет"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear"
+msgstr "Очистить"
+
+#: lib/phoenix_kit_billing/web/order_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Order assigned to the user"
+msgstr "Заказ назначен пользователю"
+
+#: lib/phoenix_kit_billing/web/order_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Failed to assign the order: %{reason}"
+msgstr "Не удалось назначить заказ: %{reason}"
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "This order already belongs to another user."
+msgstr "Этот заказ уже принадлежит другому пользователю."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "An invoice of this order is being changed. Try again."
+msgstr "Счёт этого заказа сейчас изменяется. Попробуйте ещё раз."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "User not found."
+msgstr "Пользователь не найден."

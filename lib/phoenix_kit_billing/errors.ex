@@ -68,6 +68,7 @@ defmodule PhoenixKitBilling.Errors do
           | :invoice_has_payments
           | :invoice_out_of_date
           | :invoice_trashed
+          | :invoices_busy
           | :is_default
           | :lock_timeout
           | :max_retries_exceeded
@@ -121,12 +122,14 @@ defmodule PhoenixKitBilling.Errors do
           | {:charged_not_recorded, term()}
           | {:refunded_not_recorded, term(), term()}
           | :unknown_event
+          | :user_not_found
 
   @doc """
   Translates an error reason (atom, string, or any term) into a
   user-facing string via gettext.
   """
   @spec message(error() | term()) :: String.t()
+  def message(:already_assigned), do: gettext("This order already belongs to another user.")
   def message(:already_paid), do: gettext("This has already been paid.")
   def message(:already_refunded), do: gettext("This payment has already been refunded.")
 
@@ -187,6 +190,10 @@ defmodule PhoenixKitBilling.Errors do
 
   def message(:invalid_signature), do: gettext("The webhook signature is invalid.")
   def message(:invalid_timestamp), do: gettext("The webhook timestamp is invalid.")
+
+  def message(:invoices_busy),
+    do: gettext("An invoice of this order is being changed. Try again.")
+
   def message(:invoice_not_editable), do: gettext("This invoice can no longer be edited.")
   def message(:invoice_not_found), do: gettext("Invoice not found.")
   def message(:invoice_not_paid), do: gettext("This invoice has not been paid.")
@@ -307,6 +314,7 @@ defmodule PhoenixKitBilling.Errors do
   def message(:timestamp_too_old), do: gettext("The webhook timestamp is too old.")
   def message(:transaction_not_found), do: gettext("Transaction not found.")
   def message(:unknown_event), do: gettext("The webhook event type is not recognized.")
+  def message(:user_not_found), do: gettext("User not found.")
 
   def message({:charged_not_recorded, _reason}) do
     gettext("The payment was taken but could not be recorded. Reconcile it by hand.")

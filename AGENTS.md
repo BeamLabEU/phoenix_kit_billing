@@ -125,7 +125,9 @@ alone.
 - **`enabled?/0` rescues and returns `false`** (the database may not be up).
 - **Activity logging goes through `PhoenixKitBilling.Activity`**, at the LiveView
   layer, on the `{:ok, _}` branch of a successful mutation — never inside context
-  functions, which stay pure and scope-less. The wrapper adds the module key
+  functions, which stay pure and scope-less (one exception:
+  `assign_order_user/3` logs `billing.order_user_assigned` itself, with no
+  `target_uuid`, because hosts call it from sign-in code and workers). The wrapper adds the module key
   and the actor role to core's `PhoenixKit.Activity.log/3`, which never
   raises; the actor and role come from `PhoenixKitWeb.Actor`.
   Actions read `billing.<resource>_<verb>`. **PII rule:** log uuids, statuses,
@@ -346,6 +348,20 @@ instead of reading the order as cancelled. The reinstate decides on the locked r
 anything but `cancelled` is `:order_not_reinstatable` (`refunded` is final), an
 order in the trash is `:order_trashed` - restore it first. The admin order page
 offers *Reinstate order* under `manage_orders`.
+
+**Giving an order to a user.** `assign_order_user/3` (`actor_uuid:`,
+`actor_role:`, `metadata:` merged, a `nil` value removes the key) gives an order
+without a user to one, whatever its status, with its userless invoices (void and
+trashed ones too) and the userless ledger rows of the invoices that are now that
+user's; a row naming the recording admin keeps it. Amounts, status and snapshot
+stay; the revision moves once and `:order_updated` goes out; no durable event.
+A repeat for the same user changes the order no more but picks up what is still
+userless (an invoice created from a struct read before the assignment). There is
+no replace: another user's order is `:already_assigned`. Also `:order_trashed`,
+`:user_not_found`, `:not_found`, `:invoices_busy` (nothing written, call again).
+Locks: invoices by uuid, then the order `FOR UPDATE` - see "Lock order" in the
+`Migrations` moduledoc. The admin order page offers *Assign to user* (core's
+`SearchPicker`) under `manage_orders`.
 
 **The trash.** `Order` and `Invoice` carry `trashed_at` / `trashed_by_uuid` (V8),
 billing's own: `changeset/2` cannot set or clear them, only `trash_order/2`,

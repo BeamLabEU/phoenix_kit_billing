@@ -12,6 +12,7 @@ defmodule PhoenixKitBilling.Web.OrderDetail do
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitBilling.Web.Authz
   import PhoenixKitWeb.Components.Core.Icon
+  import PhoenixKitWeb.Components.Core.SearchPicker
   import PhoenixKitWeb.Components.Core.TableDefault
   import PhoenixKitWeb.Components.Core.TimeDisplay
   import PhoenixKitBilling.Web.Components.CurrencyDisplay
@@ -20,6 +21,7 @@ defmodule PhoenixKitBilling.Web.OrderDetail do
   import PhoenixKitBilling.Web.Components.TrashMark
 
   alias PhoenixKit.Settings
+  alias PhoenixKit.Users.Auth
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.Activity
@@ -76,6 +78,8 @@ defmodule PhoenixKitBilling.Web.OrderDetail do
             |> assign(:show_reinstate_modal, false)
             |> assign(:show_trash_modal, false)
             |> assign(:show_restore_modal, false)
+            |> assign(:show_assign_modal, false)
+            |> assign(:assignee, nil)
           end
 
         {:noreply, socket}
@@ -390,6 +394,86 @@ defmodule PhoenixKitBilling.Web.OrderDetail do
     end)
   end
 
+  # Giving an order without a user to one. The search answers with other
+  # people's names and addresses, so it is gated like the assignment itself.
+
+  @impl true
+  def handle_event("open_assign_modal", _params, socket) do
+    Authz.authorize(socket, :manage_orders, fn ->
+      {:noreply, socket |> assign(:show_assign_modal, true) |> assign(:assignee, nil)}
+    end)
+  end
+
+  @impl true
+  def handle_event("close_assign_modal", _params, socket) do
+    {:noreply, assign(socket, :show_assign_modal, false)}
+  end
+
+  @impl true
+  def handle_event("picker_search", %{"q" => query}, socket) when is_binary(query) do
+    Authz.authorize(socket, :manage_orders, fn ->
+      rows = query |> Auth.search_users() |> Enum.map(&picker_row/1)
+
+      {:noreply,
+       push_event(socket, "picker_results", %{q: query, results: rows, has_more: false})}
+    end)
+  end
+
+  @impl true
+  def handle_event("picker_pick", %{"uuid" => uuid}, socket) when is_binary(uuid) do
+    Authz.authorize(socket, :manage_orders, fn ->
+      case Auth.get_user(uuid) do
+        nil ->
+          {:noreply, put_flash(socket, :error, gettext("User not found"))}
+
+        user ->
+          {:noreply,
+           socket
+           |> assign(:assignee, %{uuid: user.uuid, email: user.email})
+           |> push_event("picker_staged", %{})}
+      end
+    end)
+  end
+
+  # A search or pick without the picker's shape.
+  def handle_event(event, _params, socket) when event in ["picker_search", "picker_pick"],
+    do: {:noreply, socket}
+
+  @impl true
+  def handle_event("picker_clear", _params, socket) do
+    {:noreply, assign(socket, :assignee, nil)}
+  end
+
+  @impl true
+  def handle_event("assign_user", _params, %{assigns: %{assignee: %{uuid: uuid}}} = socket) do
+    Authz.authorize(socket, :manage_orders, fn ->
+      # Logged by the context function itself: see `assign_order_user/3`.
+      socket =
+        case Billing.assign_order_user(socket.assigns.order, uuid,
+               actor_uuid: Activity.actor_uuid(socket),
+               actor_role: Activity.actor_role(socket)
+             ) do
+          {:ok, _order} ->
+            put_flash(socket, :info, gettext("Order assigned to the user"))
+
+          {:error, reason} ->
+            put_flash(
+              socket,
+              :error,
+              gettext("Failed to assign the order: %{reason}", reason: Errors.message(reason))
+            )
+        end
+
+      {:noreply,
+       socket
+       |> refresh_order()
+       |> assign(:show_assign_modal, false)
+       |> assign(:assignee, nil)}
+    end)
+  end
+
+  def handle_event("assign_user", _params, socket), do: {:noreply, socket}
+
   @impl true
   def handle_event("generate_invoice", _params, socket) do
     Authz.authorize(socket, :manage_orders, fn ->
@@ -441,6 +525,18 @@ defmodule PhoenixKitBilling.Web.OrderDetail do
   @impl true
   def handle_event("view_invoice", %{"uuid" => uuid}, socket) do
     {:noreply, push_navigate(socket, to: Routes.path("/admin/billing/invoices/#{uuid}"))}
+  end
+
+  # A row of the search picker: the name when there is one, the address below.
+  defp picker_row(user) do
+    name = [user.first_name, user.last_name] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(" ")
+
+    %{
+      kind: "user",
+      uuid: user.uuid,
+      label: if(name == "", do: user.email, else: name),
+      sublabel: if(name == "", do: nil, else: user.email)
+    }
   end
 
   defp format_changeset_errors(changeset) do

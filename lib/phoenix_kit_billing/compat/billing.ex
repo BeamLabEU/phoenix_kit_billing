@@ -87,6 +87,7 @@ defmodule PhoenixKit.Modules.Billing do
   defdelegate mark_order_refunded(order), to: PhoenixKitBilling
   defdelegate trash_order(order, opts \\ []), to: PhoenixKitBilling
   defdelegate restore_order(order, opts \\ []), to: PhoenixKitBilling
+  defdelegate assign_order_user(order_or_uuid, user_or_uuid, opts \\ []), to: PhoenixKitBilling
 
   # Invoices
   defdelegate list_invoices(filters \\ %{}), to: PhoenixKitBilling
