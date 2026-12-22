@@ -456,9 +456,16 @@ An order without a user (a guest's) can be given to one whatever its status
   `billing.order_user_assigned` is logged by the function itself. No durable
   order event.
 - A repeat for the same user is `{:ok, order}` and only picks up what is still
-  without a user. There is no way to move an order from one user to another.
+  without a user. The function does not move an order from one user to
+  another; an operator can still change the user of a `draft` or `pending`
+  order on its edit form.
+- The user must be an active account that is not an API-only service account
+  (managed organizations are fine).
 - Refusals: `:already_assigned`, `:order_trashed`, `:not_found`,
-  `:user_not_found`, and `:invoices_busy` (nothing was written; call again).
+  `:user_not_found`, `:user_not_assignable`, and `:invoices_busy` (nothing was
+  written; call again, after your transaction ends if you opened one).
+- Call it outside a transaction, or in one that holds no counter and no order
+  row.
 
 ### Trash
 

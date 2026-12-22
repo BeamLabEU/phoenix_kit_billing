@@ -3113,11 +3113,6 @@ msgstr ""
 msgid "User cannot be changed after creation"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:122
-#, elixir-autogen, elixir-format
-msgid "User not found"
-msgstr ""
-
 #: lib/phoenix_kit_billing/web/billing_profile_form.html.heex:189
 #: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:327
 #, elixir-autogen, elixir-format
@@ -5681,4 +5676,9 @@ msgstr ""
 #: lib/phoenix_kit_billing/errors.ex
 #, elixir-autogen, elixir-format
 msgid "User not found."
+msgstr ""
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "This user cannot be given an order: the account is inactive or a service account."
 msgstr ""

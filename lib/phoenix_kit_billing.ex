@@ -3151,14 +3151,21 @@ defmodule PhoenixKitBilling do
     user's get it too. A row that names the admin who recorded it keeps that
     name.
 
+  The user must be an active account that is not an API-only service account; a
+  managed organization is fine.
+
   Nothing else changes: not the status, the lines, the amounts, the billing
   snapshot or the billing profile. No email goes out and no durable
   `PhoenixKitBilling.OrderEvents` event is enqueued.
 
   An order that already has this user is not changed again (no new revision, no
   broadcast), but invoices and payments of it that still have no user are
-  given to them, so a call can be repeated until it succeeds. An order that has
-  another user is refused; there is no way here to take an order away from one.
+  given to them, so a call can be repeated until it succeeds. That is how an
+  invoice gets the user when it was moved onto the order afterwards
+  (`update_invoice/2`) or created for it with no user (`create_invoice/2`);
+  `create_invoice_from_order/2` gives its invoice the order's user itself. An
+  order that has another user is refused; there is no way here to take an order
+  away from one.
 
   ## Options
 
@@ -3174,18 +3181,30 @@ defmodule PhoenixKitBilling do
   The order's invoices by uuid, then the order (`FOR UPDATE`, which waits out an
   invoice being created for it), as paying and refunding take them; see "Lock
   order" in `PhoenixKitBilling.Migrations`. Call it outside a transaction, or in
-  one that holds no counter and no lock on a later step. The broadcast goes out
-  when the call returns, before an enclosing transaction commits.
+  one that holds no counter and no order row; locks the caller took in
+  invoice-then-order order are fine.
+
+  In a caller's transaction `:order_updated` goes out when the call returns,
+  before the commit, so a subscriber should use the order in the message: reading
+  it back may still find the old row. The activity entry is written inside that
+  transaction (and goes with it on a rollback), but what core announces for it
+  goes out before the commit too.
+
+  A user deleted while the call runs, after it looked them up, makes it return
+  `{:error, changeset}` ("does not exist" on `user_uuid`) with nothing written;
+  a transaction of the caller's cannot go on then.
 
   Returns `{:ok, order}` (with `billing_profile` preloaded, no other
   association) or:
 
   - `{:error, :not_found}` - no such order
   - `{:error, :user_not_found}` - no such user
+  - `{:error, :user_not_assignable}` - an inactive or API-only account
   - `{:error, :order_trashed}` - restore it first
   - `{:error, :already_assigned}` - it has another user
   - `{:error, :invoices_busy}` - an invoice created for the order during the
-    call is in use; nothing was written, so call again
+    call is in use; nothing was written, so call again (inside a transaction of
+    yours: after it ends)
   - `{:error, changeset}`
 
   Refusals are returned, not rolled back. A call that changed something writes
@@ -3198,13 +3217,14 @@ defmodule PhoenixKitBilling do
           | {:error,
              :not_found
              | :user_not_found
+             | :user_not_assignable
              | :order_trashed
              | :already_assigned
              | :invoices_busy
              | Ecto.Changeset.t()}
   def assign_order_user(order_or_uuid, user_or_uuid, opts \\ []) do
     with {:ok, order_uuid} <- order_uuid_to_assign(order_or_uuid),
-         {:ok, user_uuid} <- existing_user_uuid(user_or_uuid) do
+         {:ok, user_uuid} <- assignable_user_uuid(user_or_uuid) do
       fn -> assign_locked_order(order_uuid, user_uuid, opts) end
       |> unwrap_transaction()
       |> announce_assignment(user_uuid, opts)
@@ -3218,14 +3238,19 @@ defmodule PhoenixKitBilling do
   end
 
   # `get_user/1` answers nil for a string that is no uuid.
-  defp existing_user_uuid(user_or_uuid) do
+  defp assignable_user_uuid(user_or_uuid) do
     with uuid when is_binary(uuid) <- extract_user_uuid(user_or_uuid),
-         %{uuid: found} <- Auth.get_user(uuid) do
-      {:ok, found}
+         %{} = user <- Auth.get_user(uuid) do
+      if assignable_user?(user), do: {:ok, user.uuid}, else: {:error, :user_not_assignable}
     else
       _ -> {:error, :user_not_found}
     end
   end
+
+  # Who `assign_order_user/3` takes, and so whom the admin picker offers.
+  @doc false
+  def assignable_user?(%{api_only: false, is_active: true}), do: true
+  def assignable_user?(_user), do: false
 
   # Inside assign_order_user/3's transaction. Invoices first, then the order:
   # the order paying and refunding take them in.
@@ -3296,7 +3321,9 @@ defmodule PhoenixKitBilling do
     |> repo().update()
     |> case do
       {:ok, order} -> {:ok, order, true}
-      error -> error
+      # The failed write aborted the transaction. Returned as its value, the
+      # changeset would be lost to the commit's `{:error, :rollback}`.
+      {:error, changeset} -> repo().rollback(changeset)
     end
   end
 
@@ -3858,6 +3885,9 @@ defmodule PhoenixKitBilling do
   Returns `{:error, :order_trashed}` for an order in the trash (checked on the
   stored row, and returned as a value: your transaction stays usable).
 
+  An order that has a user by now gives it to the invoice, also when the struct
+  passed in is from before it got one (`assign_order_user/3`).
+
   #{@create_note}
   """
   def create_invoice_from_order(order, opts \\ [])
@@ -3884,7 +3914,7 @@ defmodule PhoenixKitBilling do
       order |> Invoice.from_order(opts) |> Invoice.changeset(%{})
     end
 
-    insert_invoice(build, config, source, order.uuid)
+    insert_invoice(build, config, source, order.uuid, &guard_invoice_from_order/1)
   end
 
   # The PubSub event goes out after the transaction that inserts the invoice
@@ -3893,8 +3923,8 @@ defmodule PhoenixKitBilling do
   #
   # An invoice of an order that is in the trash is refused (`:order_trashed`),
   # checked in the insert's transaction with the order row locked (see `ensure_order_takes_invoice/1`).
-  defp insert_invoice(build, config, source, order_uuid) do
-    guard = fn -> ensure_order_takes_invoice(order_uuid) end
+  defp insert_invoice(build, config, source, order_uuid, check \\ &ensure_order_takes_invoice/1) do
+    guard = fn -> check.(order_uuid) end
     draft = build.(nil)
 
     case draft |> Ecto.Changeset.get_field(:currency) |> check_ledger_currency() do
@@ -4086,6 +4116,24 @@ defmodule PhoenixKitBilling do
     end
   end
 
+  # `ensure_order_takes_invoice/2` for an invoice made from an order struct,
+  # which may be from before the order was given to a user: an invoice with no
+  # user takes the stored order's, read under the same lock, so it cannot slip
+  # past `assign_order_user/3`.
+  defp guard_invoice_from_order(order_uuid) do
+    case lock_order_state(order_uuid) do
+      %{trashed_at: %DateTime{}} -> {:error, :order_trashed}
+      %{user_uuid: owner} when is_binary(owner) -> {:ok, &put_invoice_user(&1, owner)}
+      _ -> :ok
+    end
+  end
+
+  defp put_invoice_user(changeset, user_uuid) do
+    if Ecto.Changeset.get_field(changeset, :user_uuid),
+      do: changeset,
+      else: Ecto.Changeset.put_change(changeset, :user_uuid, user_uuid)
+  end
+
   # `nil` for no order, an invalid uuid or an order that is gone (the invoice's
   # foreign key then says what is wrong).
   defp lock_order_state(order_uuid) do
@@ -4093,7 +4141,7 @@ defmodule PhoenixKitBilling do
       from(o in Order,
         where: o.uuid == ^order_uuid,
         lock: "FOR KEY SHARE",
-        select: map(o, [:status, :trashed_at])
+        select: map(o, [:status, :trashed_at, :user_uuid])
       )
       |> repo().one()
     end
@@ -5960,9 +6008,12 @@ defmodule PhoenixKitBilling do
           repo().transaction(fn ->
             # `guard` runs before anything is written or numbered, so a refusal
             # is a value and leaves a caller's transaction usable.
-            case guard.() do
-              :ok -> insert_with_source(build, scope, prefix, field, source, other_numbers, year)
-              {:error, reason} -> {:refused, reason}
+            case guarded_build(guard.(), build) do
+              {:ok, build} ->
+                insert_with_source(build, scope, prefix, field, source, other_numbers, year)
+
+              {:error, reason} ->
+                {:refused, reason}
             end
           end)
 
@@ -5974,6 +6025,12 @@ defmodule PhoenixKitBilling do
         end
     end
   end
+
+  # A guard answers `:ok`, a refusal, or `{:ok, amend}`: what it read under its
+  # lock, to put on every row built.
+  defp guarded_build(:ok, build), do: {:ok, build}
+  defp guarded_build({:ok, amend}, build), do: {:ok, fn number -> amend.(build.(number)) end}
+  defp guarded_build({:error, _reason} = refusal, _build), do: refusal
 
   # Inside `insert_numbered/6`'s transaction.
   defp insert_with_source(build, scope, prefix, field, source, other_numbers, year) do

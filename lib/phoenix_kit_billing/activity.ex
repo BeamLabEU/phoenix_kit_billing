@@ -8,7 +8,10 @@ defmodule PhoenixKitBilling.Activity do
   ## Where to call this
 
   Activity logging happens at the **LiveView layer**, on the `{:ok, _}`
-  branch of each successful mutation — never inside context functions.
+  branch of each successful mutation — not inside context functions, with
+  one exception: `PhoenixKitBilling.assign_order_user/3` logs
+  `billing.order_user_assigned` itself, because a host's sign-in code and
+  workers call it with no LiveView in between.
   The LiveView is where the actor is unambiguously known (via
   `socket.assigns[:phoenix_kit_current_scope]`) and where user intent is
   clear ("admin clicked Save"). Context functions stay pure and keep

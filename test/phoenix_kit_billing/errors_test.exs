@@ -22,6 +22,13 @@ defmodule PhoenixKitBilling.ErrorsTest do
             "An invoice of this order is being changed. Try again."
         )
 
+    test ":user_not_assignable",
+      do:
+        assert(
+          Errors.message(:user_not_assignable) ==
+            "This user cannot be given an order: the account is inactive or a service account."
+        )
+
     test ":user_not_found",
       do: assert(Errors.message(:user_not_found) == "User not found.")
 

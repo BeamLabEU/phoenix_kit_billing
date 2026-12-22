@@ -22,6 +22,7 @@ defmodule PhoenixKitBilling.Web.OrderDetail do
 
   alias PhoenixKit.Settings
   alias PhoenixKit.Users.Auth
+  alias PhoenixKit.Users.Auth.User
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.Activity
@@ -412,7 +413,7 @@ defmodule PhoenixKitBilling.Web.OrderDetail do
   @impl true
   def handle_event("picker_search", %{"q" => query}, socket) when is_binary(query) do
     Authz.authorize(socket, :manage_orders, fn ->
-      rows = query |> Auth.search_users() |> Enum.map(&picker_row/1)
+      rows = query |> Auth.search_users() |> assignable_users() |> Enum.map(&picker_row/1)
 
       {:noreply,
        push_event(socket, "picker_results", %{q: query, results: rows, has_more: false})}
@@ -422,14 +423,19 @@ defmodule PhoenixKitBilling.Web.OrderDetail do
   @impl true
   def handle_event("picker_pick", %{"uuid" => uuid}, socket) when is_binary(uuid) do
     Authz.authorize(socket, :manage_orders, fn ->
-      case Auth.get_user(uuid) do
-        nil ->
-          {:noreply, put_flash(socket, :error, gettext("User not found"))}
+      user = Auth.get_user(uuid)
 
-        user ->
+      cond do
+        is_nil(user) ->
+          {:noreply, put_flash(socket, :error, Errors.message(:user_not_found))}
+
+        not Billing.assignable_user?(user) ->
+          {:noreply, put_flash(socket, :error, Errors.message(:user_not_assignable))}
+
+        true ->
           {:noreply,
            socket
-           |> assign(:assignee, %{uuid: user.uuid, email: user.email})
+           |> assign(:assignee, %{uuid: user.uuid, email: address(user)})
            |> push_event("picker_staged", %{})}
       end
     end)
@@ -527,17 +533,30 @@ defmodule PhoenixKitBilling.Web.OrderDetail do
     {:noreply, push_navigate(socket, to: Routes.path("/admin/billing/invoices/#{uuid}"))}
   end
 
+  # The search does not say which accounts can hold an order, so the found ones
+  # are read again, keeping the search's order.
+  defp assignable_users(found) do
+    users = found |> Enum.map(& &1.uuid) |> Auth.get_users_by_uuids() |> Map.new(&{&1.uuid, &1})
+
+    for %{uuid: uuid} <- found, user = users[uuid], Billing.assignable_user?(user), do: user
+  end
+
   # A row of the search picker: the name when there is one, the address below.
   defp picker_row(user) do
     name = [user.first_name, user.last_name] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(" ")
+    email = address(user)
 
     %{
       kind: "user",
       uuid: user.uuid,
-      label: if(name == "", do: user.email, else: name),
-      sublabel: if(name == "", do: nil, else: user.email)
+      label: if(name == "", do: email, else: name),
+      sublabel: if(name == "", do: nil, else: email)
     }
   end
+
+  # A managed organization signs in nowhere: its `email` is a placeholder, and
+  # the address to show is its contact one.
+  defp address(user), do: User.delivery_email(user) || user.email
 
   defp format_changeset_errors(changeset) do
     changeset

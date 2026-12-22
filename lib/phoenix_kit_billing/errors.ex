@@ -122,6 +122,7 @@ defmodule PhoenixKitBilling.Errors do
           | {:charged_not_recorded, term()}
           | {:refunded_not_recorded, term(), term()}
           | :unknown_event
+          | :user_not_assignable
           | :user_not_found
 
   @doc """
@@ -314,6 +315,11 @@ defmodule PhoenixKitBilling.Errors do
   def message(:timestamp_too_old), do: gettext("The webhook timestamp is too old.")
   def message(:transaction_not_found), do: gettext("Transaction not found.")
   def message(:unknown_event), do: gettext("The webhook event type is not recognized.")
+
+  def message(:user_not_assignable),
+    do:
+      gettext("This user cannot be given an order: the account is inactive or a service account.")
+
   def message(:user_not_found), do: gettext("User not found.")
 
   def message({:charged_not_recorded, _reason}) do

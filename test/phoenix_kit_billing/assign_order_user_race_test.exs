@@ -216,6 +216,24 @@ defmodule PhoenixKitBilling.AssignOrderUserRaceTest do
     assert Repo.get!(Invoice, invoice.uuid).user_uuid == user.uuid
   end
 
+  test "a user deleted meanwhile: the changeset comes back and nothing is written", %{
+    order: order,
+    user: user
+  } do
+    # The user has been looked up by the time the assignment waits for the order.
+    {order_holder, _} = hold_open(fn -> lock_row(Order, order.uuid, :no_key_update) end)
+
+    assigner = Task.async(fn -> Billing.assign_order_user(order, user.uuid) end)
+    assert_waits(assigner, "the assignment")
+
+    Repo.delete_all(from(u in User, where: u.uuid == ^user.uuid))
+    commit(order_holder)
+
+    assert {:ok, {:error, %Ecto.Changeset{errors: errors}}} = Task.yield(assigner, 5_000)
+    assert Keyword.has_key?(errors, :user_uuid)
+    assert Billing.get_order!(order.uuid).user_uuid == nil
+  end
+
   test "two users at once: the second waits, then is refused", %{order: order, user: user} do
     {:ok, other} =
       Auth.register_user(%{

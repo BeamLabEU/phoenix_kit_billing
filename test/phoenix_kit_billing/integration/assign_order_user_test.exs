@@ -172,7 +172,14 @@ defmodule PhoenixKitBilling.Integration.AssignOrderUserTest do
       {:ok, _} = Billing.assign_order_user(order, owner.uuid)
       before = Billing.get_order!(order.uuid)
       # An invoice still without a user: the refusal must not take it either.
-      {:ok, stray} = Billing.create_invoice_from_order(order)
+      {:ok, stray} =
+        Billing.create_guest_invoice(%{"email" => "guest@example.com"}, %{
+          "order_uuid" => order.uuid,
+          "total" => "99.00",
+          "currency" => "EUR"
+        })
+
+      assert stray.user_uuid == nil
 
       assert Billing.assign_order_user(order, user.uuid) == {:error, :already_assigned}
 
@@ -196,17 +203,34 @@ defmodule PhoenixKitBilling.Integration.AssignOrderUserTest do
       assert_activity_logged("billing.order_user_assigned", resource_uuid: order.uuid)
     end
 
-    test "a repeat gives the user an invoice made from a struct read before", %{user: user} do
+    test "an invoice made from a struct read before gets the stored order's user", %{user: user} do
+      stale = order_in("confirmed")
+      {:ok, _} = Billing.assign_order_user(stale, user.uuid)
+
+      {:ok, late} = Billing.create_invoice_from_order(stale)
+
+      assert late.user_uuid == user.uuid
+      assert invoice_of(late).user_uuid == user.uuid
+    end
+
+    test "a repeat gives the user an invoice linked to the order with no user", %{user: user} do
       order = order_in("confirmed")
       {:ok, _} = Billing.assign_order_user(order, user.uuid)
-      {:ok, late} = Billing.create_invoice_from_order(order)
-      assert late.user_uuid == nil
+
+      {:ok, linked} =
+        Billing.create_guest_invoice(%{"email" => "guest@example.com"}, %{
+          "order_uuid" => order.uuid,
+          "total" => "99.00",
+          "currency" => "EUR"
+        })
+
+      assert linked.user_uuid == nil
       revision = Order.revision(Billing.get_order!(order.uuid))
       Events.subscribe_orders()
 
       assert {:ok, _} = Billing.assign_order_user(order, user.uuid)
 
-      assert invoice_of(late).user_uuid == user.uuid
+      assert invoice_of(linked).user_uuid == user.uuid
       assert Order.revision(Billing.get_order!(order.uuid)) == revision
       assert order_events(order.uuid) == []
 
@@ -214,6 +238,32 @@ defmodule PhoenixKitBilling.Integration.AssignOrderUserTest do
         resource_uuid: order.uuid,
         metadata_has: %{"invoices" => 1, "transactions" => 0}
       )
+    end
+
+    test "an inactive or API-only account is refused and nothing is written" do
+      order = guest_order()
+
+      for fields <- [[is_active: false], [api_only: true]] do
+        user = with_fields(fixture_user(), fields)
+
+        assert Billing.assign_order_user(order, user.uuid) == {:error, :user_not_assignable}
+        assert Billing.assign_order_user(order, user) == {:error, :user_not_assignable}
+      end
+
+      assert Billing.get_order!(order.uuid).user_uuid == nil
+      refute_activity_logged("billing.order_user_assigned", resource_uuid: order.uuid)
+    end
+
+    test "a managed organization can be given an order" do
+      organization =
+        with_fields(fixture_user(),
+          account_type: "organization",
+          managed_by_members: true,
+          contact_email: "office@example.com"
+        )
+
+      assert {:ok, order} = Billing.assign_order_user(guest_order(), organization.uuid)
+      assert order.user_uuid == organization.uuid
     end
 
     test "broadcasts order updated on the orders topic and the new user's", %{user: user} do
@@ -333,4 +383,7 @@ defmodule PhoenixKitBilling.Integration.AssignOrderUserTest do
   end
 
   defp invoice_of(%Invoice{uuid: uuid}), do: Repo.get!(Invoice, uuid)
+
+  # The account states the public registration cannot produce.
+  defp with_fields(user, fields), do: user |> Ecto.Changeset.change(fields) |> Repo.update!()
 end

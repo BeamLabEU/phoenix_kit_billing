@@ -350,8 +350,9 @@ defmodule PhoenixKitBilling.Migrations do
   then the order, so that paying and refunding (below) cannot deadlock with it
   and an invoice being inserted is waited for. It takes no counter. An invoice
   that appears meanwhile is taken `SKIP LOCKED` under the order lock - never
-  waited for - and the call gives up (`:invoices_busy`) when one is held. A host
-  transaction that has created an invoice for the order must not call it.
+  waited for - and the call gives up (`:invoices_busy`) when one is held. Call it
+  outside a transaction, or in one that holds no counter and no order row; locks
+  the caller took in invoice-then-order order are fine.
 
   A subscription row comes before all of these: the renewal and dunning workers take
   it `FOR UPDATE`, and only then create or lock the invoice of the period. A charge

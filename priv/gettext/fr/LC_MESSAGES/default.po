@@ -3113,11 +3113,6 @@ msgstr "Utilisateur"
 msgid "User cannot be changed after creation"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:122
-#, elixir-autogen, elixir-format
-msgid "User not found"
-msgstr "Utilisateur introuvable"
-
 #: lib/phoenix_kit_billing/web/billing_profile_form.html.heex:189
 #: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:327
 #, elixir-autogen, elixir-format
@@ -5661,12 +5656,12 @@ msgstr "Effacer"
 #: lib/phoenix_kit_billing/web/order_detail.ex
 #, elixir-autogen, elixir-format
 msgid "Order assigned to the user"
-msgstr "Commande attribuée à l’utilisateur"
+msgstr "Commande attribuée à l'utilisateur"
 
 #: lib/phoenix_kit_billing/web/order_detail.ex
 #, elixir-autogen, elixir-format
 msgid "Failed to assign the order: %{reason}"
-msgstr "Impossible d’attribuer la commande : %{reason}"
+msgstr "Impossible d'attribuer la commande : %{reason}"
 
 #: lib/phoenix_kit_billing/errors.ex
 #, elixir-autogen, elixir-format
@@ -5682,3 +5677,8 @@ msgstr "Une facture de cette commande est en cours de modification. Réessayez."
 #, elixir-autogen, elixir-format
 msgid "User not found."
 msgstr "Utilisateur introuvable."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "This user cannot be given an order: the account is inactive or a service account."
+msgstr "Impossible d'attribuer une commande à cet utilisateur : le compte est inactif ou il s'agit d'un compte de service."

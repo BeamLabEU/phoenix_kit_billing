@@ -66,6 +66,8 @@ defmodule PhoenixKitBilling.CoreCompat do
     {PhoenixKit.Users.Auth, :get_user, 1},
     # The "Assign to user" picker on the admin order page.
     {PhoenixKit.Users.Auth, :search_users, 1},
+    {PhoenixKit.Users.Auth, :get_users_by_uuids, 1},
+    {PhoenixKit.Users.Auth.User, :delivery_email, 1},
     {PhoenixKit.Users.Auth, :list_users_paginated, 1},
     {PhoenixKit.Users.Auth.Scope, :can?, 2},
     {PhoenixKit.Users.Permissions, :users_with_permission, 1},
