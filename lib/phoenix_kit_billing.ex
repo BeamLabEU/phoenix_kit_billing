@@ -3192,7 +3192,7 @@ defmodule PhoenixKitBilling do
 
   A user deleted while the call runs, after it looked them up, makes it return
   `{:error, changeset}` ("does not exist" on `user_uuid`) with nothing written;
-  a transaction of the caller's cannot go on then.
+  a transaction of the caller's stays usable.
 
   Returns `{:ok, order}` (with `billing_profile` preloaded, no other
   association) or:
@@ -3318,12 +3318,12 @@ defmodule PhoenixKitBilling do
   defp put_order_user(%Order{user_uuid: nil} = locked, user_uuid, opts) do
     locked
     |> Order.assign_user_changeset(user_uuid, opts[:metadata] || %{})
-    |> repo().update()
+    # A savepoint: a failed write (the user deleted meanwhile) leaves this
+    # transaction, and a caller's, usable, so the changeset is a value.
+    |> repo().update(mode: :savepoint)
     |> case do
       {:ok, order} -> {:ok, order, true}
-      # The failed write aborted the transaction. Returned as its value, the
-      # changeset would be lost to the commit's `{:error, :rollback}`.
-      {:error, changeset} -> repo().rollback(changeset)
+      error -> error
     end
   end
 

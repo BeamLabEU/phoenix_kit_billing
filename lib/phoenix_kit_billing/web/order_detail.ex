@@ -413,7 +413,7 @@ defmodule PhoenixKitBilling.Web.OrderDetail do
   @impl true
   def handle_event("picker_search", %{"q" => query}, socket) when is_binary(query) do
     Authz.authorize(socket, :manage_orders, fn ->
-      rows = query |> Auth.search_users() |> assignable_users() |> Enum.map(&picker_row/1)
+      rows = query |> search_assignable_users() |> Enum.map(&picker_row/1)
 
       {:noreply,
        push_event(socket, "picker_results", %{q: query, results: rows, has_more: false})}
@@ -533,12 +533,20 @@ defmodule PhoenixKitBilling.Web.OrderDetail do
     {:noreply, push_navigate(socket, to: Routes.path("/admin/billing/invoices/#{uuid}"))}
   end
 
-  # The search does not say which accounts can hold an order, so the found ones
-  # are read again, keeping the search's order.
-  defp assignable_users(found) do
-    users = found |> Enum.map(& &1.uuid) |> Auth.get_users_by_uuids() |> Map.new(&{&1.uuid, &1})
+  # Core's search leaves the inactive accounts out in SQL, so they do not use up
+  # the rows; it has no filter for API-only ones, dropped here. Under two bytes
+  # nothing is searched: an empty search would list everyone.
+  defp search_assignable_users(query) do
+    case String.trim(query) do
+      term when byte_size(term) >= 2 ->
+        %{users: users} =
+          Auth.list_users_paginated(search: term, status: "active", page_size: 10)
 
-    for %{uuid: uuid} <- found, user = users[uuid], Billing.assignable_user?(user), do: user
+        Enum.filter(users, &Billing.assignable_user?/1)
+
+      _ ->
+        []
+    end
   end
 
   # A row of the search picker: the name when there is one, the address below.
@@ -554,9 +562,9 @@ defmodule PhoenixKitBilling.Web.OrderDetail do
     }
   end
 
-  # A managed organization signs in nowhere: its `email` is a placeholder, and
-  # the address to show is its contact one.
-  defp address(user), do: User.delivery_email(user) || user.email
+  # A managed organization signs in nowhere: its `email` is a placeholder. Show
+  # its contact address, or its name when it has none.
+  defp address(user), do: User.delivery_email(user) || user.organization_name || user.email
 
   defp format_changeset_errors(changeset) do
     changeset

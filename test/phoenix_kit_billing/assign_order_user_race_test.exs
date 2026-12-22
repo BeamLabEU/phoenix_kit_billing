@@ -234,6 +234,30 @@ defmodule PhoenixKitBilling.AssignOrderUserRaceTest do
     assert Billing.get_order!(order.uuid).user_uuid == nil
   end
 
+  test "a user deleted meanwhile leaves a caller's transaction usable", %{
+    order: order,
+    user: user
+  } do
+    {order_holder, _} = hold_open(fn -> lock_row(Order, order.uuid, :no_key_update) end)
+
+    caller =
+      Task.async(fn ->
+        Repo.transaction(fn ->
+          refused = Billing.assign_order_user(order, user.uuid)
+          # An aborted transaction would refuse this query.
+          {refused, Billing.get_order!(order.uuid).status}
+        end)
+      end)
+
+    assert_waits(caller, "the assignment")
+
+    Repo.delete_all(from(u in User, where: u.uuid == ^user.uuid))
+    commit(order_holder)
+
+    assert {:ok, {:ok, {{:error, %Ecto.Changeset{}}, "confirmed"}}} = Task.yield(caller, 5_000)
+    assert Billing.get_order!(order.uuid).user_uuid == nil
+  end
+
   test "two users at once: the second waits, then is refused", %{order: order, user: user} do
     {:ok, other} =
       Auth.register_user(%{

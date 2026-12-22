@@ -179,6 +179,57 @@ defmodule PhoenixKitBilling.Web.AssignOrderUserTest do
     end
   end
 
+  test "inactive matches do not crowd an active one out of the search", %{conn: conn} do
+    # Older than the rest, so that only the filter in SQL keeps it in the rows.
+    active =
+      with_fields(fixture_user(%{"email" => "crowd-zz@ex.com"}),
+        inserted_at: ~U[2020-01-01 00:00:00Z]
+      )
+
+    for n <- 1..11 do
+      with_fields(fixture_user(%{"email" => "crowd-#{n}@ex.com"}), is_active: false)
+    end
+
+    {:ok, view, _html} = live(conn, path(guest_order()))
+    view |> element("#assign-user-button") |> render_click()
+
+    render_hook(view, "picker_search", %{"q" => "crowd", "limit" => 8})
+
+    assert_push_event(view, "picker_results", %{results: [row]})
+    assert row.uuid == active.uuid
+  end
+
+  test "a search under two characters answers nothing", %{conn: conn} do
+    {:ok, view, _html} = live(conn, path(guest_order()))
+    view |> element("#assign-user-button") |> render_click()
+
+    for query <- ["", " f "] do
+      render_hook(view, "picker_search", %{"q" => query, "limit" => 8})
+      assert_push_event(view, "picker_results", %{q: ^query, results: []})
+    end
+  end
+
+  test "a managed organization without a contact address is shown by its name", %{conn: conn} do
+    organization =
+      with_fields(fixture_user(),
+        account_type: "organization",
+        managed_by_members: true,
+        organization_name: "Nomail Org"
+      )
+
+    {:ok, view, _html} = live(conn, path(guest_order()))
+    view |> element("#assign-user-button") |> render_click()
+
+    render_hook(view, "picker_search", %{"q" => "Nomail", "limit" => 8})
+    assert_push_event(view, "picker_results", %{results: [row]})
+    assert row.label == "Nomail Org"
+    assert row.sublabel == nil
+
+    render_hook(view, "picker_pick", %{"uuid" => organization.uuid})
+    assert has_element?(view, "#assign-user-modal [data-picker-chosen]", "Nomail Org")
+    refute render(view) =~ organization.email
+  end
+
   test "a managed organization is shown with its contact address", %{conn: conn} do
     organization =
       with_fields(fixture_user(),

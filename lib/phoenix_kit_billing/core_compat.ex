@@ -64,9 +64,8 @@ defmodule PhoenixKitBilling.CoreCompat do
     {PhoenixKit.Utils.CountryData, :get_standard_vat_percent, 1},
     {PhoenixKit.Utils.CountryData, :get_subdivision_label, 1},
     {PhoenixKit.Users.Auth, :get_user, 1},
-    # The "Assign to user" picker on the admin order page.
-    {PhoenixKit.Users.Auth, :search_users, 1},
-    {PhoenixKit.Users.Auth, :get_users_by_uuids, 1},
+    # The "Assign to user" picker on the admin order page (with
+    # `list_users_paginated/1`, and `delivery_email/1` for the address shown).
     {PhoenixKit.Users.Auth.User, :delivery_email, 1},
     {PhoenixKit.Users.Auth, :list_users_paginated, 1},
     {PhoenixKit.Users.Auth.Scope, :can?, 2},
