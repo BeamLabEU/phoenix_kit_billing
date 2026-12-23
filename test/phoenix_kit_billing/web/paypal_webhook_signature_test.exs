@@ -83,7 +83,7 @@ defmodule PhoenixKitBilling.Web.PaypalWebhookSignatureTest do
     try do
       WebhookController.paypal(conn, %{})
     rescue
-      _exception -> Plug.Conn.resp(conn, 500, Jason.encode!(%{"error" => "internal_error"}))
+      _exception -> Plug.Conn.resp(conn, 500, JSON.encode!(%{"error" => "internal_error"}))
     end
   end
 
@@ -91,14 +91,14 @@ defmodule PhoenixKitBilling.Web.PaypalWebhookSignatureTest do
     conn = post_webhook(signature: "forged-signature-an-attacker-can-set-to-anything")
 
     assert conn.status == 401
-    assert Jason.decode!(conn.resp_body) == %{"error" => "Invalid signature"}
+    assert JSON.decode!(conn.resp_body) == %{"error" => "Invalid signature"}
   end
 
   test "a missing signature header is rejected with a specific status and body" do
     conn = post_webhook([])
 
     assert conn.status == 400
-    assert Jason.decode!(conn.resp_body) == %{"error" => "Processing failed"}
+    assert JSON.decode!(conn.resp_body) == %{"error" => "Processing failed"}
   end
 
   test "OAuth succeeding is not, by itself, enough to accept the request" do

@@ -48,7 +48,7 @@ defmodule PhoenixKitBilling.Providers.CheckoutBalanceTest do
           Req.Test.json(conn, %{"access_token" => "test-token"})
 
         "/v2/checkout/orders" ->
-          send(parent, {:paypal, Jason.decode!(body)})
+          send(parent, {:paypal, JSON.decode!(body)})
 
           Req.Test.json(conn, %{
             "id" => "paypal-order",
@@ -56,14 +56,14 @@ defmodule PhoenixKitBilling.Providers.CheckoutBalanceTest do
           })
 
         "/v1/orders" ->
-          send(parent, {:razorpay, Jason.decode!(body)})
+          send(parent, {:razorpay, JSON.decode!(body)})
           Req.Test.json(conn, %{"id" => "razorpay-order", "amount" => 1500, "currency" => "EUR"})
 
         "/v1/payment_links" ->
           Req.Test.json(conn, %{"short_url" => "https://razorpay.test/pay"})
 
         "/api/v4/payments/oneoff" ->
-          send(parent, {:everypay, Jason.decode!(body)})
+          send(parent, {:everypay, JSON.decode!(body)})
 
           Req.Test.json(conn, %{
             "payment_reference" => "everypay-ref",

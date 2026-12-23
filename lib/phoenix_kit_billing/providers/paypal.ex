@@ -238,7 +238,7 @@ defmodule PhoenixKitBilling.Providers.PayPal do
             value: amount_str
           },
           description: description,
-          custom_id: Jason.encode!(metadata)
+          custom_id: JSON.encode!(metadata)
         }
       ],
       payment_source: %{
@@ -272,7 +272,7 @@ defmodule PhoenixKitBilling.Providers.PayPal do
             value: amount_str
           },
           description: description,
-          custom_id: Jason.encode!(metadata)
+          custom_id: JSON.encode!(metadata)
         }
       ],
       payment_source: %{
@@ -633,7 +633,7 @@ defmodule PhoenixKitBilling.Providers.PayPal do
       |> List.first()
       |> Map.get("custom_id", "{}")
 
-    case Jason.decode(custom_id_json) do
+    case JSON.decode(custom_id_json) do
       {:ok, map} -> map
       _ -> %{}
     end
@@ -643,7 +643,7 @@ defmodule PhoenixKitBilling.Providers.PayPal do
     # Try to get from supplementary_data or links
     custom_id_json = resource["custom_id"] || "{}"
 
-    case Jason.decode(custom_id_json) do
+    case JSON.decode(custom_id_json) do
       {:ok, map} -> map
       _ -> %{}
     end

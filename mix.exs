@@ -146,7 +146,7 @@ defmodule PhoenixKitBilling.MixProject do
       {:req, "~> 0.5"},
 
       # JSON encoding/decoding.
-      {:jason, "~> 1.4"},
+      {:jason, "~> 1.4", optional: true},
 
       # Documentation generation.
       {:ex_doc, "~> 0.39", only: :dev, runtime: false},
