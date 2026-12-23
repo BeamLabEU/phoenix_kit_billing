@@ -2930,7 +2930,8 @@ defmodule PhoenixKitBilling do
   # one step. Same pattern as `lock_invoice_for_update/1`. The `internal_notes`
   # and `metadata` it hands over are the stored ones as well: a transition that
   # appends to them (`cancel_order/3`) must not append to what the caller read
-  # minutes ago and so drop what was written since.
+  # minutes ago and so drop what was written since. So is `user_uuid`: it picks
+  # the per-user topic the broadcast that follows goes to.
   #
   # Refusals are RETURNED, not rolled back: this runs inside the invoice-paid
   # transaction too (`maybe_mark_linked_order_paid/1`), where a rollback would
@@ -2941,15 +2942,21 @@ defmodule PhoenixKitBilling do
   defp transition_order(%Order{} = order, fun, lock_row \\ &lock_order_row/1)
        when is_function(fun, 1) do
     unwrap_transaction(fn ->
-      current = Map.merge(order, lock_row.(order))
+      current = order |> Map.merge(lock_row.(order)) |> refresh_buyer(order)
 
       if Order.trashed?(current), do: {:error, :order_trashed}, else: fun.(current)
     end)
   end
 
-  # SELECT status, internal_notes, metadata, cancelled_at, trashed_at ... FOR NO
-  # KEY UPDATE. That lock queues transitions behind each other (it conflicts
-  # with itself and with the UPDATE that follows) but not with the FOR KEY SHARE
+  # The buyer may have changed since the caller read the order. A loaded `user`
+  # follows the stored `user_uuid`, so the two never name different people.
+  defp refresh_buyer(%Order{user_uuid: same} = current, %Order{user_uuid: same}), do: current
+  defp refresh_buyer(current, %Order{user: %Ecto.Association.NotLoaded{}}), do: current
+  defp refresh_buyer(current, _caller), do: repo().preload(current, :user, force: true)
+
+  # SELECT status, user_uuid, internal_notes, metadata, cancelled_at, trashed_at
+  # ... FOR NO KEY UPDATE. That lock queues transitions behind each other (it
+  # conflicts with itself and with the UPDATE that follows) but not with the FOR KEY SHARE
   # an invoice insert takes on the order through its foreign key. A row that has
   # vanished keeps the caller's values, so the UPDATE that follows fails the way
   # it always did.
@@ -2965,7 +2972,10 @@ defmodule PhoenixKitBilling do
   defp order_row(uuid) do
     Order
     |> where([o], o.uuid == ^uuid)
-    |> select([o], map(o, [:status, :internal_notes, :metadata, :cancelled_at, :trashed_at]))
+    |> select(
+      [o],
+      map(o, [:status, :user_uuid, :internal_notes, :metadata, :cancelled_at, :trashed_at])
+    )
   end
 
   @doc """
