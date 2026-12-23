@@ -11,7 +11,7 @@ they live in this module's tables and providers only collect money. Ships admin
 LiveViews for every entity, two customer pages, print views, provider webhook
 endpoints, and Oban workers for renewals and dunning.
 
-- **Depends on:** `phoenix_kit` `>= 3.11.0 and < 4.0.0` (Hex). No sibling `phoenix_kit_*` deps.
+- **Depends on:** `phoenix_kit` `>= 3.13.0 and < 4.0.0` (Hex). No sibling `phoenix_kit_*` deps.
   Runtime libraries: `phoenix_live_view ~> 1.1`, `phoenix ~> 1.7`,
   `ecto_sql ~> 3.13`, `oban ~> 2.20`, `uuidv7 ~> 1.0`, `stripity_stripe ~> 3.2`,
   `req ~> 0.5`, `jason ~> 1.4`, `gettext ~> 1.0`.
@@ -194,7 +194,7 @@ alone.
 
 The package has to work on a host whose policy allows inline code by nonce only
 (`script-src 'self' 'nonce-…'`; core's `guides/content-security-policy.md`).
-The nonce comes from core's `PhoenixKitWeb.CSP`, which every admitted core (3.11.0
+The nonce comes from core's `PhoenixKitWeb.CSP`, which every admitted core (3.13.0
 and later) ships.
 
 - **Every inline `<style>` (and `<script>`, should one ever appear) carries
@@ -516,14 +516,14 @@ setting.
 
 ### Core compatibility
 
-`mix.exs` requires `phoenix_kit >= 3.11.0 and < 4.0.0` — every core from 3.11.0
-through 3.x and nothing else. 3.11.0 is the core this package is built and tested
-against; it is the first whose `PhoenixKitWeb.CSP` billing calls unguarded. Core 3.x
+`mix.exs` requires `phoenix_kit >= 3.13.0 and < 4.0.0` — every core from 3.13.0
+through 3.x and nothing else. 3.13.0 is the core this package is built and tested
+against; billing calls its `PhoenixKitWeb.CSP` unguarded. Core 3.x
 does not create this module's tables; this module's own chain builds them.
 Adopting a newer core API means raising the floor in the same commit.
 `test/core_pin_conformance_test.exs` guards the requirement in both directions:
-it fails if the pin is re-narrowed to a single minor (a three-segment `~> 3.11.0`
-admits no 3.12), if it re-admits a core below the floor, or if a local
+it fails if the pin is re-narrowed to a single minor (a three-segment `~> 3.13.0`
+admits no 3.14), if it re-admits a core below the floor, or if a local
 `path:` override reaches a commit.
 
 That covers *which* core resolves, not whether it still exports what this package
