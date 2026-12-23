@@ -4815,12 +4815,12 @@ msgstr "У заказа есть счета, его нельзя удалить.
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:144
 #, elixir-autogen, elixir-format
-msgid "Payment received after void - refund it at the payment provider"
+msgid "Payment received after void — refund it at the payment provider"
 msgstr "Платёж получен после аннулирования — верните его через платёжного провайдера"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:150
 #, elixir-autogen, elixir-format
-msgid "amount not reported by the provider - check the charge (invoice balance: %{amount} %{currency})"
+msgid "amount not reported by the provider — check the charge (invoice balance: %{amount} %{currency})"
 msgstr "сумма не указана провайдером — проверьте списание (остаток по счёту: %{amount} %{currency})"
 
 #: lib/phoenix_kit_billing/errors.ex:141
@@ -5716,8 +5716,8 @@ msgstr "У этой валюты больше двух знаков после �
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:207
 #, elixir-autogen, elixir-format
-msgid "A refund failed at the payment provider - the customer did not get the money back"
-msgstr "Возврат не прошёл у платёжного провайдера - клиент не получил деньги"
+msgid "A refund failed at the payment provider — the customer did not get the money back"
+msgstr "Возврат не прошёл у платёжного провайдера — клиент не получил деньги"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:212
 #, elixir-autogen, elixir-format
@@ -5746,8 +5746,8 @@ msgstr "Всё равно аннулировать"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:979
 #, elixir-autogen, elixir-format
-msgid "Already refunded at the provider - only record it"
-msgstr "Уже возвращено у провайдера - только записать"
+msgid "Already refunded at the provider — only record it"
+msgstr "Уже возвращено у провайдера — только записать"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:984
 #, elixir-autogen, elixir-format
@@ -5778,3 +5778,111 @@ msgstr "В заказе есть налог, но нет пригодной на
 #, elixir-autogen, elixir-format
 msgid "Enter a positive whole quantity and a non-negative unit price."
 msgstr "Введите целое положительное количество и неотрицательную цену за единицу."
+
+msgid "Invoice cannot receive payments in current status"
+msgstr "Счёт не может принимать платежи в текущем статусе"
+
+msgid "Payment amount exceeds remaining balance"
+msgstr "Сумма платежа превышает остаток к оплате"
+
+msgid "Invalid payment amount"
+msgstr "Неверная сумма платежа"
+
+msgid "Failed to record payment"
+msgstr "Не удалось записать платёж"
+
+msgid "Failed to record payment: %{reason}"
+msgstr "Не удалось записать платёж: %{reason}"
+
+msgid "Refund reason is required"
+msgstr "Укажите причину возврата"
+
+msgid "Invoice has no payments to refund"
+msgstr "По счёту нет платежей для возврата"
+
+msgid "Refund amount exceeds paid amount"
+msgstr "Сумма возврата превышает оплаченную сумму"
+
+msgid "Invalid refund amount"
+msgstr "Неверная сумма возврата"
+
+msgid "Failed to record refund"
+msgstr "Не удалось записать возврат"
+
+msgid "Failed to send invoice: %{reason}"
+msgstr "Не удалось отправить счёт: %{reason}"
+
+msgid "Invoice must be paid before sending receipt"
+msgstr "Перед отправкой квитанции счёт должен быть оплачен"
+
+msgid "Receipt has not been generated yet"
+msgstr "Квитанция ещё не создана"
+
+msgid "Failed to send receipt: %{reason}"
+msgstr "Не удалось отправить квитанцию: %{reason}"
+
+msgid "No recipient email address"
+msgstr "Нет адреса электронной почты получателя"
+
+msgid "Failed to send credit note: %{reason}"
+msgstr "Не удалось отправить кредит-ноту: %{reason}"
+
+msgid "Failed to send payment confirmation: %{reason}"
+msgstr "Не удалось отправить подтверждение платежа: %{reason}"
+
+msgid "Failed to generate receipt: %{reason}"
+msgstr "Не удалось создать квитанцию: %{reason}"
+
+msgid "Invoice saved, but no email was sent — the emails module isn't installed"
+msgstr "Счёт сохранён, но письмо не отправлено — модуль писем не установлен"
+
+msgid "Receipt saved, but no email was sent — the emails module isn't installed"
+msgstr "Квитанция сохранена, но письмо не отправлено — модуль писем не установлен"
+
+msgid "Credit note saved, but no email was sent — the emails module isn't installed"
+msgstr "Кредит-нота сохранена, но письмо не отправлено — модуль писем не установлен"
+
+msgid "Payment confirmation saved, but no email was sent — the emails module isn't installed"
+msgstr "Подтверждение платежа сохранено, но письмо не отправлено — модуль писем не установлен"
+
+msgid "Invoice saved, but the email failed: %{reason}"
+msgstr "Счёт сохранён, но письмо не отправилось: %{reason}"
+
+msgid "Receipt saved, but the email failed: %{reason}"
+msgstr "Квитанция сохранена, но письмо не отправилось: %{reason}"
+
+msgid "Credit note saved, but the email failed: %{reason}"
+msgstr "Кредит-нота сохранена, но письмо не отправилось: %{reason}"
+
+msgid "Payment confirmation saved, but the email failed: %{reason}"
+msgstr "Подтверждение платежа сохранено, но письмо не отправилось: %{reason}"
+
+msgid "Invoice saved (no email requested)"
+msgstr "Счёт сохранён (письмо не запрошено)"
+
+msgid "Receipt saved (no email requested)"
+msgstr "Квитанция сохранена (письмо не запрошено)"
+
+msgid "Credit note saved (no email requested)"
+msgstr "Кредит-нота сохранена (письмо не запрошено)"
+
+msgid "Payment confirmation saved (no email requested)"
+msgstr "Подтверждение платежа сохранено (письмо не запрошено)"
+
+msgid "Invoice sent to %{email}"
+msgstr "Счёт отправлен на %{email}"
+
+msgid "Receipt sent to %{email}"
+msgstr "Квитанция отправлена на %{email}"
+
+msgid "Credit note sent to %{email}"
+msgstr "Кредит-нота отправлена на %{email}"
+
+msgid "Payment confirmation sent to %{email}"
+msgstr "Подтверждение платежа отправлено на %{email}"
+
+msgid "The customer's open checkout at %{provider} is closed too, so it can no longer be paid."
+msgstr "Открытая страница оплаты клиента в %{provider} тоже закрывается, и оплатить через неё больше нельзя."
+
+msgid "The customer's open checkout at %{provider} cannot be closed from here. A payment made through it is kept on the void invoice for a refund."
+msgstr "Открытую страницу оплаты клиента в %{provider} отсюда закрыть нельзя. Платёж через неё останется на аннулированном счёте для возврата."

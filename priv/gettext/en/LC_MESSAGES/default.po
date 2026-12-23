@@ -4800,13 +4800,13 @@ msgstr "This order has invoices and cannot be deleted."
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:144
 #, elixir-autogen, elixir-format
-msgid "Payment received after void - refund it at the payment provider"
-msgstr "Payment received after void - refund it at the payment provider"
+msgid "Payment received after void — refund it at the payment provider"
+msgstr "Payment received after void — refund it at the payment provider"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:150
 #, elixir-autogen, elixir-format
-msgid "amount not reported by the provider - check the charge (invoice balance: %{amount} %{currency})"
-msgstr "amount not reported by the provider - check the charge (invoice balance: %{amount} %{currency})"
+msgid "amount not reported by the provider — check the charge (invoice balance: %{amount} %{currency})"
+msgstr "amount not reported by the provider — check the charge (invoice balance: %{amount} %{currency})"
 
 #: lib/phoenix_kit_billing/errors.ex:141
 #, elixir-autogen, elixir-format
@@ -5562,122 +5562,122 @@ msgstr "Why is this order being reinstated?"
 #: lib/phoenix_kit_billing/errors.ex:144
 #, elixir-autogen, elixir-format
 msgid "A new checkout was opened for this invoice meanwhile. Try again."
-msgstr ""
+msgstr "A new checkout was opened for this invoice meanwhile. Try again."
 
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:165
 #, elixir-autogen, elixir-format
 msgid "Amount due"
-msgstr ""
+msgstr "Amount due"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:589
 #, elixir-autogen, elixir-format
 msgid "Anyone with this link can view and pay the invoice. Send it only to the payer."
-msgstr ""
+msgstr "Anyone with this link can view and pay the invoice. Send it only to the payer."
 
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:131
 #, elixir-autogen, elixir-format
 msgid "Due date:"
-msgstr ""
+msgstr "Due date:"
 
 #: lib/phoenix_kit_billing/errors.ex:219
 #, elixir-autogen, elixir-format
 msgid "Nothing on this invoice was paid through a payment provider."
-msgstr ""
+msgstr "Nothing on this invoice was paid through a payment provider."
 
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:189
 #, elixir-autogen, elixir-format
 msgid "Online payment is not available. Please use the payment details on the invoice."
-msgstr ""
+msgstr "Online payment is not available. Please use the payment details on the invoice."
 
 #: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:197
 #, elixir-autogen, elixir-format
 msgid "Only part of the refund was made: %{reason}"
-msgstr ""
+msgstr "Only part of the refund was made: %{reason}"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:581
 #, elixir-autogen, elixir-format
 msgid "Payment link"
-msgstr ""
+msgstr "Payment link"
 
 #: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:217
 #, elixir-autogen, elixir-format
 msgid "Refund failed: %{reason}"
-msgstr ""
+msgstr "Refund failed: %{reason}"
 
 #: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:185
 #, elixir-autogen, elixir-format
 msgid "Refund made at %{provider} and recorded"
-msgstr ""
+msgstr "Refund made at %{provider} and recorded"
 
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:184
 #, elixir-autogen, elixir-format
 msgid "Thank you! Your payment is being confirmed; this page updates when it is."
-msgstr ""
+msgstr "Thank you! Your payment is being confirmed; this page updates when it is."
 
 #: lib/phoenix_kit_billing/errors.ex:150
 #, elixir-autogen, elixir-format
 msgid "The amount exceeds what the provider payments can give back."
-msgstr ""
+msgstr "The amount exceeds what the provider payments can give back."
 
 #: lib/phoenix_kit_billing/errors.ex:141
 #, elixir-autogen, elixir-format
 msgid "The customer has already paid through the open checkout; the payment is on its way."
-msgstr ""
+msgstr "The customer has already paid through the open checkout; the payment is on its way."
 
 #: lib/phoenix_kit_billing/errors.ex:164
 #, elixir-autogen, elixir-format
 msgid "The email address is invalid."
-msgstr ""
+msgstr "The email address is invalid."
 
 #: lib/phoenix_kit_billing/errors.ex:299
 #, elixir-autogen, elixir-format
 msgid "The open checkout could not be closed at the payment provider, so the invoice was not voided."
-msgstr ""
+msgstr "The open checkout could not be closed at the payment provider, so the invoice was not voided."
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:922
 #, elixir-autogen, elixir-format
 msgid "The refund is made at %{provider} and returns the money to the customer (up to %{amount})."
-msgstr ""
+msgstr "The refund is made at %{provider} and returns the money to the customer (up to %{amount})."
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:929
 #, elixir-autogen, elixir-format
 msgid "The refund is only recorded here: return the money yourself."
-msgstr ""
+msgstr "The refund is only recorded here: return the money yourself."
 
 #: lib/phoenix_kit_billing/errors.ex:303
 #, elixir-autogen, elixir-format
 msgid "The refund was made at the provider but could not be recorded. Reconcile it by hand."
-msgstr ""
+msgstr "The refund was made at the provider but could not be recorded. Reconcile it by hand."
 
 #: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:207
 #, elixir-autogen, elixir-format
 msgid "The refund was made at the provider but could not be recorded; the provider's webhook will record it."
-msgstr ""
+msgstr "The refund was made at the provider but could not be recorded; the provider's webhook will record it."
 
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:176
 #, elixir-autogen, elixir-format
 msgid "This invoice is paid. Thank you!"
-msgstr ""
+msgstr "This invoice is paid. Thank you!"
 
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:180
 #, elixir-autogen, elixir-format
 msgid "This invoice was cancelled and cannot be paid."
-msgstr ""
+msgstr "This invoice was cancelled and cannot be paid."
 
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:116
 #, elixir-autogen, elixir-format
 msgid "This link is invalid or has expired."
-msgstr ""
+msgstr "This link is invalid or has expired."
 
 #: lib/phoenix_kit_billing/web/guest_invoice.ex
 #, elixir-autogen, elixir-format
 msgid "The payment could not be started. Please try again later."
-msgstr ""
+msgstr "The payment could not be started. Please try again later."
 
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:68
 #, elixir-autogen, elixir-format
 msgid "This payment method is not available."
-msgstr ""
+msgstr "This payment method is not available."
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:598
 #, elixir-autogen, elixir-format
@@ -5701,8 +5701,8 @@ msgstr "This currency has more than two decimal places, which billing's amounts 
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:207
 #, elixir-autogen, elixir-format
-msgid "A refund failed at the payment provider - the customer did not get the money back"
-msgstr "A refund failed at the payment provider - the customer did not get the money back"
+msgid "A refund failed at the payment provider — the customer did not get the money back"
+msgstr "A refund failed at the payment provider — the customer did not get the money back"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:212
 #, elixir-autogen, elixir-format
@@ -5731,8 +5731,8 @@ msgstr "Void anyway"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:979
 #, elixir-autogen, elixir-format
-msgid "Already refunded at the provider - only record it"
-msgstr "Already refunded at the provider - only record it"
+msgid "Already refunded at the provider — only record it"
+msgstr "Already refunded at the provider — only record it"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:984
 #, elixir-autogen, elixir-format
@@ -5763,3 +5763,111 @@ msgstr "This order has tax but no usable tax rate, so its lines cannot be change
 #, elixir-autogen, elixir-format
 msgid "Enter a positive whole quantity and a non-negative unit price."
 msgstr "Enter a positive whole quantity and a non-negative unit price."
+
+msgid "Invoice cannot receive payments in current status"
+msgstr "Invoice cannot receive payments in current status"
+
+msgid "Payment amount exceeds remaining balance"
+msgstr "Payment amount exceeds remaining balance"
+
+msgid "Invalid payment amount"
+msgstr "Invalid payment amount"
+
+msgid "Failed to record payment"
+msgstr "Failed to record payment"
+
+msgid "Failed to record payment: %{reason}"
+msgstr "Failed to record payment: %{reason}"
+
+msgid "Refund reason is required"
+msgstr "Refund reason is required"
+
+msgid "Invoice has no payments to refund"
+msgstr "Invoice has no payments to refund"
+
+msgid "Refund amount exceeds paid amount"
+msgstr "Refund amount exceeds paid amount"
+
+msgid "Invalid refund amount"
+msgstr "Invalid refund amount"
+
+msgid "Failed to record refund"
+msgstr "Failed to record refund"
+
+msgid "Failed to send invoice: %{reason}"
+msgstr "Failed to send invoice: %{reason}"
+
+msgid "Invoice must be paid before sending receipt"
+msgstr "Invoice must be paid before sending receipt"
+
+msgid "Receipt has not been generated yet"
+msgstr "Receipt has not been generated yet"
+
+msgid "Failed to send receipt: %{reason}"
+msgstr "Failed to send receipt: %{reason}"
+
+msgid "No recipient email address"
+msgstr "No recipient email address"
+
+msgid "Failed to send credit note: %{reason}"
+msgstr "Failed to send credit note: %{reason}"
+
+msgid "Failed to send payment confirmation: %{reason}"
+msgstr "Failed to send payment confirmation: %{reason}"
+
+msgid "Failed to generate receipt: %{reason}"
+msgstr "Failed to generate receipt: %{reason}"
+
+msgid "Invoice saved, but no email was sent — the emails module isn't installed"
+msgstr "Invoice saved, but no email was sent — the emails module isn't installed"
+
+msgid "Receipt saved, but no email was sent — the emails module isn't installed"
+msgstr "Receipt saved, but no email was sent — the emails module isn't installed"
+
+msgid "Credit note saved, but no email was sent — the emails module isn't installed"
+msgstr "Credit note saved, but no email was sent — the emails module isn't installed"
+
+msgid "Payment confirmation saved, but no email was sent — the emails module isn't installed"
+msgstr "Payment confirmation saved, but no email was sent — the emails module isn't installed"
+
+msgid "Invoice saved, but the email failed: %{reason}"
+msgstr "Invoice saved, but the email failed: %{reason}"
+
+msgid "Receipt saved, but the email failed: %{reason}"
+msgstr "Receipt saved, but the email failed: %{reason}"
+
+msgid "Credit note saved, but the email failed: %{reason}"
+msgstr "Credit note saved, but the email failed: %{reason}"
+
+msgid "Payment confirmation saved, but the email failed: %{reason}"
+msgstr "Payment confirmation saved, but the email failed: %{reason}"
+
+msgid "Invoice saved (no email requested)"
+msgstr "Invoice saved (no email requested)"
+
+msgid "Receipt saved (no email requested)"
+msgstr "Receipt saved (no email requested)"
+
+msgid "Credit note saved (no email requested)"
+msgstr "Credit note saved (no email requested)"
+
+msgid "Payment confirmation saved (no email requested)"
+msgstr "Payment confirmation saved (no email requested)"
+
+msgid "Invoice sent to %{email}"
+msgstr "Invoice sent to %{email}"
+
+msgid "Receipt sent to %{email}"
+msgstr "Receipt sent to %{email}"
+
+msgid "Credit note sent to %{email}"
+msgstr "Credit note sent to %{email}"
+
+msgid "Payment confirmation sent to %{email}"
+msgstr "Payment confirmation sent to %{email}"
+
+msgid "The customer's open checkout at %{provider} is closed too, so it can no longer be paid."
+msgstr "The customer's open checkout at %{provider} is closed too, so it can no longer be paid."
+
+msgid "The customer's open checkout at %{provider} cannot be closed from here. A payment made through it is kept on the void invoice for a refund."
+msgstr "The customer's open checkout at %{provider} cannot be closed from here. A payment made through it is kept on the void invoice for a refund."
