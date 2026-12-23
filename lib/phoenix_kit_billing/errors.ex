@@ -328,7 +328,7 @@ defmodule PhoenixKitBilling.Errors do
     changeset
     |> Ecto.Changeset.traverse_errors(fn {msg, opts} ->
       Enum.reduce(opts, msg, fn {key, value}, acc ->
-        String.replace(acc, "%{#{key}}", to_string(value))
+        String.replace(acc, "%{#{key}}", fn _ -> option_text(value) end)
       end)
     end)
     |> Enum.map_join("; ", fn {field, errors} -> "#{field}: #{Enum.join(errors, ", ")}" end)
@@ -339,4 +339,11 @@ defmodule PhoenixKitBilling.Errors do
   def message(reason) do
     gettext("Unexpected error: %{reason}", reason: inspect(reason))
   end
+
+  # A validation option is not always text: a cast error carries its type,
+  # e.g. `{:array, :string}`, which has no `String.Chars`.
+  defp option_text(value) when is_binary(value) or is_atom(value) or is_number(value),
+    do: to_string(value)
+
+  defp option_text(value), do: inspect(value)
 end
