@@ -298,6 +298,15 @@
               </div>
             <% else %>
               <p class="text-base-content/50">{gettext("No customer linked")}</p>
+              <button
+                :if={@can_manage_orders and is_nil(@order.user_uuid) and not Order.trashed?(@order)}
+                id="assign-user-button"
+                type="button"
+                phx-click="open_assign_modal"
+                class="btn btn-outline btn-sm mt-2"
+              >
+                <.icon name="hero-user-plus" class="w-4 h-4" /> {gettext("Assign to user")}
+              </button>
             <% end %>
           </div>
         </div>
@@ -426,6 +435,50 @@
         </form>
       </div>
       <div class="modal-backdrop" phx-click="close_cancel_modal"></div>
+    </div>
+  <% end %>
+
+  <%!-- Assign to User Modal --%>
+  <%= if @show_assign_modal do %>
+    <div id="assign-user-modal" class="modal modal-open">
+      <div class="modal-box overflow-visible">
+        <h3 class="font-bold text-lg">{gettext("Assign to user")}</h3>
+        <p class="py-2 text-base-content/60">
+          {gettext("Assign order %{number} to a user?", number: @order.order_number)}
+        </p>
+        <p class="text-sm text-base-content/60">
+          {gettext(
+            "The order, its invoices and their payments that have no user are given to this user. Amounts and billing details stay as they are. This cannot be undone here."
+          )}
+        </p>
+
+        <div class="fieldset mt-4">
+          <span class="fieldset-legend">{gettext("User")}</span>
+          <.search_picker
+            id="assign-user-search"
+            dropdown_id="assign-user-results"
+            chosen={@assignee && @assignee.email}
+            close_on_pick
+            placeholder={gettext("Search by name or email")}
+            searching_label={gettext("Searching…")}
+            no_matches_label={gettext("No matches")}
+            clear_label={gettext("Clear")}
+            row_layout="stacked"
+          />
+        </div>
+
+        <form id="assign-user-form" phx-submit="assign_user">
+          <div class="modal-action">
+            <button type="button" phx-click="close_assign_modal" class="btn">
+              {gettext("Back")}
+            </button>
+            <button type="submit" class="btn btn-primary" disabled={is_nil(@assignee)}>
+              <.icon name="hero-user-plus" class="w-4 h-4" /> {gettext("Assign to user")}
+            </button>
+          </div>
+        </form>
+      </div>
+      <div class="modal-backdrop" phx-click="close_assign_modal"></div>
     </div>
   <% end %>
 

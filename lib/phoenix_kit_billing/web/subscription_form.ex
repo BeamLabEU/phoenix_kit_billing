@@ -127,7 +127,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
   def handle_event("select_user", %{"id" => user_uuid}, socket) do
     case Auth.get_user(user_uuid) do
       nil ->
-        {:noreply, put_flash(socket, :error, gettext("User not found"))}
+        {:noreply, put_flash(socket, :error, Errors.message(:user_not_found))}
 
       user ->
         payment_methods = Billing.list_payment_methods(user.uuid, status: "active")

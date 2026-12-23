@@ -3113,11 +3113,6 @@ msgstr "Kasutaja"
 msgid "User cannot be changed after creation"
 msgstr "Kasutajat ei saa pärast loomist muuta"
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:122
-#, elixir-autogen, elixir-format
-msgid "User not found"
-msgstr "Kasutajat ei leitud"
-
 #: lib/phoenix_kit_billing/web/billing_profile_form.html.heex:189
 #: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:327
 #, elixir-autogen, elixir-format
@@ -5764,3 +5759,68 @@ msgstr "Sellel tellimusel on käibemaks, kuid puudub kasutatav maksumäär, seet
 #, elixir-autogen, elixir-format
 msgid "Enter a positive whole quantity and a non-negative unit price."
 msgstr "Sisestage koguseks positiivne täisarv ja ühikuhinnaks null või suurem arv."
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Assign to user"
+msgstr "Määra kasutajale"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Assign order %{number} to a user?"
+msgstr "Kas määrata tellimus %{number} kasutajale?"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "The order, its invoices and their payments that have no user are given to this user. Amounts and billing details stay as they are. This cannot be undone here."
+msgstr "Tellimus, selle arved ja nende maksed, millel pole kasutajat, antakse sellele kasutajale. Summad ja arvelduse andmed jäävad samaks. Siin seda tagasi võtta ei saa."
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Search by name or email"
+msgstr "Otsi nime või e-posti järgi"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Searching…"
+msgstr "Otsimine…"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "No matches"
+msgstr "Vasteid pole"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear"
+msgstr "Tühjenda"
+
+#: lib/phoenix_kit_billing/web/order_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Order assigned to the user"
+msgstr "Tellimus määrati kasutajale"
+
+#: lib/phoenix_kit_billing/web/order_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Failed to assign the order: %{reason}"
+msgstr "Tellimuse määramine ebaõnnestus: %{reason}"
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "This order already belongs to another user."
+msgstr "See tellimus kuulub juba teisele kasutajale."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "An invoice of this order is being changed. Try again."
+msgstr "Selle tellimuse arvet muudetakse praegu. Proovi uuesti."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "User not found."
+msgstr "Kasutajat ei leitud."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "This user cannot be given an order: the account is inactive or a service account."
+msgstr "Sellele kasutajale ei saa tellimust määrata: konto on mitteaktiivne või teenusekonto."

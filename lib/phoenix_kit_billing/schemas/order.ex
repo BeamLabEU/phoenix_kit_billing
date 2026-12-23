@@ -73,6 +73,12 @@ defmodule PhoenixKitBilling.Order do
   restoring advance the revision and preserve `updated_at`. A trashed order refuses
   every change until it is restored.
 
+  ## Buyer
+
+  An order may have no user (a guest's). `PhoenixKitBilling.assign_order_user/3`
+  gives it one in any status; `changeset/2` through `update_order/2` changes the
+  buyer only of a `draft` or `pending` order.
+
   ## Status Workflow
 
   ```
@@ -800,6 +806,33 @@ defmodule PhoenixKitBilling.Order do
     |> change(trashed_at: nil, trashed_by_uuid: nil)
     |> track_revision()
     |> keep_updated_at()
+  end
+
+  @doc """
+  Changeset that gives an order without a user to `user_uuid`, whatever its
+  status, merging `metadata` into the stored one (a `nil` value removes the
+  key; billing's own keys are ignored). `user_uuid` is a revision field, so the
+  revision moves on. Only `PhoenixKitBilling.assign_order_user/3` uses it: the
+  order must be the stored row, locked.
+  """
+  def assign_user_changeset(%__MODULE__{user_uuid: nil} = order, user_uuid, metadata \\ %{}) do
+    order
+    |> change(user_uuid: user_uuid)
+    |> merge_metadata(metadata)
+    |> track_revision()
+    |> foreign_key_constraint(:user_uuid, name: :fk_orders_user_uuid)
+  end
+
+  defp merge_metadata(changeset, metadata) when map_size(metadata) == 0, do: changeset
+
+  defp merge_metadata(changeset, metadata) do
+    merged =
+      Enum.reduce(metadata, changeset.data.metadata || %{}, fn
+        {key, nil}, acc -> Map.delete(acc, to_string(key))
+        {key, value}, acc -> Map.put(acc, to_string(key), value)
+      end)
+
+    put_change(changeset, :metadata, merged)
   end
 
   # Moving to the trash is not an edit: `updated_at` stays what it was, for the

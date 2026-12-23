@@ -3106,16 +3106,11 @@ msgstr ""
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:70
 #, elixir-autogen, elixir-format
 msgid "User"
-msgstr ""
+msgstr "Utilisateur"
 
 #: lib/phoenix_kit_billing/web/billing_profile_form.html.heex:50
 #, elixir-autogen, elixir-format
 msgid "User cannot be changed after creation"
-msgstr ""
-
-#: lib/phoenix_kit_billing/web/subscription_form.ex:122
-#, elixir-autogen, elixir-format
-msgid "User not found"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/billing_profile_form.html.heex:189
@@ -3956,7 +3951,7 @@ msgstr ""
 #: lib/phoenix_kit_billing/web/components/print_document.ex:108
 #, elixir-autogen, elixir-format
 msgid "Back"
-msgstr ""
+msgstr "Retour"
 
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:521
 #, elixir-autogen, elixir-format
@@ -5622,3 +5617,68 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Enter a positive whole quantity and a non-negative unit price."
 msgstr ""
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Assign to user"
+msgstr "Attribuer à un utilisateur"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Assign order %{number} to a user?"
+msgstr "Attribuer la commande %{number} à un utilisateur ?"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "The order, its invoices and their payments that have no user are given to this user. Amounts and billing details stay as they are. This cannot be undone here."
+msgstr "La commande, ses factures et leurs paiements sans utilisateur sont attribués à cet utilisateur. Les montants et les informations de facturation restent inchangés. Cette action ne peut pas être annulée ici."
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Search by name or email"
+msgstr "Rechercher par nom ou e-mail"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Searching…"
+msgstr "Recherche en cours…"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "No matches"
+msgstr "Aucun résultat"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear"
+msgstr "Effacer"
+
+#: lib/phoenix_kit_billing/web/order_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Order assigned to the user"
+msgstr "Commande attribuée à l'utilisateur"
+
+#: lib/phoenix_kit_billing/web/order_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Failed to assign the order: %{reason}"
+msgstr "Impossible d'attribuer la commande : %{reason}"
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "This order already belongs to another user."
+msgstr "Cette commande appartient déjà à un autre utilisateur."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "An invoice of this order is being changed. Try again."
+msgstr "Une facture de cette commande est en cours de modification. Réessayez."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "User not found."
+msgstr "Utilisateur introuvable."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "This user cannot be given an order: the account is inactive or a service account."
+msgstr "Impossible d'attribuer une commande à cet utilisateur : le compte est inactif ou il s'agit d'un compte de service."

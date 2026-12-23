@@ -11,6 +11,27 @@ defmodule PhoenixKitBilling.ErrorsTest do
   alias PhoenixKitBilling.Errors
 
   describe "message/1 for known atoms" do
+    test ":already_assigned",
+      do:
+        assert(Errors.message(:already_assigned) == "This order already belongs to another user.")
+
+    test ":invoices_busy",
+      do:
+        assert(
+          Errors.message(:invoices_busy) ==
+            "An invoice of this order is being changed. Try again."
+        )
+
+    test ":user_not_assignable",
+      do:
+        assert(
+          Errors.message(:user_not_assignable) ==
+            "This user cannot be given an order: the account is inactive or a service account."
+        )
+
+    test ":user_not_found",
+      do: assert(Errors.message(:user_not_found) == "User not found.")
+
     test ":already_paid",
       do: assert(Errors.message(:already_paid) == "This has already been paid.")
 

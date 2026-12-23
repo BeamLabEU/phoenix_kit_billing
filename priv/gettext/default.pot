@@ -3113,11 +3113,6 @@ msgstr ""
 msgid "User cannot be changed after creation"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:122
-#, elixir-autogen, elixir-format
-msgid "User not found"
-msgstr ""
-
 #: lib/phoenix_kit_billing/web/billing_profile_form.html.heex:189
 #: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:327
 #, elixir-autogen, elixir-format
@@ -5621,4 +5616,69 @@ msgstr ""
 #: lib/phoenix_kit_billing/web/order_form.ex
 #, elixir-autogen, elixir-format
 msgid "Enter a positive whole quantity and a non-negative unit price."
+msgstr ""
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Assign to user"
+msgstr ""
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Assign order %{number} to a user?"
+msgstr ""
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "The order, its invoices and their payments that have no user are given to this user. Amounts and billing details stay as they are. This cannot be undone here."
+msgstr ""
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Search by name or email"
+msgstr ""
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Searching…"
+msgstr ""
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "No matches"
+msgstr ""
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear"
+msgstr ""
+
+#: lib/phoenix_kit_billing/web/order_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Order assigned to the user"
+msgstr ""
+
+#: lib/phoenix_kit_billing/web/order_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Failed to assign the order: %{reason}"
+msgstr ""
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "This order already belongs to another user."
+msgstr ""
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "An invoice of this order is being changed. Try again."
+msgstr ""
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "User not found."
+msgstr ""
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "This user cannot be given an order: the account is inactive or a service account."
 msgstr ""

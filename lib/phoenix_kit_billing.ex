@@ -47,12 +47,14 @@ defmodule PhoenixKitBilling do
 
   alias PhoenixKit.Dashboard.Tab
   alias PhoenixKit.Settings
+  alias PhoenixKit.Users.Auth
   alias PhoenixKit.Users.Permissions
   alias PhoenixKit.Utils.CountryData
   alias PhoenixKit.Utils.Date, as: UtilsDate
   alias PhoenixKit.Utils.Number
   alias PhoenixKit.Utils.RecipientLocale
   alias PhoenixKit.Utils.UUID, as: UUIDUtils
+  alias PhoenixKitBilling.Activity
   alias PhoenixKitBilling.BillingProfile
   alias PhoenixKitBilling.Currency
   alias PhoenixKitBilling.DocumentBranding
@@ -3144,6 +3146,257 @@ defmodule PhoenixKitBilling do
     Order |> where([o], o.uuid == ^uuid) |> lock("FOR UPDATE") |> repo().one()
   end
 
+  @doc """
+  Gives an order that has no user to `user_or_uuid`, whatever its status: a
+  guest order whose buyer proved who they are, or one an operator hands to a
+  customer. `update_order/2` does this only while the order is a `draft` or
+  `pending` one.
+
+  In one transaction:
+
+  - the order gets the user, its `updated_at` and revision move on;
+  - its invoices without a user get it, void and trashed ones included (a
+    restored invoice then has its owner);
+  - the payments and refunds without a user on the invoices that are now the
+    user's get it too. A row that names the admin who recorded it keeps that
+    name.
+
+  The user must be an active account that is not an API-only service account; a
+  managed organization is fine.
+
+  Nothing else changes: not the status, the lines, the amounts, the billing
+  snapshot or the billing profile. No email goes out and no durable
+  `PhoenixKitBilling.OrderEvents` event is enqueued.
+
+  An order that already has this user is not changed again (no new revision, no
+  broadcast), but invoices and payments of it that still have no user are
+  given to them, so a call can be repeated until it succeeds. That is how an
+  invoice gets the user when it was moved onto the order afterwards
+  (`update_invoice/2`) or created for it with no user (`create_invoice/2`);
+  `create_invoice_from_order/2` gives its invoice the order's user itself. An
+  order that has another user is refused; there is no way here to take an order
+  away from one.
+
+  ## Options
+
+  - `:actor_uuid`, `:actor_role` - who does it, for the activity log (leave them
+    out when the system does it)
+  - `:metadata` - keys to merge into the order's `metadata` in the same write
+    (a `nil` value removes the key), for a caller that keeps its own marks on
+    the order. Billing's own keys are ignored. It is applied only by the call
+    that gives the order its user.
+
+  ## Locks
+
+  The order's invoices by uuid, then the order (`FOR UPDATE`, which waits out an
+  invoice being created for it), as paying and refunding take them; see "Lock
+  order" in `PhoenixKitBilling.Migrations`. Call it outside a transaction, or in
+  one that holds no counter and no order row; locks the caller took in
+  invoice-then-order order are fine.
+
+  In a caller's transaction `:order_updated` goes out when the call returns,
+  before the commit, so a subscriber should use the order in the message: reading
+  it back may still find the old row. The activity entry is written inside that
+  transaction (and goes with it on a rollback), but what core announces for it
+  goes out before the commit too.
+
+  A user deleted while the call runs, after it looked them up, makes it return
+  `{:error, changeset}` ("does not exist" on `user_uuid`) with nothing written;
+  a transaction of the caller's stays usable.
+
+  Returns `{:ok, order}` (with `billing_profile` preloaded, no other
+  association) or:
+
+  - `{:error, :not_found}` - no such order
+  - `{:error, :user_not_found}` - no such user
+  - `{:error, :user_not_assignable}` - an inactive or API-only account
+  - `{:error, :order_trashed}` - restore it first
+  - `{:error, :already_assigned}` - it has another user
+  - `{:error, :invoices_busy}` - an invoice created for the order during the
+    call is in use; nothing was written, so call again (inside a transaction of
+    yours: after it ends)
+  - `{:error, changeset}`
+
+  Refusals are returned, not rolled back. A call that changed something writes
+  a `billing.order_user_assigned` activity entry (uuids, the order number,
+  status and counts only) and, when the order itself changed, broadcasts
+  `:order_updated`.
+  """
+  @spec assign_order_user(Order.t() | String.t(), String.t() | map(), keyword()) ::
+          {:ok, Order.t()}
+          | {:error,
+             :not_found
+             | :user_not_found
+             | :user_not_assignable
+             | :order_trashed
+             | :already_assigned
+             | :invoices_busy
+             | Ecto.Changeset.t()}
+  def assign_order_user(order_or_uuid, user_or_uuid, opts \\ []) do
+    with {:ok, order_uuid} <- order_uuid_to_assign(order_or_uuid),
+         {:ok, user_uuid} <- assignable_user_uuid(user_or_uuid) do
+      fn -> assign_locked_order(order_uuid, user_uuid, opts) end
+      |> unwrap_transaction()
+      |> announce_assignment(user_uuid, opts)
+    end
+  end
+
+  defp order_uuid_to_assign(%Order{uuid: uuid}), do: order_uuid_to_assign(uuid)
+
+  defp order_uuid_to_assign(uuid) do
+    if UUIDUtils.valid?(uuid), do: {:ok, uuid}, else: {:error, :not_found}
+  end
+
+  # `get_user/1` answers nil for a string that is no uuid.
+  defp assignable_user_uuid(user_or_uuid) do
+    with uuid when is_binary(uuid) <- extract_user_uuid(user_or_uuid),
+         %{} = user <- Auth.get_user(uuid) do
+      if assignable_user?(user), do: {:ok, user.uuid}, else: {:error, :user_not_assignable}
+    else
+      _ -> {:error, :user_not_found}
+    end
+  end
+
+  # Who `assign_order_user/3` takes, and so whom the admin picker offers.
+  @doc false
+  def assignable_user?(%{api_only: false, is_active: true}), do: true
+  def assignable_user?(_user), do: false
+
+  # Inside assign_order_user/3's transaction. Invoices first, then the order:
+  # the order paying and refunding take them in.
+  defp assign_locked_order(order_uuid, user_uuid, opts) do
+    held = lock_order_invoices(order_uuid)
+
+    case lock_order_for_update(order_uuid) do
+      nil ->
+        {:error, :not_found}
+
+      %Order{trashed_at: %DateTime{}} ->
+        {:error, :order_trashed}
+
+      %Order{user_uuid: owner} when owner not in [nil, user_uuid] ->
+        {:error, :already_assigned}
+
+      %Order{} = locked ->
+        with {:ok, invoice_uuids} <- lock_later_invoices(order_uuid, held),
+             {:ok, order, assigned?} <- put_order_user(locked, user_uuid, opts) do
+          {invoices, transactions} = put_ledger_user(invoice_uuids, user_uuid)
+
+          {:ok,
+           %{
+             order: repo().preload(order, :billing_profile),
+             assigned?: assigned?,
+             invoices: invoices,
+             transactions: transactions
+           }}
+        end
+    end
+  end
+
+  defp lock_order_invoices(order_uuid) do
+    order_uuid
+    |> order_invoice_uuids()
+    |> order_by([i], i.uuid)
+    |> lock("FOR UPDATE")
+    |> repo().all()
+  end
+
+  # An invoice created between the lock above and the order's is not held yet.
+  # With the order locked `FOR UPDATE` no more can appear, so this is all of
+  # them. They are not waited for: whoever holds one may be waiting for the
+  # order row (a payment does), and waiting back would deadlock.
+  defp lock_later_invoices(order_uuid, held) do
+    later = repo().all(order_invoice_uuids(order_uuid)) -- held
+
+    taken =
+      Invoice
+      |> where([i], i.uuid in ^later)
+      |> order_by([i], i.uuid)
+      |> select([i], i.uuid)
+      |> lock("FOR UPDATE SKIP LOCKED")
+      |> repo().all()
+
+    if length(taken) == length(later),
+      do: {:ok, held ++ taken},
+      else: {:error, :invoices_busy}
+  end
+
+  defp order_invoice_uuids(order_uuid) do
+    from(i in Invoice, where: i.order_uuid == ^order_uuid, select: i.uuid)
+  end
+
+  defp put_order_user(%Order{user_uuid: nil} = locked, user_uuid, opts) do
+    locked
+    |> Order.assign_user_changeset(user_uuid, opts[:metadata] || %{})
+    # A savepoint: a failed write (the user deleted meanwhile) leaves this
+    # transaction, and a caller's, usable, so the changeset is a value.
+    |> repo().update(mode: :savepoint)
+    |> case do
+      {:ok, order} -> {:ok, order, true}
+      error -> error
+    end
+  end
+
+  defp put_order_user(locked, _user_uuid, _opts), do: {:ok, locked, false}
+
+  # The invoices without a user, then the userless rows of every invoice of the
+  # order that is now this user's (one of another user's is left alone).
+  defp put_ledger_user(invoice_uuids, user_uuid) do
+    changes = [user_uuid: user_uuid, updated_at: UtilsDate.utc_now()]
+
+    {invoices, _} =
+      Invoice
+      |> where([i], i.uuid in ^invoice_uuids and is_nil(i.user_uuid))
+      |> repo().update_all(set: changes)
+
+    theirs =
+      from(i in Invoice,
+        where: i.uuid in ^invoice_uuids and i.user_uuid == ^user_uuid,
+        select: i.uuid
+      )
+
+    {transactions, _} =
+      Transaction
+      |> where([t], is_nil(t.user_uuid) and t.invoice_uuid in subquery(theirs))
+      |> repo().update_all(set: changes)
+
+    {invoices, transactions}
+  end
+
+  defp announce_assignment({:ok, %{order: order} = result}, user_uuid, opts) do
+    if result.assigned?, do: Events.broadcast_order_updated(order)
+
+    if result.assigned? or result.invoices + result.transactions > 0 do
+      log_order_assignment(result, user_uuid, opts)
+    end
+
+    {:ok, order}
+  end
+
+  defp announce_assignment(error, _user_uuid, _opts), do: error
+
+  # Logged here, not by the caller as other actions are: a host's sign-in code
+  # or a worker calls this with no LiveView in between. No `target_uuid`: core
+  # would notify that user of an audit row.
+  defp log_order_assignment(%{order: order} = result, user_uuid, opts) do
+    actor_uuid = opts[:actor_uuid]
+
+    Activity.log("billing.order_user_assigned",
+      actor_uuid: actor_uuid,
+      actor_role: opts[:actor_role],
+      mode: if(actor_uuid, do: "manual", else: "auto"),
+      resource_type: "order",
+      resource_uuid: order.uuid,
+      metadata: %{
+        "order_number" => order.order_number,
+        "status" => order.status,
+        "user_uuid" => user_uuid,
+        "invoices" => result.invoices,
+        "transactions" => result.transactions
+      }
+    )
+  end
+
   @order_sync_types %{
     state: :string,
     revision: :integer,
@@ -3642,6 +3895,9 @@ defmodule PhoenixKitBilling do
   Returns `{:error, :order_trashed}` for an order in the trash (checked on the
   stored row, and returned as a value: your transaction stays usable).
 
+  An order that has a user by now gives it to the invoice, also when the struct
+  passed in is from before it got one (`assign_order_user/3`).
+
   #{@create_note}
   """
   def create_invoice_from_order(order, opts \\ [])
@@ -3668,7 +3924,7 @@ defmodule PhoenixKitBilling do
       order |> Invoice.from_order(opts) |> Invoice.changeset(%{})
     end
 
-    insert_invoice(build, config, source, order.uuid)
+    insert_invoice(build, config, source, order.uuid, &guard_invoice_from_order/1)
   end
 
   # The PubSub event goes out after the transaction that inserts the invoice
@@ -3677,8 +3933,8 @@ defmodule PhoenixKitBilling do
   #
   # An invoice of an order that is in the trash is refused (`:order_trashed`),
   # checked in the insert's transaction with the order row locked (see `ensure_order_takes_invoice/1`).
-  defp insert_invoice(build, config, source, order_uuid) do
-    guard = fn -> ensure_order_takes_invoice(order_uuid) end
+  defp insert_invoice(build, config, source, order_uuid, check \\ &ensure_order_takes_invoice/1) do
+    guard = fn -> check.(order_uuid) end
     draft = build.(nil)
 
     case draft |> Ecto.Changeset.get_field(:currency) |> check_ledger_currency() do
@@ -3870,6 +4126,24 @@ defmodule PhoenixKitBilling do
     end
   end
 
+  # `ensure_order_takes_invoice/2` for an invoice made from an order struct,
+  # which may be from before the order was given to a user: an invoice with no
+  # user takes the stored order's, read under the same lock, so it cannot slip
+  # past `assign_order_user/3`.
+  defp guard_invoice_from_order(order_uuid) do
+    case lock_order_state(order_uuid) do
+      %{trashed_at: %DateTime{}} -> {:error, :order_trashed}
+      %{user_uuid: owner} when is_binary(owner) -> {:ok, &put_invoice_user(&1, owner)}
+      _ -> :ok
+    end
+  end
+
+  defp put_invoice_user(changeset, user_uuid) do
+    if Ecto.Changeset.get_field(changeset, :user_uuid),
+      do: changeset,
+      else: Ecto.Changeset.put_change(changeset, :user_uuid, user_uuid)
+  end
+
   # `nil` for no order, an invalid uuid or an order that is gone (the invoice's
   # foreign key then says what is wrong).
   defp lock_order_state(order_uuid) do
@@ -3877,7 +4151,7 @@ defmodule PhoenixKitBilling do
       from(o in Order,
         where: o.uuid == ^order_uuid,
         lock: "FOR KEY SHARE",
-        select: map(o, [:status, :trashed_at])
+        select: map(o, [:status, :trashed_at, :user_uuid])
       )
       |> repo().one()
     end
@@ -5744,9 +6018,12 @@ defmodule PhoenixKitBilling do
           repo().transaction(fn ->
             # `guard` runs before anything is written or numbered, so a refusal
             # is a value and leaves a caller's transaction usable.
-            case guard.() do
-              :ok -> insert_with_source(build, scope, prefix, field, source, other_numbers, year)
-              {:error, reason} -> {:refused, reason}
+            case guarded_build(guard.(), build) do
+              {:ok, build} ->
+                insert_with_source(build, scope, prefix, field, source, other_numbers, year)
+
+              {:error, reason} ->
+                {:refused, reason}
             end
           end)
 
@@ -5758,6 +6035,12 @@ defmodule PhoenixKitBilling do
         end
     end
   end
+
+  # A guard answers `:ok`, a refusal, or `{:ok, amend}`: what it read under its
+  # lock, to put on every row built.
+  defp guarded_build(:ok, build), do: {:ok, build}
+  defp guarded_build({:ok, amend}, build), do: {:ok, fn number -> amend.(build.(number)) end}
+  defp guarded_build({:error, _reason} = refusal, _build), do: refusal
 
   # Inside `insert_numbered/6`'s transaction.
   defp insert_with_source(build, scope, prefix, field, source, other_numbers, year) do
