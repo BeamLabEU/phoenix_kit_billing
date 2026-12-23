@@ -3,9 +3,9 @@ defmodule PhoenixKitBilling.CoreCompat do
   The PhoenixKit core surface this package calls, in one list, checked against
   whichever core actually resolved.
 
-  `mix.exs` requires `phoenix_kit >= 3.11.0 and < 4.0.0` — every core from
-  3.11.0 through 3.x, and nothing else (see `core_pin_conformance_test.exs`).
-  Admitting a minor is not the same as working on one: 3.12 may move or drop
+  `mix.exs` requires `phoenix_kit >= 3.13.0 and < 4.0.0` — every core from
+  3.13.0 through 3.x, and nothing else (see `core_pin_conformance_test.exs`).
+  Admitting a minor is not the same as working on one: 3.14 may move or drop
   anything. What this module buys is a legible failure — the surface is declared
   here, so a core that moved something reports a named list at boot and in the
   test suite, instead of raising `UndefinedFunctionError` at whichever call site
@@ -64,6 +64,9 @@ defmodule PhoenixKitBilling.CoreCompat do
     {PhoenixKit.Utils.CountryData, :get_standard_vat_percent, 1},
     {PhoenixKit.Utils.CountryData, :get_subdivision_label, 1},
     {PhoenixKit.Users.Auth, :get_user, 1},
+    # The "Assign to user" picker on the admin order page (with
+    # `list_users_paginated/1`, and `delivery_email/1` for the address shown).
+    {PhoenixKit.Users.Auth.User, :delivery_email, 1},
     {PhoenixKit.Users.Auth, :list_users_paginated, 1},
     {PhoenixKit.Users.Auth.Scope, :can?, 2},
     {PhoenixKit.Users.Permissions, :users_with_permission, 1},
@@ -161,6 +164,7 @@ defmodule PhoenixKitBilling.CoreCompat do
     PhoenixKitWeb.Components.Core.Input,
     PhoenixKitWeb.Components.Core.NavTabs,
     PhoenixKitWeb.Components.Core.Pagination,
+    PhoenixKitWeb.Components.Core.SearchPicker,
     PhoenixKitWeb.Components.Core.Select,
     PhoenixKitWeb.Components.Core.TableDefault,
     PhoenixKitWeb.Components.Core.TableRowMenu,

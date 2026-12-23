@@ -3115,11 +3115,6 @@ msgstr "Пользователь"
 msgid "User cannot be changed after creation"
 msgstr "Пользователь не может быть изменён после создания"
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:122
-#, elixir-autogen, elixir-format
-msgid "User not found"
-msgstr "Пользователь не найден"
-
 #: lib/phoenix_kit_billing/web/billing_profile_form.html.heex:189
 #: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:327
 #, elixir-autogen, elixir-format
@@ -5886,3 +5881,68 @@ msgstr "Открытая страница оплаты клиента в %{provi
 
 msgid "The customer's open checkout at %{provider} cannot be closed from here. A payment made through it is kept on the void invoice for a refund."
 msgstr "Открытую страницу оплаты клиента в %{provider} отсюда закрыть нельзя. Платёж через неё останется на аннулированном счёте для возврата."
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Assign to user"
+msgstr "Назначить пользователю"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Assign order %{number} to a user?"
+msgstr "Назначить заказ %{number} пользователю?"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "The order, its invoices and their payments that have no user are given to this user. Amounts and billing details stay as they are. This cannot be undone here."
+msgstr "Заказ, его счета и платежи по ним, у которых нет пользователя, перейдут этому пользователю. Суммы и платёжные данные не изменятся. Отменить это здесь нельзя."
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Search by name or email"
+msgstr "Поиск по имени или email"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Searching…"
+msgstr "Поиск…"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "No matches"
+msgstr "Совпадений нет"
+
+#: lib/phoenix_kit_billing/web/order_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear"
+msgstr "Очистить"
+
+#: lib/phoenix_kit_billing/web/order_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Order assigned to the user"
+msgstr "Заказ назначен пользователю"
+
+#: lib/phoenix_kit_billing/web/order_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Failed to assign the order: %{reason}"
+msgstr "Не удалось назначить заказ: %{reason}"
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "This order already belongs to another user."
+msgstr "Этот заказ уже принадлежит другому пользователю."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "An invoice of this order is being changed. Try again."
+msgstr "Счёт этого заказа сейчас изменяется. Попробуйте ещё раз."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "User not found."
+msgstr "Пользователь не найден."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "This user cannot be given an order: the account is inactive or a service account."
+msgstr "Этому пользователю нельзя назначить заказ: учётная запись неактивна или является служебной."

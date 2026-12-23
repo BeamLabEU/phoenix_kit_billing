@@ -300,7 +300,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
           order_params
           |> Map.take(fields)
           |> Map.filter(fn {_field, value} -> is_binary(value) end)
-          |> Map.put("user_uuid", socket.assigns.selected_user_uuid)
+          |> put_user_uuid(socket)
           |> Map.put("billing_profile_uuid", socket.assigns.selected_billing_profile_uuid)
           |> price_and_save(socket, lines)
 
@@ -536,6 +536,14 @@ defmodule PhoenixKitBilling.Web.OrderForm do
       {gettext("Confirmed"), "confirmed"}
     ]
   end
+
+  # A stored order keeps its user unless the operator picked another: the form
+  # may be from before the order was given to one (`assign_order_user/3`).
+  defp put_user_uuid(params, %{assigns: %{order: %{user_uuid: kept}, selected_user_uuid: kept}}),
+    do: params
+
+  defp put_user_uuid(params, socket),
+    do: Map.put(params, "user_uuid", socket.assigns.selected_user_uuid)
 
   defp save_order(socket, params) do
     result =

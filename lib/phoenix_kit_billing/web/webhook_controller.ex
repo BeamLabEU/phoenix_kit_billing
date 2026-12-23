@@ -234,7 +234,7 @@ defmodule PhoenixKitBilling.Web.WebhookController do
   end
 
   defp decode_payload(raw_body) do
-    case Jason.decode(raw_body) do
+    case JSON.decode(raw_body) do
       {:ok, payload} -> {:ok, payload}
       {:error, _} -> {:error, :invalid_json}
     end

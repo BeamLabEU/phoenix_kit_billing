@@ -435,6 +435,38 @@ under `billing.manage_orders`, with an optional reason):
   paid invoice settled the order), then broadcasts `{:order_reinstated, order}`
   (and `:order_confirmed` / `:order_paid` for the settlement).
 
+### Giving an order to a user
+
+An order without a user (a guest's) can be given to one whatever its status
+(*Assign to user* on the admin order page, under `billing.manage_orders`):
+
+```elixir
+{:ok, order} = PhoenixKitBilling.assign_order_user(order, user.uuid, actor_uuid: admin.uuid)
+# by the system, keeping the caller's own marks on the order in the same write
+{:ok, order} =
+  PhoenixKitBilling.assign_order_user(order.uuid, user.uuid,
+    metadata: %{"claimed_at" => DateTime.to_iso8601(DateTime.utc_now()), "claim" => nil}
+  )
+```
+
+- The order's invoices without a user (void and trashed ones too) get it, and so
+  do the payments and refunds without a user on them. Amounts, status and billing
+  details stay as they are; no email goes out.
+- The revision moves on once, `{:order_updated, order}` is broadcast and
+  `billing.order_user_assigned` is logged by the function itself. No durable
+  order event.
+- A repeat for the same user is `{:ok, order}` and only picks up what is still
+  without a user. The function does not move an order from one user to
+  another; an operator can still change the user of a `draft` or `pending`
+  order on its edit form.
+- The user must be an active account that is not an API-only service account
+  (managed organizations are fine).
+- Refusals: `:already_assigned`, `:order_trashed`, `:not_found`,
+  `:user_not_found`, `:user_not_assignable`, and `:invoices_busy` (nothing was
+  written; call again, after your transaction ends if you opened one).
+- Call it outside a transaction, or in one that holds no counter and no order
+  row.
+
 ### Trash
 
 Orders and draft invoices are not deleted from the admin: they go to a trash
@@ -526,7 +558,7 @@ language for a guest payer or an account without a preference. Billing explicitl
 installs that language for its own copy, including when the sender has set a
 Gettext backend locale. Dates use core's translated month names and locale-aware
 ordering, in both sends and previews. This works from the supported core floor
-of 3.11.0.
+of 3.13.0.
 
 Each email's built-in copy (`PhoenixKitBilling.EmailDefaults`) has three parts:
 

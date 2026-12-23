@@ -345,6 +345,15 @@ defmodule PhoenixKitBilling.Migrations do
        `cancel_order/3` and `reinstate_order/3`, `put_order_sync/2`, and every
        other `update_order/2`, which decides on the stored row).
 
+  `assign_order_user/3` is the one path that takes an order `FOR UPDATE` while it
+  holds document locks: the order's invoice rows (step 5), by uuid, and only
+  then the order, so that paying and refunding (below) cannot deadlock with it
+  and an invoice being inserted is waited for. It takes no counter. An invoice
+  that appears meanwhile is taken `SKIP LOCKED` under the order lock - never
+  waited for - and the call gives up (`:invoices_busy`) when one is held. Call it
+  outside a transaction, or in one that holds no counter and no order row; locks
+  the caller took in invoice-then-order order are fine.
+
   A subscription row comes before all of these: the renewal and dunning workers take
   it `FOR UPDATE`, and only then create or lock the invoice of the period. A charge
   holds that row and the invoice's across the provider call, and no counter until the
@@ -1603,7 +1612,7 @@ defmodule PhoenixKitBilling.Migrations do
     # prefix core would refuse produces index names that differ from
     # core's while every command still exits 0, breaking the one contract
     # adoption rests on: core's exact object names.
-    # Core's validator ships with every core this package admits (>= 3.11.0).
+    # Core's validator ships with every core this package admits (>= 3.13.0).
     Helpers.validate_prefix!(prefix)
 
     prefix

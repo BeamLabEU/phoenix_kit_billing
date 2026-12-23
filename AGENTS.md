@@ -11,7 +11,7 @@ they live in this module's tables and providers only collect money. Ships admin
 LiveViews for every entity, two customer pages, print views, provider webhook
 endpoints, and Oban workers for renewals and dunning.
 
-- **Depends on:** `phoenix_kit` `>= 3.11.0 and < 4.0.0` (Hex). No sibling `phoenix_kit_*` deps.
+- **Depends on:** `phoenix_kit` `>= 3.13.0 and < 4.0.0` (Hex). No sibling `phoenix_kit_*` deps.
   Runtime libraries: `phoenix_live_view ~> 1.1`, `phoenix ~> 1.7`,
   `ecto_sql ~> 3.13`, `oban ~> 2.20`, `uuidv7 ~> 1.0`, `stripity_stripe ~> 3.2`,
   `req ~> 0.5`, `jason ~> 1.4`, `gettext ~> 1.0`.
@@ -102,8 +102,9 @@ alone.
   is the public payment page `Web.GuestInvoice`: it has no admin chrome, so it wraps
   itself in `LayoutWrapper.app_layout`, as bookings' public pages do.
 - **Gettext:** own backend `PhoenixKitBilling.Gettext` over `priv/gettext`
-  (`en`, `et`, `ru`, `uk`, `de`, `fr` — `de`/`fr` cover only the shared billing
-  profile form so far). `billing_tab!/1` injects `gettext_backend:` and
+  (`en`, `et`, `ru`, `uk`, `de`, `fr` — `de`/`fr` are mostly untranslated:
+  they cover the shared billing profile form and the strings of a few later
+  features). `billing_tab!/1` injects `gettext_backend:` and
   `gettext_domain: "default"` into every `Tab.new!/1` call, so tab labels
   localize. `priv/gettext/default.pot` is **maintained by hand** — tab labels are
   plain strings inside `Tab.new!(label: ...)` and `mix gettext.extract` cannot
@@ -125,7 +126,9 @@ alone.
 - **`enabled?/0` rescues and returns `false`** (the database may not be up).
 - **Activity logging goes through `PhoenixKitBilling.Activity`**, at the LiveView
   layer, on the `{:ok, _}` branch of a successful mutation — never inside context
-  functions, which stay pure and scope-less. The wrapper adds the module key
+  functions, which stay pure and scope-less (one exception:
+  `assign_order_user/3` logs `billing.order_user_assigned` itself, with no
+  `target_uuid`, because hosts call it from sign-in code and workers). The wrapper adds the module key
   and the actor role to core's `PhoenixKit.Activity.log/3`, which never
   raises; the actor and role come from `PhoenixKitWeb.Actor`.
   Actions read `billing.<resource>_<verb>`. **PII rule:** log uuids, statuses,
@@ -194,7 +197,7 @@ alone.
 
 The package has to work on a host whose policy allows inline code by nonce only
 (`script-src 'self' 'nonce-…'`; core's `guides/content-security-policy.md`).
-The nonce comes from core's `PhoenixKitWeb.CSP`, which every admitted core (3.11.0
+The nonce comes from core's `PhoenixKitWeb.CSP`, which every admitted core (3.13.0
 and later) ships.
 
 - **Every inline `<style>` (and `<script>`, should one ever appear) carries
@@ -346,6 +349,26 @@ instead of reading the order as cancelled. The reinstate decides on the locked r
 anything but `cancelled` is `:order_not_reinstatable` (`refunded` is final), an
 order in the trash is `:order_trashed` - restore it first. The admin order page
 offers *Reinstate order* under `manage_orders`.
+
+**Giving an order to a user.** `assign_order_user/3` (`actor_uuid:`,
+`actor_role:`, `metadata:` merged, a `nil` value removes the key) gives an order
+without a user to one, whatever its status, with its userless invoices (void and
+trashed ones too) and the userless ledger rows of the invoices that are now that
+user's; a row naming the recording admin keeps it. Amounts, status and snapshot
+stay; the revision moves once and `:order_updated` goes out; no durable event.
+The user must be active and not `api_only` (`:user_not_assignable`; managed
+organizations are fine). A repeat for the same user changes the order no more
+but picks up what is still userless (an invoice moved onto the order, or created
+for it without a user, afterwards). `create_invoice_from_order/2` gives its
+invoice the stored order's user under the order lock, so a stale struct does not
+leave it userless; the order edit form writes `user_uuid` only when the operator
+changed it, for the same reason. There is no replace: another user's order is
+`:already_assigned`. Also `:order_trashed`, `:user_not_found`, `:not_found`,
+`:invoices_busy` (nothing written, call again). Locks: invoices by uuid, then
+the order `FOR UPDATE`, so call it outside a transaction or in one holding no
+counter and no order row - see "Lock order" in the `Migrations` moduledoc. The
+admin order page offers *Assign to user* (core's `SearchPicker`) under
+`manage_orders`.
 
 **The trash.** `Order` and `Invoice` carry `trashed_at` / `trashed_by_uuid` (V8),
 billing's own: `changeset/2` cannot set or clear them, only `trash_order/2`,
@@ -516,14 +539,14 @@ setting.
 
 ### Core compatibility
 
-`mix.exs` requires `phoenix_kit >= 3.11.0 and < 4.0.0` — every core from 3.11.0
-through 3.x and nothing else. 3.11.0 is the core this package is built and tested
-against; it is the first whose `PhoenixKitWeb.CSP` billing calls unguarded. Core 3.x
+`mix.exs` requires `phoenix_kit >= 3.13.0 and < 4.0.0` — every core from 3.13.0
+through 3.x and nothing else. 3.13.0 is the core this package is built and tested
+against; billing calls its `PhoenixKitWeb.CSP` unguarded. Core 3.x
 does not create this module's tables; this module's own chain builds them.
 Adopting a newer core API means raising the floor in the same commit.
 `test/core_pin_conformance_test.exs` guards the requirement in both directions:
-it fails if the pin is re-narrowed to a single minor (a three-segment `~> 3.11.0`
-admits no 3.12), if it re-admits a core below the floor, or if a local
+it fails if the pin is re-narrowed to a single minor (a three-segment `~> 3.13.0`
+admits no 3.14), if it re-admits a core below the floor, or if a local
 `path:` override reaches a commit.
 
 That covers *which* core resolves, not whether it still exports what this package
@@ -723,7 +746,20 @@ publish has succeeded.
 
 - Commit messages start with an action verb (`Add`, `Update`, `Fix`, `Remove`, `Merge`).
 - Version bumps and CHANGELOG entries land with the release commit on upstream, not in feature PRs.
-- Review files live in `dev_docs/pull_requests/{year}/{pr_number}-{slug}/{AGENT}_REVIEW.md`, one file per reviewing agent, never edited by another agent; `FOLLOW_UP.md` records how each finding was resolved. Severities: `BUG - CRITICAL/HIGH/MEDIUM`, `IMPROVEMENT - HIGH/MEDIUM`, `NITPICK`.
+- **Review files** (same rule as `phoenix_kit` core). Where a review goes depends on what was reviewed:
+
+  | What was reviewed | Where the review goes |
+  |---|---|
+  | One pull request | `dev_docs/pull_requests/{year}/{pr_number}-{slug}/{AGENT}_REVIEW.md` |
+  | A release (everything since the last release, before the next) | `dev_docs/release_reviews/{version}/{AGENT}_REVIEW.md` |
+  | Anything else (direct commits, a batch of merges, a topic, a week) | `dev_docs/reviews/{YYYY-MM-DD}-{topic}/{AGENT}_REVIEW.md` |
+
+- ⚠️ **`dev_docs/pull_requests/` holds pull requests only.** Every folder in it starts with a real PR number. A review of anything that is not one PR goes to `release_reviews/` or `reviews/`. A review of several PRs at once writes one file per PR there and its summary in `reviews/`.
+- **Only `pull_requests/` has a `{year}/` level.** `release_reviews/` is by version (`1.2.0`, no `v`), `reviews/` by the day of the review and a topic (`2026-11-05-direct-commits`).
+- **A release review is filed under the version it is for**, not under a date. The folder is made when the first review is written, and is used by every agent reviewing that release.
+- **Each agent writes its own file** (`CLAUDE_REVIEW.md`, `CODEX_REVIEW.md`, `GEMINI_REVIEW.md`, …) and never edits another agent's. A second review of the same thing by the same agent is a new section in its own file, or a file with the date in its name (`CODEX_REVIEW_2026-11-21.md`). `FOLLOW_UP.md` beside the reviews records how each finding was resolved.
+- **A review is written to its file, not only said in the chat.** A review that fixed things names the commits.
+- **Severities:** `BUG - CRITICAL/HIGH/MEDIUM`, `IMPROVEMENT - HIGH/MEDIUM`, `NITPICK`.
 
 ## TODOs
 

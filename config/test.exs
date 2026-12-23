@@ -45,6 +45,6 @@ config :phoenix_kit_billing, PhoenixKitBilling.Test.Endpoint,
 # The date that numbers are given a year by: a test can pin it.
 config :phoenix_kit_billing, :number_clock, PhoenixKitBilling.Test.NumberClock
 
-config :phoenix, :json_library, Jason
+config :phoenix, :json_library, JSON
 
 config :logger, level: :warning

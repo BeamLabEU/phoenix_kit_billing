@@ -10,6 +10,7 @@ defmodule PhoenixKitBilling.Integration.StaleStructGuardsTest do
   use PhoenixKitBilling.DataCase, async: true
 
   alias PhoenixKitBilling, as: Billing
+  alias PhoenixKitBilling.Events
   alias PhoenixKitBilling.Order
 
   describe "order transitions with a stale struct" do
@@ -67,6 +68,30 @@ defmodule PhoenixKitBilling.Integration.StaleStructGuardsTest do
       stored = Billing.get_order!(stale.uuid)
       assert stored.status == "refunded"
       assert stored.updated_at == refunded.updated_at
+    end
+
+    test "a transition goes to the stored buyer, not the one in the struct", %{user: user} do
+      {:ok, order} = create_order(user)
+      stale = Repo.preload(order, :user)
+      buyer = fixture_user()
+
+      {:ok, _} =
+        Billing.update_order(Billing.get_order!(order.uuid), %{"user_uuid" => buyer.uuid})
+
+      Events.subscribe_user_orders(user.uuid)
+      Events.subscribe_user_orders(buyer.uuid)
+
+      assert {:ok, confirmed} = Billing.confirm_order(stale)
+      assert confirmed.user_uuid == buyer.uuid
+      assert confirmed.user.uuid == buyer.uuid
+
+      # One message only: the previous buyer's topic gets none.
+      uuid = order.uuid
+      assert_receive {:order_confirmed, %Order{uuid: ^uuid, user_uuid: owner}}
+      assert owner == buyer.uuid
+      refute_receive {:order_confirmed, %Order{uuid: ^uuid}}, 50
+
+      assert Billing.get_order!(uuid).user_uuid == buyer.uuid
     end
 
     test "a paid and a cancelled writer holding the same order never end as cancelled with paid_at",
