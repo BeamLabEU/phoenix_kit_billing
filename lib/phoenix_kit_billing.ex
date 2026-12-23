@@ -3305,12 +3305,13 @@ defmodule PhoenixKitBilling do
   # With the order locked `FOR UPDATE` no more can appear, so this is all of
   # them. They are not waited for: whoever holds one may be waiting for the
   # order row (a payment does), and waiting back would deadlock.
+  # One moved to another order in between is not taken, and counts as busy.
   defp lock_later_invoices(order_uuid, held) do
     later = repo().all(order_invoice_uuids(order_uuid)) -- held
 
     taken =
       Invoice
-      |> where([i], i.uuid in ^later)
+      |> where([i], i.uuid in ^later and i.order_uuid == ^order_uuid)
       |> order_by([i], i.uuid)
       |> select([i], i.uuid)
       |> lock("FOR UPDATE SKIP LOCKED")

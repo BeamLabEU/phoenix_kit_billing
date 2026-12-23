@@ -534,18 +534,18 @@ defmodule PhoenixKitBilling.Web.OrderDetail do
   end
 
   # Core's search leaves the inactive accounts out in SQL, so they do not use up
-  # the rows; it has no filter for API-only ones, dropped here. Under two bytes
-  # nothing is searched: an empty search would list everyone.
+  # the rows; it has no filter for API-only ones, dropped here. Under two
+  # characters nothing is searched: an empty search would list everyone.
   defp search_assignable_users(query) do
-    case String.trim(query) do
-      term when byte_size(term) >= 2 ->
-        %{users: users} =
-          Auth.list_users_paginated(search: term, status: "active", page_size: 10)
+    term = String.trim(query)
 
-        Enum.filter(users, &Billing.assignable_user?/1)
+    if String.length(term) >= 2 do
+      %{users: users} =
+        Auth.list_users_paginated(search: term, status: "active", page_size: 10)
 
-      _ ->
-        []
+      Enum.filter(users, &Billing.assignable_user?/1)
+    else
+      []
     end
   end
 

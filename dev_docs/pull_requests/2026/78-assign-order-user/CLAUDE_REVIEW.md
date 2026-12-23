@@ -1,6 +1,6 @@
 # PR #78 review (Claude)
 
-**PR:** Give an order to a user after it was placed · **Author:** timujinne · **State:** open · **Head:** `6c6e309` · **Reviewed:** 2026-12-23
+**PR:** Give an order to a user after it was placed · **Author:** timujinne · **State:** open when reviewed, merged 2026-12-23 (`a907059`) · **Head:** `6c6e309` · **Reviewed:** 2026-12-23
 
 `assign_order_user/3` gives an order without a user to one in any status, with its
 userless invoices and their userless transactions; the admin order page gets
@@ -18,22 +18,23 @@ cancel it, get an order without a user back, and broadcast nothing to the new us
 topic. The bug is older than this PR, which only makes it easier to hit, so it is
 fixed on `main` with a test; see the review of #70. The fix applies cleanly on top of this PR.
 
-### NITPICK: an invoice moved away in the last moment could still be given (not fixed)
+### NITPICK: an invoice moved away in the last moment could still be given (fixed after the merge)
 
 `lock_later_invoices/2` reads the later invoices' uuids, then locks them by uuid
 alone. An invoice linked to the order after the first lock and moved to another
-order between those two statements would still get this user. Adding
-`i.order_uuid == ^order_uuid` to the locking query makes it `:invoices_busy`. The
-window is two statements wide and needs two edits of one draft.
+order between those two statements would still get this user. The
+window is two statements wide and needs two edits of one draft. The locking query now
+also asks for the order, so such a call returns `:invoices_busy`. There is no test for
+it: nothing can be made to run between the two statements.
 
-### NITPICK: the picker's minimum length counts bytes (not fixed)
+### NITPICK: the picker's minimum length counts bytes (fixed after the merge)
 
 `byte_size(term) >= 2` lets one Cyrillic or accented letter search, while one Latin
-letter does not. `String.length/1` matches the intent.
+letter does not. It now uses `String.length/1`, with a test.
 
-### NITPICK: German "Clear" is "Löschen" (not fixed)
+### NITPICK: German "Clear" is "Löschen" (fixed after the merge)
 
-That is the catalog's word for "Delete". "Leeren" fits a button that empties the picker.
+That is the catalog's word for "Delete". It is now "Leeren".
 
 ## Checked, fine
 

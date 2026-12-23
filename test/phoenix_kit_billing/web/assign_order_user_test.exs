@@ -200,10 +200,13 @@ defmodule PhoenixKitBilling.Web.AssignOrderUserTest do
   end
 
   test "a search under two characters answers nothing", %{conn: conn} do
+    # A match for the one-letter search below, which is two bytes long.
+    with_fields(fixture_user(), first_name: "Жанна")
+
     {:ok, view, _html} = live(conn, path(guest_order()))
     view |> element("#assign-user-button") |> render_click()
 
-    for query <- ["", " f "] do
+    for query <- ["", " f ", "Ж"] do
       render_hook(view, "picker_search", %{"q" => query, "limit" => 8})
       assert_push_event(view, "picker_results", %{q: ^query, results: []})
     end

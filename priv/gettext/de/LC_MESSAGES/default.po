@@ -5651,7 +5651,7 @@ msgstr "Keine Treffer"
 #: lib/phoenix_kit_billing/web/order_detail.html.heex
 #, elixir-autogen, elixir-format
 msgid "Clear"
-msgstr "Löschen"
+msgstr "Leeren"
 
 #: lib/phoenix_kit_billing/web/order_detail.ex
 #, elixir-autogen, elixir-format
