@@ -176,14 +176,14 @@
           <.icon name="hero-exclamation-triangle" class="w-6 h-6" />
           <div>
             <h3 class="font-bold">
-              {gettext("Payment received after void - refund it at the payment provider")}
+              {gettext("Payment received after void — refund it at the payment provider")}
             </h3>
             <ul class="text-sm">
               <%= for payment <- PhoenixKitBilling.Invoice.payments_after_void(@invoice) do %>
                 <li>
                   {payment["provider"]} {payment["charge_id"]} -
                   <%= if payment["amount_inferred"] do %>
-                    {gettext("amount not reported by the provider - check the charge (invoice balance: %{amount} %{currency})",
+                    {gettext("amount not reported by the provider — check the charge (invoice balance: %{amount} %{currency})",
                       amount: payment["amount"],
                       currency: payment["currency"]
                     )}
@@ -204,7 +204,7 @@
         <.icon name="hero-exclamation-triangle" class="w-6 h-6" />
         <div>
           <h3 class="font-bold">
-            {gettext("A refund failed at the payment provider - the customer did not get the money back")}
+            {gettext("A refund failed at the payment provider — the customer did not get the money back")}
           </h3>
           <ul class="text-sm">
             <%= for failure <- failures do %>
@@ -916,7 +916,9 @@
               <span class="fieldset-label">
                 {gettext("Max:")}
                 <.currency_compact
-                  amount={@invoice.paid_amount}
+                  amount={
+                    refund_max(@invoice, @selected_refund_payment_method, @refund_record_only)
+                  }
                   currency={@invoice.currency}
                 />
               </span>
@@ -976,7 +978,7 @@
                   checked={@refund_record_only}
                 />
                 <span class="text-sm">
-                  {gettext("Already refunded at the provider - only record it")}
+                  {gettext("Already refunded at the provider — only record it")}
                 </span>
               </label>
               <div :if={@refund_record_only} class="mt-2" id="refund-record-only-details">
@@ -1029,6 +1031,22 @@
         <p class="py-2 text-base-content/60">
           {gettext("Void invoice %{number}? This cannot be undone.", number: @invoice.invoice_number)}
         </p>
+        <%!-- Once the provider could not be reached, the warning below says what happens instead. --%>
+        <%= case not @void_checkout_unreachable && void_checkout_note(@invoice) do %>
+          <% {:closed, provider} -> %>
+            <p class="text-sm text-base-content/70" id="void-checkout-note">
+              {gettext("The customer's open checkout at %{provider} is closed too, so it can no longer be paid.",
+                provider: format_payment_method_name(provider)
+              )}
+            </p>
+          <% {:left_open, provider} -> %>
+            <p class="text-sm text-warning" id="void-checkout-note">
+              {gettext("The customer's open checkout at %{provider} cannot be closed from here. A payment made through it is kept on the void invoice for a refund.",
+                provider: format_payment_method_name(provider)
+              )}
+            </p>
+          <% _ -> %>
+        <% end %>
 
         <form id="void-invoice-form" phx-submit="void_invoice">
           <div class="fieldset mt-4">

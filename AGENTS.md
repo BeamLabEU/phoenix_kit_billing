@@ -304,7 +304,7 @@ refund Stripe answers a retried key with (`Idempotent-Replayed`) is booked up to
 charge's running total (`refunded_total/1`), since the webhook may have booked it
 between the attempts. PayPal gets the key as `PayPal-Request-Id`; EveryPay takes none.
 The admin refund dialog takes this path for a provider method with a payment on
-the invoice, unless "Already refunded at the provider - only record it" is ticked.
+the invoice, unless "Already refunded at the provider — only record it" is ticked.
 A refund that names no payment (recorded by hand) counts once, through
 `paid_amount`, not against each payment (the webhooks' running-total
 reconciliation still counts it against the charge). A refund the provider fails
