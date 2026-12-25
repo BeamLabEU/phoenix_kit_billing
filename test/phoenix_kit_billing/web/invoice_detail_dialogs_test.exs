@@ -10,6 +10,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetailDialogsTest do
   alias PhoenixKit.Settings
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.{Currency, Invoice}
+  alias PhoenixKitBilling.Providers.PayPal
   alias PhoenixKitBilling.Test.Repo
   alias PhoenixKitBilling.Web.InvoiceDetail.Helpers
 
@@ -153,7 +154,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetailDialogsTest do
         Settings.update_setting("billing_paypal_client_secret", "")
       end)
 
-      assert Billing.Providers.PayPal.available?()
+      assert PayPal.available?()
 
       invoice = user |> sent_invoice() |> with_checkout("paypal")
       {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
