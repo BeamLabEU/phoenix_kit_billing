@@ -11,6 +11,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetailDialogsTest do
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.{Currency, Invoice}
   alias PhoenixKitBilling.Test.Repo
+  alias PhoenixKitBilling.Web.InvoiceDetail.Helpers
 
   setup %{conn: conn} do
     Settings.update_setting("billing_enabled", "true")
@@ -97,6 +98,20 @@ defmodule PhoenixKitBilling.Web.InvoiceDetailDialogsTest do
       render_change(view, "update_refund_form", %{"payment_method" => "bank"})
       assert refund_max_text(view) =~ "30"
     end
+
+    # PayPal took no payment on this invoice, so a refund through it is only
+    # recorded: the cap is the paid amount, not nothing.
+    test "is the paid amount for a provider with no payment on the invoice", %{
+      conn: conn,
+      invoice: invoice
+    } do
+      {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+      view |> element("button[phx-click=open_refund_modal]") |> render_click()
+
+      render_change(view, "update_refund_form", %{"payment_method" => "paypal"})
+      assert refund_max_text(view) =~ "30"
+      refute has_element?(view, "#refund-at-provider-note")
+    end
   end
 
   describe "void dialog: the customer's open checkout" do
@@ -126,12 +141,26 @@ defmodule PhoenixKitBilling.Web.InvoiceDetailDialogsTest do
       assert has_element?(view, "#void-checkout-note", "Stripe is closed too")
     end
 
+    # PayPal is switched on and configured, but has no way to close a checkout.
     test "warns when the provider cannot close its checkout", %{conn: conn, user: user} do
+      Settings.update_setting("billing_paypal_enabled", "true")
+      Settings.update_setting("billing_paypal_client_id", "client_123")
+      Settings.update_setting("billing_paypal_client_secret", "secret_123")
+
+      on_exit(fn ->
+        Settings.update_setting("billing_paypal_enabled", "false")
+        Settings.update_setting("billing_paypal_client_id", "")
+        Settings.update_setting("billing_paypal_client_secret", "")
+      end)
+
+      assert Billing.Providers.PayPal.available?()
+
       invoice = user |> sent_invoice() |> with_checkout("paypal")
       {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
       view |> element("#void-invoice-button") |> render_click()
 
       assert has_element?(view, "#void-checkout-note", "cannot be closed from here")
+      refute has_element?(view, "#void-checkout-note", "closed too")
     end
 
     # The void leaves the session open then (`:provider_not_available`).
@@ -146,6 +175,31 @@ defmodule PhoenixKitBilling.Web.InvoiceDetailDialogsTest do
 
       assert has_element?(view, "#void-checkout-note", "cannot be closed from here")
       refute has_element?(view, "#void-checkout-note", "closed too")
+    end
+
+    # Recording a checkout session broadcasts nothing: the page still holds
+    # the invoice as it was before the customer opened the checkout.
+    test "reads a checkout the customer opened after the page loaded", %{conn: conn, user: user} do
+      invoice = sent_invoice(user)
+      {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+
+      with_checkout(invoice, "paypal")
+      view |> element("#void-invoice-button") |> render_click()
+
+      assert has_element?(view, "#void-checkout-note", "cannot be closed from here")
+    end
+
+    # A void of an invoice holding money is refused and closes nothing.
+    test "says nothing for an invoice holding money" do
+      invoice = %Invoice{
+        paid_amount: Decimal.new("5"),
+        metadata: %{"checkout" => %{"provider" => "paypal", "provider_session_id" => "cs_1"}}
+      }
+
+      assert Helpers.void_checkout_note(invoice) == nil
+
+      assert {:left_open, "paypal"} =
+               Helpers.void_checkout_note(%{invoice | paid_amount: Decimal.new(0)})
     end
 
     test "says nothing without an open checkout", %{conn: conn, user: user} do
@@ -172,5 +226,38 @@ defmodule PhoenixKitBilling.Web.InvoiceDetailDialogsTest do
     render_hook(view, "record_refund", %{})
 
     assert has_element?(view, "#flash-error", "Tagasimakse põhjus on kohustuslik")
+  end
+
+  describe "flashes say what happened, not the raw error term" do
+    # The emails module is not a dependency here, so nothing can be sent.
+    test "sending an invoice with no emails module warns that nothing was sent", %{
+      conn: conn,
+      user: user
+    } do
+      {:ok, invoice} =
+        Billing.create_invoice(user.uuid, %{total: Decimal.new("30.00"), currency: "EUR"})
+
+      {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+      render_hook(view, "open_send_modal", %{})
+      render_hook(view, "update_send_form", %{"email" => "customer@example.com"})
+      render_hook(view, "send_invoice", %{})
+
+      assert Repo.get!(Invoice, invoice.uuid).status == "sent"
+      assert has_element?(view, "#flash-warning", "Invoice saved, but no email was sent")
+    end
+
+    test "a refused receipt names the reason in words", %{conn: conn, user: user} do
+      invoice = sent_invoice(user)
+      {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+      render_hook(view, "generate_receipt", %{})
+
+      assert has_element?(
+               view,
+               "#flash-error",
+               "Failed to generate receipt: There are no payments to process."
+             )
+
+      refute has_element?(view, "#flash-error", "no_payments")
+    end
   end
 end

@@ -204,7 +204,13 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
 
   @impl true
   def handle_event("open_void_modal", _params, socket) do
-    {:noreply, assign(socket, show_void_modal: true, void_checkout_unreachable: false)}
+    # Recording a checkout session broadcasts nothing, so the invoice on the
+    # page may predate the customer's open checkout: the dialog's note about
+    # it is read from the stored row.
+    {:noreply,
+     socket
+     |> refresh_invoice()
+     |> assign(show_void_modal: true, void_checkout_unreachable: false)}
   end
 
   @impl true
