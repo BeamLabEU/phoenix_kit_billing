@@ -208,7 +208,7 @@ changes nothing.
 
 The admin refund dialog refunds through the provider when the chosen method is a
 provider with a payment on the invoice, and says so. "Already refunded at the
-provider - only record it" books the refund without calling the provider (for a
+provider — only record it" books the refund without calling the provider (for a
 refund made in the provider's dashboard). Give the provider's refund id when you
 have it: the row is booked under it, so the provider's webhook and a later failure
 of that refund find it. Without one, a provider that reports refunds one at a time
