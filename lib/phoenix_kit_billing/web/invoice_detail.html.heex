@@ -909,6 +909,8 @@
           {gettext("Issue refund for invoice %{number}", number: @invoice.invoice_number)}
         </p>
 
+        <%!-- Read once per render: the "Max:" and the provider note both use it. --%>
+        <% refundable = provider_refundable(@invoice, @selected_refund_payment_method) %>
         <form phx-change="update_refund_form" phx-submit="record_refund">
           <div class="fieldset mt-4">
             <label class="label">
@@ -916,9 +918,7 @@
               <span class="fieldset-label">
                 {gettext("Max:")}
                 <.currency_compact
-                  amount={
-                    refund_max(@invoice, @selected_refund_payment_method, @refund_record_only)
-                  }
+                  amount={refund_max(@invoice, refundable, @refund_record_only)}
                   currency={@invoice.currency}
                 />
               </span>
@@ -957,7 +957,7 @@
                 </option>
               <% end %>
             </select>
-            <%= if refundable = provider_refundable(@invoice, @selected_refund_payment_method) do %>
+            <%= if refundable do %>
               <p
                 :if={not @refund_record_only}
                 class="text-sm text-info mt-2"

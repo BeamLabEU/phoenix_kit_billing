@@ -240,15 +240,16 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
   @doc """
   The most the refund dialog lets the admin enter, shown as its "Max:".
 
-  A refund made at the provider is capped by what that provider can still
-  refund (`provider_refundable/2`, already bounded by the paid amount); a
-  refund that is only recorded, or goes through a method with no provider,
+  `refundable` is what `provider_refundable/2` gave for the chosen method. A
+  refund made at the provider is capped by what that provider can still
+  refund (already bounded by the paid amount); a refund that is only
+  recorded, or goes through a method with no provider (`refundable` is nil),
   is capped by the paid amount.
   """
-  def refund_max(invoice, method, record_only?) do
+  def refund_max(invoice, refundable, record_only?) do
     paid = invoice.paid_amount || Decimal.new(0)
 
-    case not record_only? && provider_refundable(invoice, method) do
+    case not record_only? && refundable do
       %Decimal{} = refundable -> Decimal.min(paid, refundable)
       _ -> paid
     end
