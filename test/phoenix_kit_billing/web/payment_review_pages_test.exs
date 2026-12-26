@@ -1,0 +1,239 @@
+defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
+  @moduledoc """
+  What the people involved see of a held payment and of a charge that may have gone
+  through: the customer's pay page takes no payment, the admin pages say what to do
+  and take the admin's word that the provider took nothing; and the Resume button
+  of a subscription paused past its period says what the customer will be charged.
+  """
+
+  use PhoenixKitBilling.LiveCase, async: false
+  use Oban.Testing, repo: PhoenixKitBilling.Test.Repo
+
+  alias PhoenixKit.Settings
+  alias PhoenixKitBilling, as: Billing
+  alias PhoenixKitBilling.{Invoice, InvoiceLinks, Subscription}
+  alias PhoenixKitBilling.Test.Repo
+  alias PhoenixKitBilling.Workers.SubscriptionDunningWorker
+
+  setup %{conn: conn} do
+    start_supervised!({Oban, repo: Repo, testing: :manual})
+    Settings.update_setting("billing_enabled", "true")
+    Settings.update_setting("billing_stripe_enabled", "true")
+    Settings.update_setting("billing_stripe_secret_key", "sk_test_123")
+    Application.put_env(:phoenix_kit_billing, :invoice_link_secret, String.duplicate("k", 64))
+
+    on_exit(fn ->
+      Application.delete_env(:phoenix_kit_billing, :invoice_link_secret)
+      Settings.update_setting("billing_stripe_enabled", "false")
+      Settings.update_setting("billing_everypay_enabled", "false")
+      Settings.delete_setting("billing_everypay_account_currency")
+    end)
+
+    user = fixture_user()
+    conn = put_test_scope(conn, fake_scope(user_uuid: user.uuid, email: user.email))
+    {:ok, conn: conn, user: user}
+  end
+
+  defp sent_invoice!(user, currency \\ "EUR") do
+    {:ok, invoice} =
+      Billing.create_invoice(user.uuid, %{total: Decimal.new("100.00"), currency: currency})
+
+    {:ok, invoice, _} = Billing.send_invoice(invoice, send_email: false)
+    invoice
+  end
+
+  defp hold!(invoice) do
+    {:ok, held} =
+      Billing.record_unbooked_payment(
+        invoice,
+        %{
+          provider: "everypay",
+          charge_id: "ep_held",
+          amount: Decimal.new("100.00"),
+          currency: "USD",
+          event_id: "evt_held"
+        },
+        "currency_mismatch"
+      )
+
+    held
+  end
+
+  defp flag!(invoice) do
+    {:ok, flagged} = Billing.put_payment_uncertain(invoice, "everypay", :timeout)
+    flagged
+  end
+
+  describe "the customer's pay page" do
+    test "while a payment is held, says so and offers no payment; once dealt with, it does",
+         %{conn: conn, user: user} do
+      invoice = user |> sent_invoice!() |> hold!()
+      path = "/billing/pay/" <> InvoiceLinks.token(invoice)
+
+      {:ok, view, html} = live(conn, path)
+      assert has_element?(view, "#billing-guest-invoice-under-review")
+      assert html =~ "please do not pay it again"
+      refute has_element?(view, "button[phx-click=pay]")
+
+      {:ok, _} = Billing.resolve_unbooked_payment(invoice, 0)
+      {:ok, view, _html} = live(conn, path)
+      refute has_element?(view, "#billing-guest-invoice-under-review")
+      assert has_element?(view, "button[phx-click=pay]")
+    end
+
+    test "while a charge may have gone through, offers no payment", %{conn: conn, user: user} do
+      invoice = user |> sent_invoice!() |> flag!()
+
+      {:ok, view, _html} = live(conn, "/billing/pay/" <> InvoiceLinks.token(invoice))
+      assert has_element?(view, "#billing-guest-invoice-under-review")
+      refute has_element?(view, "button[phx-click=pay]")
+    end
+
+    test "offers no EveryPay button for an invoice in another currency than its account's",
+         %{conn: conn, user: user} do
+      for {key, value} <- [
+            {"billing_everypay_enabled", "true"},
+            {"billing_everypay_api_username", "u"},
+            {"billing_everypay_api_secret", "s"},
+            {"billing_everypay_account_name", "EUR3D1"},
+            {"billing_everypay_account_currency", "EUR"}
+          ],
+          do: Settings.update_setting(key, value)
+
+      usd = sent_invoice!(user, "USD")
+      {:ok, view, _html} = live(conn, "/billing/pay/" <> InvoiceLinks.token(usd))
+      refute has_element?(view, "button[phx-value-provider=everypay]")
+      assert has_element?(view, "button[phx-value-provider=stripe]")
+
+      eur = sent_invoice!(user)
+      {:ok, view, _html} = live(conn, "/billing/pay/" <> InvoiceLinks.token(eur))
+      assert has_element?(view, "button[phx-value-provider=everypay]")
+    end
+  end
+
+  describe "the admin invoice page" do
+    test "lists a held payment, hides the pay buttons, and marks it dealt with",
+         %{conn: conn, user: user} do
+      invoice = user |> sent_invoice!() |> hold!()
+
+      {:ok, view, html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+      assert html =~ "Payment in USD held for review"
+      refute has_element?(view, "button[phx-click=pay_with_provider]")
+
+      view
+      |> element("#invoice-unbooked-payment-0 button[phx-click=resolve_unbooked_payment]")
+      |> render_click()
+
+      assert [%{"resolved_at" => at}] =
+               Invoice.unbooked_payments(Billing.get_invoice!(invoice.uuid))
+
+      assert is_binary(at)
+      assert has_element?(view, "button[phx-click=pay_with_provider]")
+    end
+
+    test "clears a charge that may have gone through only with the box ticked",
+         %{conn: conn, user: user} do
+      invoice = user |> sent_invoice!() |> flag!()
+
+      {:ok, view, html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+      assert html =~ "may have gone through at"
+
+      html = render_submit(view, "confirm_no_payment", %{})
+      assert html =~ "Tick the box"
+      assert Invoice.payment_uncertain(Billing.get_invoice!(invoice.uuid))
+
+      view |> form("#invoice-confirm-no-payment", %{"checked" => "true"}) |> render_submit()
+      assert Invoice.payment_uncertain(Billing.get_invoice!(invoice.uuid)) == nil
+      refute has_element?(view, "#invoice-payment-uncertain")
+    end
+  end
+
+  describe "the admin subscription page" do
+    defp subscription!(user, attrs) do
+      {:ok, type} =
+        Billing.create_subscription_type(%{
+          name: "Plan",
+          slug: "plan-#{System.unique_integer([:positive])}",
+          price: Decimal.new("5.00"),
+          currency: "EUR"
+        })
+
+      {:ok, subscription} =
+        Billing.create_subscription(user.uuid, %{subscription_type_uuid: type.uuid, trial_days: 3})
+
+      subscription |> Ecto.Changeset.change(attrs) |> Repo.update!()
+    end
+
+    test "a charge that may have gone through: dunning restarts once the admin checked",
+         %{conn: conn, user: user} do
+      ends = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second)
+      subscription = subscription!(user, %{status: "past_due", current_period_end: ends})
+
+      {:ok, invoice} =
+        Billing.create_invoice(user.uuid, %{
+          subscription_uuid: subscription.uuid,
+          total: Decimal.new("5.00"),
+          currency: "EUR",
+          status: "sent",
+          metadata: %{"period_end" => DateTime.to_iso8601(ends)}
+        })
+
+      flag!(invoice)
+
+      {:ok, view, html} = live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}")
+      assert has_element?(view, "#subscription-payment-uncertain")
+      assert html =~ invoice.invoice_number
+
+      view |> form("#subscription-confirm-no-payment", %{"checked" => "true"}) |> render_submit()
+
+      assert Invoice.payment_uncertain(Billing.get_invoice!(invoice.uuid)) == nil
+      assert [_job] = all_enqueued(worker: SubscriptionDunningWorker)
+      refute has_element?(view, "#subscription-payment-uncertain")
+    end
+
+    test "Resume on a subscription paused past its period asks, with the charge and the date",
+         %{conn: conn, user: user} do
+      ended = DateTime.utc_now() |> DateTime.add(-5 * 86_400, :second) |> DateTime.truncate(:second)
+      subscription = subscription!(user, %{status: "paused", current_period_end: ended})
+
+      {:ok, view, _html} = live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}")
+      button = view |> element("#subscription-resume[data-confirm]") |> render()
+      assert button =~ "5.00 EUR"
+      assert button =~ "not credited"
+
+      view |> element("#subscription-resume") |> render_click()
+      resumed = Repo.get!(Subscription, subscription.uuid)
+      assert resumed.status == "active"
+      assert DateTime.compare(resumed.current_period_end, ended) == :gt
+    end
+  end
+
+  describe "the EveryPay account currency setting" do
+    @path "/en/admin/settings/billing/providers"
+
+    defp save(view, currency) do
+      view
+      |> form("form[phx-submit=save_everypay]", %{
+        "mode" => "test",
+        "api_username" => "",
+        "api_secret" => "",
+        "account_name" => "",
+        "account_currency" => currency
+      })
+      |> render_submit()
+    end
+
+    test "is stored upper-cased, refused when not a code, and blank removes it", %{conn: conn} do
+      {:ok, view, _html} = live(conn, @path)
+
+      assert save(view, " usd ") =~ "EveryPay settings saved"
+      assert Settings.get_setting("billing_everypay_account_currency") == "USD"
+
+      assert save(view, "EURO") =~ "three-letter code"
+      assert Settings.get_setting("billing_everypay_account_currency") == "USD"
+
+      save(view, "")
+      assert Settings.get_setting("billing_everypay_account_currency", "") == ""
+    end
+  end
+end
