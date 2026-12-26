@@ -7622,16 +7622,64 @@ defmodule PhoenixKitBilling do
   Resumes a paused subscription, or takes back a pending cancellation. A trial stays a
   trial. A cancelled subscription does not come back.
 
+  A subscription paused past the end of its period starts a new one when it is
+  resumed: its period becomes one of no length, starting and ending now (the shape a
+  new subscription's first charge has), so the next daily run charges one full
+  interval and the next end is the resume date plus one interval. The days that were
+  paid and not used before the pause are not credited. That is only done when the
+  old period has no invoice: one that was paid (by hand, while paused) pays the
+  period up to the next billing date, as before, and one still open is refused with
+  `{:error, :period_invoice_open}` (void it, or record its payment, first), so the
+  same interval is never charged twice. A pause that ends before the period does
+  keeps the period.
+
   Decides on the stored row, under its lock. Returns `{:ok, subscription}`,
-  `{:error, :subscription_not_resumable}` or `{:error, :not_found}`.
+  `{:error, :subscription_not_resumable}`, `{:error, :period_invoice_open}` or
+  `{:error, :not_found}`.
   """
   def resume_subscription(%Subscription{} = subscription) do
     transition_subscription(
       subscription,
       &Subscription.resumable?/1,
       :subscription_not_resumable,
-      &Subscription.resume_changeset/1
+      &resume_changes/1
     )
+  end
+
+  @doc """
+  Whether resuming this paused subscription starts a new period today (its period
+  ended while it was paused): the customer is then charged one full period at the
+  next daily run. For the Resume confirmation; `resume_subscription/1` decides on
+  the stored row.
+  """
+  @spec resume_starts_new_period?(Subscription.t()) :: boolean()
+  def resume_starts_new_period?(%Subscription{
+        status: "paused",
+        current_period_end: %DateTime{} = ends
+      }),
+      do: DateTime.compare(ends, UtilsDate.utc_now()) == :lt
+
+  def resume_starts_new_period?(%Subscription{}), do: false
+
+  defp resume_changes(%Subscription{} = stored) do
+    if resume_starts_new_period?(stored) do
+      case SubscriptionCharge.current_period_invoice(stored) do
+        nil ->
+          now = DateTime.truncate(UtilsDate.utc_now(), :second)
+
+          stored
+          |> Subscription.resume_changeset()
+          |> Ecto.Changeset.change(current_period_start: now, current_period_end: now)
+
+        %Invoice{status: "paid"} ->
+          Subscription.resume_changeset(stored)
+
+        %Invoice{} ->
+          {:error, :period_invoice_open}
+      end
+    else
+      Subscription.resume_changeset(stored)
+    end
   end
 
   # The struct may be from before a cancellation. The lock also waits out a renewal
@@ -7645,10 +7693,12 @@ defmodule PhoenixKitBilling do
           {:error, :not_found}
 
         allowed?.(stored) ->
-          Subscription.__schema__(:associations)
-          |> Enum.reduce(stored, &carry_association(&1, &2, subscription))
-          |> build.()
-          |> repo().update()
+          case Subscription.__schema__(:associations)
+               |> Enum.reduce(stored, &carry_association(&1, &2, subscription))
+               |> build.() do
+            %Ecto.Changeset{} = changeset -> repo().update(changeset)
+            {:error, _reason} = refusal -> refusal
+          end
 
         true ->
           {:error, refusal}

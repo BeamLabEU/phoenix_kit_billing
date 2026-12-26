@@ -1021,6 +1021,144 @@ defmodule PhoenixKitBilling.SubscriptionBillingTest do
     end
   end
 
+  describe "a subscription resumed after its period ended while paused" do
+    # Paid 1 Jan to 1 Feb, paused, resumed on 30 Mar: the old period's end stayed, so
+    # the next run charged for it and stepped to 1 Apr, and the 1 Apr run charged
+    # again, the first charge buying a day. Now the resume starts a period of no
+    # length, and the next run charges one full interval from the resume date.
+    test "starts a new period: one charge, and the next end one interval from now" do
+      subscription =
+        subscription!(%{status: "paused", current_period_end: in_seconds(-2 * 86_400)})
+
+      assert {:ok, resumed} = Billing.resume_subscription(subscription)
+      assert resumed.status == "active"
+      assert DateTime.compare(resumed.current_period_end, resumed.current_period_start) == :eq
+      assert abs(DateTime.diff(resumed.current_period_end, DateTime.utc_now())) < 60
+
+      approve()
+      assert {:ok, _} = renew(resumed)
+      assert [_one_charge] = flush_charges()
+
+      renewed = reload(subscription)
+      today = Date.utc_today()
+      # Next due a full interval after the charge, not at the old billing day.
+      assert DateTime.to_date(renewed.current_period_end) == Date.shift(today, month: 1)
+      assert DateTime.to_date(renewed.current_period_start) == today
+    end
+
+    test "resumed on the day before the old end would have come round, is still one charge" do
+      # The 30 March case: the period 1 Feb to 1 Mar has passed, resumed, and the 1 Apr
+      # end no longer exists to charge again a day later.
+      subscription =
+        subscription!(%{status: "paused", current_period_end: in_seconds(-29 * 86_400)})
+
+      {:ok, resumed} = Billing.resume_subscription(subscription)
+      approve()
+      {:ok, _} = renew(resumed)
+      assert [_one] = flush_charges()
+
+      renewed = reload(subscription)
+      assert DateTime.diff(renewed.current_period_end, DateTime.utc_now(), :day) >= 27
+    end
+
+    test "a resume before the old end keeps the period" do
+      ends = in_seconds(10 * 86_400)
+      subscription = subscription!(%{status: "paused", current_period_end: ends})
+
+      assert {:ok, resumed} = Billing.resume_subscription(subscription)
+      assert DateTime.compare(resumed.current_period_end, ends) == :eq
+      assert Billing.resume_starts_new_period?(subscription) == false
+    end
+
+    test "with the old period's invoice still open is refused, so that interval is not billed twice" do
+      subscription = subscription!(%{current_period_end: in_seconds(-2 * 86_400)})
+      decline()
+      capture_log(fn -> renew(subscription) end)
+      flush_charges()
+
+      # Paused by hand from past due, the shape a row reaches through the API.
+      Repo.update!(Ecto.Changeset.change(reload(subscription), status: "paused"))
+
+      assert {:error, :period_invoice_open} = Billing.resume_subscription(reload(subscription))
+      assert reload(subscription).status == "paused"
+    end
+
+    test "with the old period's invoice paid keeps that period, which the payment covers" do
+      ends = in_seconds(-2 * 86_400)
+      subscription = subscription!(%{current_period_end: ends})
+      decline()
+      capture_log(fn -> renew(subscription) end)
+      flush_charges()
+      [invoice] = invoices(subscription)
+      {:ok, _} = Billing.mark_invoice_paid(invoice)
+      Repo.delete_all(Oban.Job)
+      Repo.update!(Ecto.Changeset.change(reload(subscription), status: "paused"))
+
+      assert {:ok, resumed} = Billing.resume_subscription(reload(subscription))
+      assert DateTime.compare(resumed.current_period_end, ends) == :eq
+
+      approve()
+      assert {:ok, _} = renew(resumed)
+      assert flush_charges() == []
+      assert DateTime.compare(reload(subscription).current_period_end, DateTime.utc_now()) == :gt
+    end
+
+    test "a dunning job queued for the old period does nothing" do
+      ends = in_seconds(-2 * 86_400)
+      subscription = subscription!(%{status: "paused", current_period_end: ends})
+      {:ok, _resumed} = Billing.resume_subscription(subscription)
+      approve()
+
+      assert :ok =
+               SubscriptionDunningWorker.perform(%Oban.Job{
+                 args: %{
+                   "subscription_uuid" => subscription.uuid,
+                   "period_end" => DateTime.to_iso8601(ends)
+                 }
+               })
+
+      assert flush_charges() == []
+    end
+
+    test "a renewal that read the row before the resume charges nothing" do
+      ends = in_seconds(-2 * 86_400)
+      stale = subscription!(%{status: "active", current_period_end: ends})
+      Repo.update!(Ecto.Changeset.change(stale, status: "paused"))
+      {:ok, _resumed} = Billing.resume_subscription(reload(stale))
+      approve()
+
+      # What the renewal worker's run does with the row it read: its period is gone.
+      assert {:ok, :skipped} =
+               SubscriptionCharge.run(stale,
+                 description: "Subscription renewal",
+                 due?: fn locked ->
+                   locked.status == "active" and
+                     DateTime.compare(locked.current_period_end, ends) == :eq
+                 end,
+                 declined: fn _locked, reason -> {:declined, reason} end
+               )
+
+      assert flush_charges() == []
+    end
+
+    test "the Resume button says what the customer will be charged, and when" do
+      subscription =
+        subscription!(%{status: "paused", current_period_end: in_seconds(-2 * 86_400)})
+        |> Repo.preload(:subscription_type)
+
+      text =
+        PhoenixKitBilling.Web.Components.SubscriptionHelpers.resume_confirmation(subscription)
+
+      assert text =~ "5.00 EUR"
+      assert text =~ Date.to_iso8601(Date.shift(Date.utc_today(), month: 1))
+
+      ahead = %{subscription | current_period_end: in_seconds(86_400)}
+
+      assert PhoenixKitBilling.Web.Components.SubscriptionHelpers.resume_confirmation(ahead) ==
+               nil
+    end
+  end
+
   describe "SubscriptionCharge.next_end_ahead/3" do
     test "steps until the end is after today, and never stops in the past" do
       plan = %PhoenixKitBilling.SubscriptionType{interval: "month", interval_count: 1}
