@@ -292,13 +292,24 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
   defp gated_event("clear_credentials", %{"provider" => provider}, socket) do
     case Map.fetch(@credential_keys, provider) do
       {:ok, keys} ->
-        settings = [{"billing_#{provider}_enabled", "false"} | Enum.map(keys, &{&1, ""})]
+        disabled? =
+          match?({:ok, _}, Settings.update_setting("billing_#{provider}_enabled", "false"))
 
-        save_provider_settings(
-          socket,
-          settings,
-          gettext("Credentials deleted and the provider switched off")
-        )
+        # A key that was never stored is already gone.
+        deleted? =
+          Enum.all?(keys, fn key ->
+            match?({:ok, _}, Settings.delete_setting(key)) or
+              Settings.get_setting(key, "") == ""
+          end)
+
+        socket = load_provider_settings(socket)
+
+        if disabled? and deleted? do
+          {:noreply,
+           put_flash(socket, :info, gettext("Credentials deleted and the provider switched off"))}
+        else
+          {:noreply, put_flash(socket, :error, gettext("Some settings could not be saved"))}
+        end
 
       :error ->
         {:noreply, socket}
