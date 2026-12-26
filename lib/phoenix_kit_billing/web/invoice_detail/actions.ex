@@ -375,6 +375,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
   def send_receipt(socket) do
     invoice = socket.assigns.invoice
     email = socket.assigns.send_receipt_email
+
     case Billing.send_receipt(invoice, to_email: email) do
       {:ok, updated_invoice, email_result} ->
         Activity.log("billing.receipt_sent",

@@ -174,7 +174,10 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         "#{inspect(reason)}. Left past due for dunning."
     )
 
-    %{subscription_uuid: past_due.uuid, period_end: DateTime.to_iso8601(past_due.current_period_end)}
+    %{
+      subscription_uuid: past_due.uuid,
+      period_end: DateTime.to_iso8601(past_due.current_period_end)
+    }
     |> SubscriptionDunningWorker.new(schedule_in: 86_400)
     |> Oban.insert()
 

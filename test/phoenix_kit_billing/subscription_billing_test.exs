@@ -1095,7 +1095,12 @@ defmodule PhoenixKitBilling.SubscriptionBillingTest do
   describe "SubscriptionCharge.refusal?/1" do
     test "tells refusals from failures to get through" do
       assert SubscriptionCharge.refusal?(:card_declined)
-      assert SubscriptionCharge.refusal?(%{"type" => "card_error", "code" => "insufficient_funds"})
+
+      assert SubscriptionCharge.refusal?(%{
+               "type" => "card_error",
+               "code" => "insufficient_funds"
+             })
+
       refute SubscriptionCharge.refusal?(%Req.TransportError{reason: :timeout})
       refute SubscriptionCharge.refusal?(:not_configured)
     end
