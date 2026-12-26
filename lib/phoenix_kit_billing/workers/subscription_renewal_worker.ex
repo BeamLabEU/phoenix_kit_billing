@@ -173,6 +173,19 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
     end
   end
 
+  # The charge may have gone through (a provider without idempotency keys): no
+  # dunning, which would charge again. An admin checks the provider first.
+  defp handle_payment_failure(%Subscription{} = subscription, {:payment_uncertain, _} = reason) do
+    {:ok, past_due} = SubscriptionCharge.mark_past_due(subscription)
+
+    Logger.warning(
+      "Subscription #{subscription.uuid} renewal may have been charged: #{inspect(reason)}. " <>
+        "Left past due for an admin, with no dunning."
+    )
+
+    {:ok, past_due}
+  end
+
   defp handle_payment_failure(%Subscription{} = subscription, reason) do
     {:ok, past_due} = SubscriptionCharge.mark_past_due(subscription)
 

@@ -47,6 +47,26 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   Only Stripe honours the key: PayPal charges in two calls that one key cannot cover,
   and Razorpay and EveryPay have none. So with those, a retry that gets there before
   the webhook can still charge twice, as it always could.
+
+  ## A charge that may have gone through
+
+  For the same reason, a charge on one of those providers that ends without a clear
+  answer (a timeout, a provider error, a state that is not final) is not retried by
+  anything automatic: the invoice gets `metadata["payment_uncertain"]`
+  (`PhoenixKitBilling.Invoice.payment_uncertain/1`), the admins are alerted, and the
+  declined callback is handed `{:payment_uncertain, reason}`, on which the workers
+  leave the subscription past due with no dunning. Nothing charges that invoice, and
+  its pay page offers no payment, until an admin checked the provider and cleared
+  the flag (`PhoenixKitBilling.clear_payment_uncertain/1`). A refusal (`refusal?/1`)
+  moved no money and goes to dunning as before; so does every failure on Stripe,
+  whose webhook books a first charge that did go through.
+
+  ## A charge in another currency
+
+  A provider that reports a currency other than the invoice's (EveryPay charges in
+  its account's currency) is not booked: the charge is kept on the invoice's
+  `metadata["unbooked_payments"]` for an admin, who is alerted, and the result is
+  `{:error, {:charged_not_recorded, :currency_mismatch}}`.
   """
 
   import Ecto.Query
@@ -159,6 +179,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       {:error, {:charged_not_recorded, _reason}} = error ->
         {:ok, _past_due} = mark_past_due(subscription)
         error
+
+      # A brand-new invoice carries no flag; kept for the shape's sake.
+      {:ok, :payment_uncertain} ->
+        {:ok, _past_due} = mark_past_due(subscription)
+        {:error, :payment_uncertain}
     end
   end
 
@@ -166,6 +191,17 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   # well be good, so the subscription is not ended. It goes past due with the invoice
   # open, and dunning retries it like a failed renewal, attempts and grace included.
   # No immediate retry: only Stripe honours the idempotency key (see the moduledoc).
+  defp retry_first_charge(%Subscription{} = subscription, {:payment_uncertain, _} = reason) do
+    {:ok, _past_due} = mark_past_due(subscription)
+
+    Logger.warning(
+      "First payment of subscription #{subscription.uuid} may have gone through at the " <>
+        "provider: #{inspect(reason)}. Left past due for an admin, with no retry."
+    )
+
+    {:error, reason}
+  end
+
   defp retry_first_charge(%Subscription{} = subscription, reason) do
     {:ok, past_due} = mark_past_due(subscription)
 
@@ -191,6 +227,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     :no_payment_method,
     :payment_method_not_usable,
     :invoice_not_payable,
+    :currency_not_supported,
     :no_plan
   ]
 
@@ -201,6 +238,19 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   def refusal?(reason) when reason in @refusals, do: true
   def refusal?(%{"type" => "card_error"}), do: true
   def refusal?(_reason), do: false
+
+  # Failures that come before any request reaches the provider: no money can have
+  # moved.
+  @no_request [:provider_not_found, :provider_not_available, :not_configured]
+
+  @doc false
+  # Whether a failed charge may still have taken the money: a provider that honours
+  # no idempotency key (everything but Stripe), and an answer that is neither a
+  # refusal nor a failure before the request.
+  @spec uncertain?(String.t() | atom() | nil, term()) :: boolean()
+  def uncertain?(provider, reason) do
+    to_string(provider) != "stripe" and not refusal?(reason) and reason not in @no_request
+  end
 
   defp first_charge_due?(%Subscription{} = locked, period_end) do
     locked.status == "active" and DateTime.compare(locked.current_period_end, period_end) == :eq
@@ -283,6 +333,14 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
   # A void or trashed invoice is no longer the period's: dunning goes on, and makes
   # another.
+  @doc """
+  The invoice of the subscription's current period (by `metadata["period_end"]`),
+  leaving void and trashed ones out, or nil.
+  """
+  @spec current_period_invoice(Subscription.t()) :: Invoice.t() | nil
+  def current_period_invoice(%Subscription{} = subscription),
+    do: find_period_invoice(subscription)
+
   defp find_period_invoice(%Subscription{uuid: uuid} = subscription) do
     period_end = period_key(subscription)
 
@@ -362,6 +420,18 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         _ = Notifications.payment_received(invoice, amount)
         {:ok, renewed}
 
+      {:ok, {:uncertain, declined}} ->
+        _ = Notifications.payment_failed(invoice, :payment_uncertain)
+        declined
+
+      # The charge went through in another currency: the ledger write was rolled
+      # back, and the charge is kept on the invoice for an admin (outside the
+      # transaction, which would have taken it along).
+      {:error, {:currency_mismatch, charge}} ->
+        hold_charge(invoice, charge)
+        _ = Notifications.payment_failed(invoice, :currency_mismatch)
+        {:error, {:charged_not_recorded, :currency_mismatch}}
+
       {:ok, :skipped} ->
         {:ok, :skipped}
 
@@ -392,12 +462,28 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   defp pay(%Subscription{} = locked, %Invoice{} = invoice, opts, repo) do
     amount = Invoice.remaining_amount(invoice)
 
-    case charge(locked, invoice, amount, opts[:description]) do
-      {:ok, charge_result} ->
-        record(locked, invoice, amount, charge_result, opts[:description], repo)
+    # The last charge may have gone through: nothing charges it again until an admin
+    # checked the provider.
+    if Invoice.payment_uncertain(invoice) != nil do
+      {:ok, :payment_uncertain}
+    else
+      case charge(locked, invoice, amount, opts[:description]) do
+        {:ok, charge_result} ->
+          record(locked, invoice, amount, charge_result, opts[:description], repo)
 
-      {:error, reason} ->
-        opts[:declined].(locked, reason)
+        {:error, {:payment_uncertain, provider_reason} = reason} ->
+          {:ok, _flagged} =
+            Billing.put_payment_uncertain(
+              invoice,
+              locked.payment_method.provider,
+              provider_reason
+            )
+
+          {:uncertain, opts[:declined].(locked, reason)}
+
+        {:error, reason} ->
+          opts[:declined].(locked, reason)
+      end
     end
   end
 
@@ -415,9 +501,19 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         idempotency_key: "#{invoice.uuid}-#{subscription.renewal_attempts}",
         metadata: %{invoice_uuid: invoice.uuid, subscription_uuid: subscription.uuid}
       )
-      |> notify_refusal(invoice)
+      |> notify_refusal(invoice, method.provider)
     end
   end
+
+  defp notify_refusal({:error, reason} = refusal, invoice, provider) do
+    if uncertain?(provider, reason) do
+      {:error, {:payment_uncertain, reason}}
+    else
+      notify_refusal(refusal, invoice)
+    end
+  end
+
+  defp notify_refusal(charged, _invoice, _provider), do: charged
 
   defp notify_refusal({:error, reason} = refusal, invoice) do
     _ = Notifications.payment_failed(invoice, reason)
@@ -435,6 +531,48 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   end
 
   defp record(locked, invoice, amount, charge_result, description, repo) do
+    if currency_matches?(charge_result.currency, invoice.currency) do
+      book(locked, invoice, amount, charge_result, description, repo)
+    else
+      Logger.error(
+        "Charged #{amount} #{charge_result.currency} for invoice #{invoice.invoice_number} " <>
+          "(#{invoice.currency}): not booked, held for an admin. Refund it at the provider " <>
+          "or record it by hand; it will not be retried."
+      )
+
+      repo.rollback(
+        {:currency_mismatch,
+         %{
+           provider: locked.payment_method.provider,
+           charge_id: charge_result.provider_transaction_id,
+           amount: amount,
+           currency: charge_result.currency,
+           event_id: nil
+         }}
+      )
+    end
+  end
+
+  # A provider that reports no currency is taken at the invoice's.
+  defp currency_matches?(reported, expected) when is_binary(reported) and reported != "",
+    do: String.upcase(reported) == String.upcase(to_string(expected))
+
+  defp currency_matches?(_reported, _expected), do: true
+
+  defp hold_charge(invoice, charge) do
+    case Billing.record_unbooked_payment(invoice, charge, "currency_mismatch") do
+      {:ok, _} ->
+        :ok
+
+      {:error, reason} ->
+        Logger.error(
+          "Could not keep the charge #{inspect(charge.charge_id)} on invoice " <>
+            "#{invoice.uuid}: #{inspect(reason)}"
+        )
+    end
+  end
+
+  defp book(locked, invoice, amount, charge_result, description, repo) do
     # `charge_result` is a `%ChargeResult{}` struct and `provider_data` is a `:map`
     # column - the context sanitizes it, because a struct survives Ecto's cast and
     # dump and only blows up in the JSON encoder, i.e. after the card is charged.

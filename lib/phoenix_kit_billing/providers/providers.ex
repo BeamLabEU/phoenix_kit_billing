@@ -216,6 +216,33 @@ defmodule PhoenixKitBilling.Providers do
   def hosted_checkout?(provider), do: to_string(provider) not in @no_hosted_checkout
 
   @doc """
+  Whether `provider` can take a payment in `currency`. Only EveryPay can say no
+  (its processing account fixes the currency: `billing_everypay_account_currency`);
+  every other provider charges in the currency it is given.
+  """
+  @spec supports_currency?(atom() | String.t(), String.t() | nil) :: boolean()
+  def supports_currency?(provider, currency) do
+    case get_provider(provider) do
+      nil ->
+        false
+
+      module ->
+        if Code.ensure_loaded?(module) and function_exported?(module, :supports_currency?, 1),
+          do: module.supports_currency?(currency),
+          else: true
+    end
+  end
+
+  @doc """
+  The checkout providers that can take a payment of `invoice`: the pay buttons its
+  page shows.
+  """
+  @spec list_checkout_providers_for(%{currency: String.t() | nil}) :: [atom()]
+  def list_checkout_providers_for(%{currency: currency}) do
+    Enum.filter(list_checkout_providers(), &supports_currency?(&1, currency))
+  end
+
+  @doc """
   The available providers that offer hosted checkout: the pay buttons an invoice
   page shows.
   """
