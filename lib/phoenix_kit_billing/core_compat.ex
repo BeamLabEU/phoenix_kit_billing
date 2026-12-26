@@ -46,6 +46,7 @@ defmodule PhoenixKitBilling.CoreCompat do
     {PhoenixKit.Settings, :get_boolean_setting, 2},
     {PhoenixKit.Settings, :get_project_title, 0},
     {PhoenixKit.Settings, :update_setting, 2},
+    {PhoenixKit.Settings, :delete_setting, 1},
     {PhoenixKit.Settings, :update_boolean_setting_with_module, 3},
     {PhoenixKit.Utils.Number, :parse_decimal, 1},
     {PhoenixKit.Utils.Number, :parse_decimal, 2},
