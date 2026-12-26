@@ -999,4 +999,105 @@ defmodule PhoenixKitBilling.SubscriptionBillingTest do
       assert reload(subscription).status == "cancelled"
     end
   end
+
+  describe "a subscription resumed long after its period ended" do
+    # Paused for five months and resumed: the renewal used to step one month from the
+    # old end, still in the past, so the next five daily runs charged five months.
+    test "is charged once, and its next period ends ahead" do
+      subscription =
+        subscription!(%{status: "paused", current_period_end: in_seconds(-150 * 86_400)})
+
+      assert {:ok, resumed} = Billing.resume_subscription(subscription)
+      approve()
+
+      assert {:ok, _} = renew(resumed)
+      assert [_one_charge] = flush_charges()
+
+      renewed = reload(subscription)
+      assert renewed.status == "active"
+      assert DateTime.compare(renewed.current_period_end, DateTime.utc_now()) == :gt
+      # The first end ahead, not one interval past it: one month paid, one month given.
+      assert DateTime.compare(renewed.current_period_end, in_seconds(32 * 86_400)) == :lt
+    end
+  end
+
+  describe "SubscriptionCharge.next_end_ahead/3" do
+    test "steps until the end is after today, and never stops in the past" do
+      plan = %PhoenixKitBilling.SubscriptionType{interval: "month", interval_count: 1}
+
+      assert SubscriptionCharge.next_end_ahead(plan, ~D[2026-01-15], ~D[2026-06-20]) ==
+               ~D[2026-07-15]
+
+      assert SubscriptionCharge.next_end_ahead(plan, ~D[2026-06-20], ~D[2026-06-20]) ==
+               ~D[2026-07-20]
+    end
+
+    test "does not loop on a plan that does not move the date" do
+      plan = %PhoenixKitBilling.SubscriptionType{interval: "day", interval_count: 0}
+      assert SubscriptionCharge.next_end_ahead(plan, ~D[2026-01-15], ~D[2026-06-20])
+    end
+  end
+
+  describe "a first payment" do
+    defp start!(answer) do
+      user = fixture_user()
+
+      {:ok, type} =
+        Billing.create_subscription_type(%{
+          name: "Plan",
+          slug: "plan-#{System.unique_integer([:positive])}",
+          price: Decimal.new("5.00"),
+          currency: "EUR"
+        })
+
+      {:ok, method} =
+        %PaymentMethod{}
+        |> PaymentMethod.changeset(%{
+          provider: "stripe",
+          provider_payment_method_id: "pm_#{System.unique_integer([:positive])}",
+          provider_customer_id: "cus_1",
+          user_uuid: user.uuid,
+          status: "active"
+        })
+        |> Repo.insert()
+
+      answer.()
+
+      result =
+        Billing.create_subscription(user.uuid, %{
+          subscription_type_uuid: type.uuid,
+          payment_method_uuid: method.uuid,
+          trial_days: 0
+        })
+
+      {result, Repo.one!(from(s in Subscription, where: s.user_uuid == ^user.uuid))}
+    end
+
+    test "that times out does not end the subscription: it is left past due for dunning" do
+      {{result, subscription}, _log} =
+        with_log(fn -> start!(fn -> stub(&Req.Test.transport_error(&1, :timeout)) end) end)
+
+      assert {:error, {:first_charge_retrying, _}} = result
+      assert subscription.status == "past_due"
+      assert [%Invoice{status: "sent"}] = invoices(subscription)
+      assert [_job] = dunning_jobs()
+    end
+
+    test "declined by the card still ends the subscription" do
+      {result, subscription} = start!(&decline/0)
+
+      assert {:error, :card_declined} = result
+      assert subscription.status == "cancelled"
+      assert dunning_jobs() == []
+    end
+  end
+
+  describe "SubscriptionCharge.refusal?/1" do
+    test "tells refusals from failures to get through" do
+      assert SubscriptionCharge.refusal?(:card_declined)
+      assert SubscriptionCharge.refusal?(%{"type" => "card_error", "code" => "insufficient_funds"})
+      refute SubscriptionCharge.refusal?(%Req.TransportError{reason: :timeout})
+      refute SubscriptionCharge.refusal?(:not_configured)
+    end
+  end
 end
