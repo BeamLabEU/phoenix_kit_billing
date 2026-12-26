@@ -111,6 +111,22 @@ A declined first charge leaves no running subscription: `create_subscription/2` 
 
 Subscription renewals and failed-payment retries (dunning) are handled automatically by Oban workers.
 
+A subscription paused past the end of its period starts a new period when it is resumed: the next daily run charges one full interval, and the next billing date is the resume date plus one interval. The days paid and not used before the pause are not credited. The admin Resume button says so, with the amount and the next billing date, before it resumes. A resume is refused (`:period_invoice_open`) while the old period's invoice is still open: void it or record its payment first. A resume before the period's end keeps the period.
+
+Only Stripe honours an idempotency key, so on PayPal, Razorpay and EveryPay a charge that ends without a clear answer (a timeout, a provider error, a state that is not final) may still have taken the money. Such a charge is not retried automatically: the subscription goes past due, the invoice is marked "payment uncertain", the admins are alerted, the invoice's pay page takes no payment, and the subscription and invoice pages ask the admin to check the provider. "I checked: no payment was taken" clears the mark (and restarts dunning for a subscription); if the money was taken, record the payment on the invoice instead. A card refusal goes to dunning as before, on every provider.
+
+### Payments that are not booked
+
+A provider payment is kept on the invoice (`Invoice.unbooked_payments/1`), not booked, and the admins are alerted, when:
+
+- it was taken in another currency than the invoice's (compared case-insensitively; a Stripe Adaptive Pricing session is read in its creation currency) - the pay page then says the payment is being reviewed and takes no other;
+- it arrived on an invoice already paid by another payment (a second payment);
+- it was for more than was left to pay.
+
+The webhook is answered as handled (a redelivery cannot change any of these), nothing is refunded automatically, and the admin invoice page lists each one with **Mark as dealt with** once it was refunded at the provider or recorded by hand. A renewal charged in another currency returns `{:error, {:charged_not_recorded, :currency_mismatch}}` and leaves the subscription past due for an admin.
+
+EveryPay's processing account fixes its currency. Set it as **Account currency** on the EveryPay card (`billing_everypay_account_currency`) and EveryPay is not offered for, and refuses (`:currency_not_supported`), an invoice in another currency; blank means unknown, and a payment in another currency is then held as above.
+
 ### Payment Providers
 
 Supported payment providers:
@@ -528,6 +544,7 @@ PhoenixKitBilling.list_orders(%{trashed: :only})    # :include for both
 | `billing_company_address` | string | — | Company address on invoices |
 | `billing_document_logo_file_uuid` | string | — | Media-library file shown at the top of printed documents and in billing emails; unset falls back to the project logo, then the company name |
 | `billing_document_footer` | string | — | Text about the company closing every printed document and billing email (at most 1000 characters) |
+| `billing_everypay_account_currency` | string | — | The EveryPay processing account's currency (`EUR`); when set, EveryPay is offered only for invoices in it. Blank means unknown |
 
 Provider-specific settings (API keys, webhook secrets) are configured per-provider in the admin panel at `/admin/settings/billing/providers`. A field left blank on save keeps the stored value; **Clear credentials** on a provider's card deletes its stored keys and switches it off (it does not revoke them at the provider).
 

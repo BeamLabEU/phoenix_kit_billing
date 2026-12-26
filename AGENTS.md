@@ -323,8 +323,22 @@ then reads the payment's refunded total back (optional provider callback
 books what the ledger lacks; a failed read-back fails the event for a redelivery.
 A currency with more than two decimal places is refused for provider refunds and
 new invoices (`:currency_too_precise`): the ledger columns are `numeric(15,2)`.
-`metadata["void"]`, `["pay_link_generation"]`, `["voided_by_refund"]` and
-`["refund_failures"]` are billing's own: `Invoice.changeset/2` keeps them.
+`metadata["void"]`, `["pay_link_generation"]`, `["voided_by_refund"]`,
+`["refund_failures"]`, `["unbooked_payments"]` and `["payment_uncertain"]` are
+billing's own: `Invoice.changeset/2` keeps them.
+
+**Payments not booked, and charges that may have gone through.** A provider
+payment in another currency than the invoice's, a second payment on a paid
+invoice, and a payment for more than is left go to
+`metadata["unbooked_payments"]` (`record_unbooked_payment/3`, its own transaction,
+deduplicated by event and charge ids and the ledger), with an admin alert; the
+webhook answers handled; an admin marks one dealt with
+(`resolve_unbooked_payment/3`). A charge on a provider without idempotency keys
+(everything but Stripe) that is neither a success nor a refusal sets
+`metadata["payment_uncertain"]` and stops dunning for it; `confirm_no_payment_taken/1`
+clears it. While either holds (`Invoice.payment_under_review?/1`, second payments
+excepted), `create_checkout_session/3` refuses `:payment_under_review` and the pay
+pages show no pay button.
 
 **Guest invoices.** `create_guest_invoice/2` (no `user_uuid`, details in
 `billing_details`); `InvoiceLinks` signs `Phoenix.Token`s over the invoice uuid with
@@ -536,7 +550,8 @@ All stored through `PhoenixKit.Settings` under module `"billing"`, prefix
 - Per provider: `billing_<provider>_enabled`, `_mode`, plus that provider's
   credential keys (`billing_stripe_secret_key`, `billing_paypal_client_id`,
   `billing_razorpay_key_id`, `billing_everypay_api_username`, …) and webhook
-  secrets.
+  secrets; `billing_everypay_account_currency` (optional, not a credential: blank =
+  unknown) is the EveryPay account's currency.
 
 The base currency is the `is_default` row in `phoenix_kit_currencies`, not a
 setting.
