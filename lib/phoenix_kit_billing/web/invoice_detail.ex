@@ -68,7 +68,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
 
       invoice ->
         project_title = Settings.get_project_title()
-        available_providers = Providers.list_available_providers()
+        available_providers = Providers.list_checkout_providers()
 
         socket =
           if socket.assigns[:loaded?] do

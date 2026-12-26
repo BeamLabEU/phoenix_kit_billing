@@ -118,11 +118,11 @@ Supported payment providers:
 | Provider | Code | Notes |
 |----------|------|-------|
 | Stripe | `:stripe` | Cards and wallets; signed webhooks |
-| PayPal | `:paypal` | PayPal and cards; signed webhooks |
+| PayPal | `:paypal` | Hosted checkout not supported yet (an approved order is not captured and its webhooks are not verified), so it gets no pay button and `create_checkout_session/3` returns `{:error, :not_supported}` |
 | Razorpay | `:razorpay` | India (UPI, cards); signed webhooks |
 | EveryPay | `:everypay` | EveryPay AS gateway (Baltics), API v4; callbacks verified by server-side status re-fetch |
 
-Providers are configured in admin settings. The system uses hosted checkout — users are redirected to the provider's payment page:
+Providers are configured in admin settings. The system uses hosted checkout (Stripe, Razorpay, EveryPay) — users are redirected to the provider's payment page:
 
 ```elixir
 # Create a checkout session for an invoice
@@ -572,7 +572,11 @@ Each email's built-in copy (`PhoenixKitBilling.EmailDefaults`) has three parts:
 | `text` | the plain-text version | `{{line_items_text}}` — one line per item |
 
 The link to the document online (`{{invoice_url}}`, `{{receipt_url}}`,
-`{{credit_note_url}}`, `{{payment_url}}`) is a button. The company's details close
+`{{credit_note_url}}`, `{{payment_url}}`) is a button. The invoice page's Send
+action fills `{{invoice_url}}` with the signed payment page (it shows paid and void
+invoices too), for guests and account holders alike, and leaves the other three
+empty: receipts, credit notes and payment confirmations have no public page yet, and
+the admin print pages refuse a customer. The company's details close
 the body; a blank one (an empty VAT number, say) is left out, and so is the
 invoice's bank transfer section when there is no IBAN. Both HTML and plain text
 omit missing document links, empty bank names and SWIFT codes, and absent company

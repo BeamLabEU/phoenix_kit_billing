@@ -197,9 +197,31 @@ defmodule PhoenixKitBilling.Providers do
   @spec create_checkout_session(atom() | String.t(), map(), keyword()) ::
           {:ok, Provider.checkout_session()} | {:error, term()}
   def create_checkout_session(provider, invoice, opts \\ []) do
-    with {:ok, module} <- get_available_provider(provider) do
+    with {:ok, module} <- get_available_provider(provider),
+         true <- hosted_checkout?(provider) || {:error, :not_supported} do
       module.create_checkout_session(invoice, opts)
     end
+  end
+
+  # PayPal's hosted checkout is not finished: an approved order is never captured,
+  # and its webhooks are not verified (they need the whole header map). Until it is,
+  # it is not offered; its saved-method charges are a separate path and stay.
+  @no_hosted_checkout ~w(paypal)
+
+  @doc """
+  Whether `provider` offers hosted checkout (`create_checkout_session/3`). PayPal
+  does not yet.
+  """
+  @spec hosted_checkout?(atom() | String.t()) :: boolean()
+  def hosted_checkout?(provider), do: to_string(provider) not in @no_hosted_checkout
+
+  @doc """
+  The available providers that offer hosted checkout: the pay buttons an invoice
+  page shows.
+  """
+  @spec list_checkout_providers() :: [atom()]
+  def list_checkout_providers do
+    Enum.filter(list_available_providers(), &hosted_checkout?/1)
   end
 
   @doc """

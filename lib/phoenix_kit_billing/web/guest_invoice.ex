@@ -43,7 +43,7 @@ defmodule PhoenixKitBilling.Web.GuestInvoice do
        checkout_done: params["checkout"] == "done",
        url_path: URI.parse(uri).path,
        page_title: page_title(invoice),
-       providers: if(invoice, do: Providers.list_available_providers(), else: [])
+       providers: if(invoice, do: Providers.list_checkout_providers(), else: [])
      )}
   end
 
@@ -122,7 +122,7 @@ defmodule PhoenixKitBilling.Web.GuestInvoice do
   def handle_info(_message, socket), do: {:noreply, socket}
 
   defp find_provider(name) do
-    Enum.find(Providers.list_available_providers(), &(Atom.to_string(&1) == name))
+    Enum.find(Providers.list_checkout_providers(), &(Atom.to_string(&1) == name))
   end
 
   defp payable?(invoice),

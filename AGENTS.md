@@ -413,7 +413,10 @@ and skips an invoice of it that is in the trash, making a new one.
   invoices, transactions, subscriptions, billing profiles and currencies.
 - **`Events`** — PubSub broadcasts for LiveView updates.
 - **`Providers`** — registry (`:stripe`, `:paypal`, `:razorpay`, `:everypay`),
-  availability checks, routing to the right implementation.
+  availability checks, routing to the right implementation. PayPal offers no hosted
+  checkout yet (`hosted_checkout?/1`, `list_checkout_providers/0`): its approved
+  orders are never captured and its webhooks need the whole header map, so it is
+  left out of pay buttons and `create_checkout_session/3` refuses it.
 - **`Utils.WebhookProcessor`** — normalizes provider webhooks into transactions
   and status updates.
 - **`Workers.SubscriptionCharge`** — what signup and the renewal and dunning workers
