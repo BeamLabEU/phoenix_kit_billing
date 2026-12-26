@@ -27,6 +27,9 @@ defmodule PhoenixKitBilling.Providers.Stripe do
 
   Configure your Stripe webhook to send these events:
   - `checkout.session.completed` - Payment completed
+  - `checkout.session.async_payment_succeeded` / `_failed` - A delayed payment
+    method (SEPA Debit, ACH, Bacs) settled or failed after the session completed
+    unpaid
   - `checkout.session.expired` - Session expired (the invoice's recorded session is
     marked closed)
   - `payment_intent.succeeded` - Payment succeeded (for saved cards)
@@ -254,6 +257,13 @@ defmodule PhoenixKitBilling.Providers.Stripe do
         payment_method_types: ["card"],
         metadata: %{
           user_uuid: to_string(user.uuid)
+        },
+        # `setup_intent.succeeded` reads the SetupIntent's own metadata, not the
+        # session's: without this the saved card belongs to nobody.
+        setup_intent_data: %{
+          metadata: %{
+            user_uuid: to_string(user.uuid)
+          }
         }
       }
 
@@ -962,6 +972,29 @@ defmodule PhoenixKitBilling.Providers.Stripe do
   # `currency` carried alongside each one is what lets
   # `utils/webhook_processor.ex` convert them back to a shop-side Decimal
   # correctly for any currency, not just two-decimal ones (§7/E5).
+  # A delayed payment method (SEPA Debit, ACH, Bacs) completes the session with
+  # `payment_status: "unpaid"`; the money arrives, or does not, in one of the two
+  # async events, which carry the same session object.
+  defp normalize_event("checkout.session.async_payment_succeeded", object),
+    do: normalize_event("checkout.session.completed", object)
+
+  defp normalize_event("checkout.session.async_payment_failed", object) do
+    {:ok,
+     %{
+       type: "payment.failed",
+       data: %{
+         session_id: object["id"],
+         payment_intent_id: object["payment_intent"],
+         error_code: "async_payment_failed",
+         error_message: nil,
+         customer_id: object["customer"],
+         invoice_uuid:
+           get_in(object, ["metadata", "invoice_uuid"]) ||
+             get_in(object, ["metadata", "invoice_id"])
+       }
+     }}
+  end
+
   defp normalize_event("checkout.session.completed", object) do
     {:ok,
      %{
@@ -973,6 +1006,7 @@ defmodule PhoenixKitBilling.Providers.Stripe do
          customer_email: object["customer_email"],
          payment_intent_id: object["payment_intent"],
          setup_intent_id: object["setup_intent"],
+         user_uuid: get_in(object, ["metadata", "user_uuid"]),
          invoice_uuid:
            get_in(object, ["metadata", "invoice_uuid"]) ||
              get_in(object, ["metadata", "invoice_id"]),

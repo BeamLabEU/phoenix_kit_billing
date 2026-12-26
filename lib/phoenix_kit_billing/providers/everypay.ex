@@ -277,7 +277,7 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
         }
         |> maybe_put(:amount, amount && decimal_to_amount(amount))
 
-      path = "/payments/#{provider_transaction_id}/refund"
+      path = "/payments/#{URI.encode_www_form(to_string(provider_transaction_id))}/refund"
 
       case everypay_request(:post, path, params, config) do
         {:ok, %{"payment_state" => state, "payment_reference" => reference} = body}
@@ -327,7 +327,9 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
     with {:ok, config} <- ensure_configured() do
       query = URI.encode_query(%{"api_username" => config[:api_username]})
 
-      case everypay_request(:get, "/payments/#{payment_reference}?#{query}", nil, config) do
+      path = "/payments/#{URI.encode_www_form(payment_reference)}?#{query}"
+
+      case everypay_request(:get, path, nil, config) do
         {:ok, %{"payment_reference" => _} = payment} -> {:ok, payment}
         {:ok, body} -> {:error, {:invalid_response, body}}
         {:error, reason} -> {:error, reason}

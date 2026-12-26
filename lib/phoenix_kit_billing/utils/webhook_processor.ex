@@ -101,9 +101,21 @@ defmodule PhoenixKitBilling.WebhookProcessor do
   # ===========================================
 
   defp process_event(%{type: "checkout.completed", provider: provider, data: data} = event) do
-    Logger.info("Processing checkout.completed: #{inspect(data)}")
+    Logger.info("Processing checkout.completed: #{log_ids(data)}")
 
     case data do
+      # A delayed payment method completes the session unpaid: the money is
+      # booked when its async_payment_succeeded event says it arrived.
+      %{mode: "payment", invoice_uuid: invoice_uuid, payment_status: status}
+      when not is_nil(invoice_uuid) and is_binary(status) and
+             status not in ["paid", "no_payment_required"] ->
+        Logger.info(
+          "Checkout session #{inspect(data[:session_id])} completed with payment_status " <>
+            "#{inspect(status)}; waiting for the payment to settle"
+        )
+
+        {:ok, :awaiting_payment}
+
       %{mode: "payment", invoice_uuid: invoice_uuid} when not is_nil(invoice_uuid) ->
         # One-time payment for invoice
         process_invoice_payment(invoice_uuid, Map.put(data, :provider, provider), event.event_id)
@@ -113,7 +125,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
         process_setup_completed(data)
 
       _ ->
-        Logger.warning("Unhandled checkout.completed mode: #{inspect(data)}")
+        Logger.warning("Unhandled checkout.completed mode: #{log_ids(data)}")
         {:ok, :ignored}
     end
   end
@@ -127,7 +139,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
   end
 
   defp process_event(%{type: "payment.succeeded", provider: provider, data: data} = event) do
-    Logger.info("Processing payment.succeeded: #{inspect(data)}")
+    Logger.info("Processing payment.succeeded: #{log_ids(data)}")
 
     case data do
       %{invoice_uuid: invoice_uuid} when not is_nil(invoice_uuid) ->
@@ -135,13 +147,13 @@ defmodule PhoenixKitBilling.WebhookProcessor do
         process_invoice_payment(invoice_uuid, Map.put(data, :provider, provider), event.event_id)
 
       _ ->
-        Logger.warning("Payment succeeded without invoice_uuid: #{inspect(data)}")
+        Logger.warning("Payment succeeded without invoice_uuid: #{log_ids(data)}")
         {:ok, :ignored}
     end
   end
 
   defp process_event(%{type: "payment.failed", data: data}) do
-    Logger.warning("Payment failed: #{inspect(data)}")
+    Logger.warning("Payment failed: #{log_ids(data)}")
 
     case data do
       %{invoice_uuid: invoice_uuid} when not is_nil(invoice_uuid) ->
@@ -154,7 +166,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
   end
 
   defp process_event(%{type: "refund.created", provider: provider, data: data}) do
-    Logger.info("Processing refund.created: #{inspect(data)}")
+    Logger.info("Processing refund.created: #{log_ids(data)}")
     # Record refund transaction
     process_refund(Map.put(data, :provider, to_string(provider)))
   end
@@ -164,7 +176,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
   end
 
   defp process_event(%{type: "setup.completed", data: data}) do
-    Logger.info("Processing setup.completed: #{inspect(data)}")
+    Logger.info("Processing setup.completed: #{log_ids(data)}")
     # Save payment method for user
     process_setup_completed(data)
   end
@@ -275,6 +287,27 @@ defmodule PhoenixKitBilling.WebhookProcessor do
     {:error, reason}
   end
 
+  @log_id_keys [
+    :mode,
+    :payment_status,
+    :session_id,
+    :payment_intent_id,
+    :charge_id,
+    :refund_id,
+    :setup_intent_id,
+    :invoice_uuid,
+    :provider_payment_method_id,
+    :error_code
+  ]
+
+  # A normalized payload carries the customer's email (Stripe's checkout
+  # session does): the log gets the ids only.
+  defp log_ids(data) when is_map(data) do
+    data |> Map.take(@log_id_keys) |> Enum.reject(fn {_k, v} -> is_nil(v) end) |> inspect()
+  end
+
+  defp log_ids(_data), do: "%{}"
+
   # Ids only in the log and on the trail: the provider payload can carry the
   # customer's email.
   defp payment_on_void_invoice(invoice, data, event_id) do
@@ -324,6 +357,13 @@ defmodule PhoenixKitBilling.WebhookProcessor do
   # `generate_receipt/1` stamps `receipt_number` onto the *returned* struct, so
   # we must send from that struct — `send_receipt/2` rejects an invoice whose
   # `receipt_number` is still nil with `{:error, :receipt_not_generated}`.
+  # `record_payment/3` already stamps the receipt number on the payment that
+  # settles the invoice, so there is usually nothing left to generate.
+  defp maybe_generate_and_send_receipt(%Invoice{receipt_number: number} = invoice)
+       when is_binary(number) and number != "" do
+    send_receipt(invoice)
+  end
+
   defp maybe_generate_and_send_receipt(invoice) do
     case Billing.generate_receipt(invoice) do
       {:ok, invoice_with_receipt} ->
@@ -410,7 +450,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
       end
     else
       {:error, :no_charge_id} ->
-        Logger.warning("Refund webhook missing charge_id: #{inspect(data)}")
+        Logger.warning("Refund webhook missing charge_id: #{log_ids(data)}")
         {:ok, :ignored}
 
       # Acknowledged, not retried: on a Stripe account shared with other sites

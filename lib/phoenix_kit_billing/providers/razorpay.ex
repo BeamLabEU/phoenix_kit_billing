@@ -310,6 +310,14 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
   # Webhook Event Handlers
   # ============================================
 
+  # Razorpay names an event in the `x-razorpay-event-id` header, not the body;
+  # the webhook controller copies it in as "event_id". Without it, the key
+  # holds the event type: one payment raises payment.authorized and
+  # payment.captured, and an entity id alone would drop the second as a
+  # duplicate of the first.
+  defp event_id(%{"event_id" => id}, _entity_id) when is_binary(id) and id != "", do: id
+  defp event_id(raw_payload, entity_id), do: "#{raw_payload["event"]}:#{entity_id}"
+
   defp handle_payment_captured(event_payload, raw_payload) do
     payment = event_payload["payment"]["entity"]
     order_id = payment["order_id"]
@@ -317,7 +325,7 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
 
     {:ok,
      %WebhookEventData{
-       event_id: raw_payload["event_id"] || payment["id"],
+       event_id: event_id(raw_payload, payment["id"]),
        type: "payment.succeeded",
        provider: :razorpay,
        data: %{
@@ -338,7 +346,7 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
     # Auto-capture is usually enabled, so this is informational
     {:ok,
      %WebhookEventData{
-       event_id: raw_payload["event_id"] || payment["id"],
+       event_id: event_id(raw_payload, payment["id"]),
        type: "payment.authorized",
        provider: :razorpay,
        data: %{
@@ -358,7 +366,7 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
 
     {:ok,
      %WebhookEventData{
-       event_id: raw_payload["event_id"] || payment["id"],
+       event_id: event_id(raw_payload, payment["id"]),
        type: "payment.failed",
        provider: :razorpay,
        data: %{
@@ -379,7 +387,7 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
 
     {:ok,
      %WebhookEventData{
-       event_id: raw_payload["event_id"] || order["id"],
+       event_id: event_id(raw_payload, order["id"]),
        type: "checkout.completed",
        provider: :razorpay,
        data: %{
@@ -399,7 +407,7 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
 
     {:ok,
      %WebhookEventData{
-       event_id: raw_payload["event_id"] || refund["id"],
+       event_id: event_id(raw_payload, refund["id"]),
        type: "refund.created",
        provider: :razorpay,
        data: %{
@@ -422,7 +430,7 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
 
     {:ok,
      %WebhookEventData{
-       event_id: raw_payload["event_id"] || refund["id"],
+       event_id: event_id(raw_payload, refund["id"]),
        type: "refund.completed",
        provider: :razorpay,
        data: %{
