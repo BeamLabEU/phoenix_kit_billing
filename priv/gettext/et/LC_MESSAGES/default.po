@@ -5992,3 +5992,148 @@ msgstr "Kas kustutada teenuse EveryPay salvestatud võtmed ja lülitada see väl
 #, elixir-autogen, elixir-format
 msgid "Credentials deleted and the provider switched off"
 msgstr "Võtmed kustutati ja makseteenus lülitati välja"
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex
+#, elixir-autogen, elixir-format
+msgid "Account currency"
+msgstr "Konto valuuta"
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "amount not reported by the provider — check the charge"
+msgstr "makseteenuse pakkuja summat ei teatanud — kontrolli makset"
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "A payment for this invoice is being reviewed."
+msgstr "Selle arve makset vaadatakse üle."
+
+#: lib/phoenix_kit_billing/web/guest_invoice.ex
+#, elixir-autogen, elixir-format
+msgid "A payment for this invoice is being reviewed. We will contact you; please do not pay it again."
+msgstr "Selle arve makset vaadatakse üle. Võtame teiega ühendust; palun ärge makske seda uuesti."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear and allow charging again"
+msgstr "Eemalda märge ja luba uuesti tasu võtta"
+
+#: lib/phoenix_kit_billing/web/subscription_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the charge is retried now, under the usual dunning rules."
+msgstr "Märge eemaldatud: makset proovitakse nüüd uuesti, tavaliste korduskatsete reeglite järgi."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the invoice can be paid or charged again."
+msgstr "Märge eemaldatud: arvet saab jälle tasuda või sellelt tasu võtta."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Dealt with"
+msgstr "Lahendatud"
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "I checked: no payment was taken"
+msgstr "Kontrollisin: makset ei võetud"
+
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Invoice %{number} is not charged again, and dunning is stopped, until this is cleared. If the money was taken, record the payment on the invoice instead."
+msgstr "Arvelt %{number} ei võeta uuesti tasu ja korduskatsed on peatatud, kuni see märge eemaldatakse. Kui raha võeti, märgi makse hoopis arvele."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Mark as dealt with"
+msgstr "Märgi lahendatuks"
+
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Marked as dealt with."
+msgstr "Märgitud lahendatuks."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Nothing charges this invoice, and its payment page takes no payment, until this is cleared. If the money was taken, record the payment instead."
+msgstr "Selle arve eest ei võeta tasu ja selle makseleht makset vastu ei võta, kuni see märge eemaldatakse. Kui raha võeti, märgi hoopis makse."
+
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Open the invoice"
+msgstr "Ava arve"
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Payment in %{currency} held for review: refund it at the provider or record it by hand."
+msgstr "Makse valuutas %{currency} on ülevaatuseks kinni peetud: tagasta see makseteenuse pakkuja juures või märgi see käsitsi."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Payment of more than was left to pay held for review: refund it at the provider or record it by hand."
+msgstr "Makse, mis ületab tasumata summa, on ülevaatuseks kinni peetud: tagasta see makseteenuse pakkuja juures või märgi see käsitsi."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Payments not booked on this invoice"
+msgstr "Sellele arvele kirjendamata maksed"
+
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Retry the charge"
+msgstr "Proovi makset uuesti"
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Second payment received on a paid invoice: refund it at the provider."
+msgstr "Tasutud arvele saabus teine makse: tagasta see makseteenuse pakkuja juures."
+
+#: lib/phoenix_kit_billing/web/provider_settings.ex
+#, elixir-autogen, elixir-format
+msgid "The account currency is a three-letter code (EUR), or blank when unknown."
+msgstr "Konto valuuta on kolmetäheline kood (EUR) või tühi, kui see pole teada."
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex
+#, elixir-autogen, elixir-format
+msgid "The currency of the EveryPay processing account, as the merchant portal shows it. When set, EveryPay is not offered for an invoice in another currency. Blank means unknown: a payment that comes back in another currency is held on the invoice for review, not booked."
+msgstr "EveryPay töötluskonto valuuta, nagu kaupmehe portaal seda näitab. Kui see on määratud, ei pakuta EveryPayd teises valuutas arvele. Tühi tähendab teadmata: teises valuutas tagasi tulnud makse peetakse arvel ülevaatuseks kinni, seda ei kirjendata."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "The last charge attempt may have gone through at %{provider}. Check the provider before charging again."
+msgstr "Viimane maksekatse võis %{provider} juures läbi minna. Kontrolli seda enne uuesti tasu võtmist."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "This payment method does not take payments in this invoice's currency."
+msgstr "See makseviis ei võta vastu makseid selle arve valuutas."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Tick the box once you have checked the provider: no payment was taken."
+msgstr "Märgi ruut, kui oled makseteenuse pakkuja juures kontrollinud, et makset ei võetud."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The payment was taken in another currency than the invoice's and was not recorded. It is held on the invoice: refund it at the provider or record it by hand."
+msgstr "Makse võeti arvest erinevas valuutas ja seda ei kirjendatud. See on arvel kinni peetud: tagasta see makseteenuse pakkuja juures või märgi see käsitsi."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The charge may have gone through at the payment provider. Check the provider before charging again."
+msgstr "Makse võis makseteenuse pakkuja juures läbi minna. Kontrolli seda enne uuesti tasu võtmist."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The invoice of the period that ended while the subscription was paused is still open. Void it, or record its payment, before resuming."
+msgstr "Peatamise ajal lõppenud perioodi arve on veel avatud. Tühista see või märgi selle makse enne jätkamist."
+
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Its period ended on %{ended} while it was paused. Resuming starts a new period today: the customer is charged %{amount} %{currency} (one full period) at the next daily run, and is next billed on %{next}. The unused days before the pause are not credited."
+msgstr "Selle periood lõppes %{ended}, kui see oli peatatud. Jätkamine alustab täna uue perioodi: kliendilt võetakse järgmisel igapäevasel käivitusel %{amount} %{currency} (üks täisperiood) ja järgmine arveldus on %{next}. Enne peatamist kasutamata jäänud päevi tagasi ei arvestata."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here."
+msgstr "Märgi see makse lahendatuks (tagastatud makseteenuse pakkuja juures või märgitud käsitsi)? Siin midagi ei tagastata ega kirjendata."

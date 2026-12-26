@@ -5863,3 +5863,148 @@ msgstr "Видалити збережені ключі EveryPay і вимкну�
 #, elixir-autogen, elixir-format
 msgid "Credentials deleted and the provider switched off"
 msgstr "Ключі видалено, провайдера вимкнено"
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex
+#, elixir-autogen, elixir-format
+msgid "Account currency"
+msgstr "Валюта рахунку"
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "amount not reported by the provider — check the charge"
+msgstr "провайдер не повідомив суму — перевірте платіж"
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "A payment for this invoice is being reviewed."
+msgstr "Платіж за цим рахунком перевіряється."
+
+#: lib/phoenix_kit_billing/web/guest_invoice.ex
+#, elixir-autogen, elixir-format
+msgid "A payment for this invoice is being reviewed. We will contact you; please do not pay it again."
+msgstr "Платіж за цим рахунком перевіряється. Ми зв’яжемося з вами; будь ласка, не сплачуйте його повторно."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear and allow charging again"
+msgstr "Зняти позначку й дозволити списання знову"
+
+#: lib/phoenix_kit_billing/web/subscription_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the charge is retried now, under the usual dunning rules."
+msgstr "Позначку знято: списання повторюється зараз, за звичайними правилами повторних спроб."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the invoice can be paid or charged again."
+msgstr "Позначку знято: рахунок знову можна сплатити або списати за ним."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Dealt with"
+msgstr "Опрацьовано"
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "I checked: no payment was taken"
+msgstr "Я перевірив: платіж не списано"
+
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Invoice %{number} is not charged again, and dunning is stopped, until this is cleared. If the money was taken, record the payment on the invoice instead."
+msgstr "За рахунком %{number} не буде повторного списання, і повторні спроби зупинено, доки позначку не знято. Якщо гроші було списано, натомість внесіть платіж у рахунок."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Mark as dealt with"
+msgstr "Позначити як опрацьоване"
+
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex
+#, elixir-autogen, elixir-format
+msgid "Marked as dealt with."
+msgstr "Позначено як опрацьоване."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Nothing charges this invoice, and its payment page takes no payment, until this is cleared. If the money was taken, record the payment instead."
+msgstr "За цим рахунком нічого не списується, і його сторінка оплати не приймає платежів, доки позначку не знято. Якщо гроші було списано, натомість внесіть платіж."
+
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Open the invoice"
+msgstr "Відкрити рахунок"
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Payment in %{currency} held for review: refund it at the provider or record it by hand."
+msgstr "Платіж у %{currency} затримано для перевірки: поверніть його у провайдера або внесіть вручну."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Payment of more than was left to pay held for review: refund it at the provider or record it by hand."
+msgstr "Платіж, більший за залишок, затримано для перевірки: поверніть його у провайдера або внесіть вручну."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Payments not booked on this invoice"
+msgstr "Платежі, не проведені за цим рахунком"
+
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Retry the charge"
+msgstr "Повторити списання"
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Second payment received on a paid invoice: refund it at the provider."
+msgstr "За сплаченим рахунком отримано другий платіж: поверніть його у провайдера."
+
+#: lib/phoenix_kit_billing/web/provider_settings.ex
+#, elixir-autogen, elixir-format
+msgid "The account currency is a three-letter code (EUR), or blank when unknown."
+msgstr "Валюта рахунку — трилітерний код (EUR) або порожньо, якщо невідома."
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex
+#, elixir-autogen, elixir-format
+msgid "The currency of the EveryPay processing account, as the merchant portal shows it. When set, EveryPay is not offered for an invoice in another currency. Blank means unknown: a payment that comes back in another currency is held on the invoice for review, not booked."
+msgstr "Валюта процесингового рахунку EveryPay, як її показує портал продавця. Якщо задано, EveryPay не пропонується для рахунку в іншій валюті. Порожньо — невідомо: платіж, що надійшов в іншій валюті, затримується на рахунку для перевірки й не проводиться."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "The last charge attempt may have gone through at %{provider}. Check the provider before charging again."
+msgstr "Остання спроба списання могла пройти в %{provider}. Перевірте у провайдера, перш ніж списувати знову."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "This payment method does not take payments in this invoice's currency."
+msgstr "Цей спосіб оплати не приймає платежі у валюті цього рахунку."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Tick the box once you have checked the provider: no payment was taken."
+msgstr "Поставте позначку, коли перевірите у провайдера, що платіж не списано."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The payment was taken in another currency than the invoice's and was not recorded. It is held on the invoice: refund it at the provider or record it by hand."
+msgstr "Платіж списано у валюті, відмінній від валюти рахунку, і не проведено. Його затримано на рахунку: поверніть його у провайдера або внесіть вручну."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The charge may have gone through at the payment provider. Check the provider before charging again."
+msgstr "Списання могло пройти у платіжного провайдера. Перевірте у провайдера, перш ніж списувати знову."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The invoice of the period that ended while the subscription was paused is still open. Void it, or record its payment, before resuming."
+msgstr "Рахунок за період, що закінчився під час паузи підписки, ще відкритий. Анулюйте його або внесіть платіж за ним, перш ніж поновлювати."
+
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Its period ended on %{ended} while it was paused. Resuming starts a new period today: the customer is charged %{amount} %{currency} (one full period) at the next daily run, and is next billed on %{next}. The unused days before the pause are not credited."
+msgstr "Його період закінчився %{ended}, поки підписка була на паузі. Поновлення починає новий період сьогодні: з клієнта буде списано %{amount} %{currency} (один повний період) під час наступного щоденного запуску, а наступне списання — %{next}. Невикористані до паузи дні не компенсуються."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here."
+msgstr "Позначити цей платіж як опрацьований (повернуто у провайдера або внесено вручну)? Тут нічого не повертається й не проводиться."
