@@ -454,7 +454,42 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
     end)
   end
 
+  @impl true
+  def handle_event("resolve_unbooked_payment", params, socket) do
+    Authz.authorize(socket, :manage_invoices, fn ->
+      gated_event("resolve_unbooked_payment", params, socket)
+    end)
+  end
+
+  @impl true
+  def handle_event("confirm_no_payment", params, socket) do
+    Authz.authorize(socket, :manage_invoices, fn ->
+      gated_event("confirm_no_payment", params, socket)
+    end)
+  end
+
   defp gated_event("record_payment", _params, socket), do: Actions.record_payment(socket)
+
+  defp gated_event("resolve_unbooked_payment", %{"index" => index}, socket) do
+    case Integer.parse(to_string(index)) do
+      {index, ""} -> Actions.resolve_unbooked_payment(socket, index)
+      _ -> {:noreply, socket}
+    end
+  end
+
+  # The box is the admin's statement that the provider took no money: without it,
+  # nothing is cleared.
+  defp gated_event("confirm_no_payment", %{"checked" => "true"}, socket),
+    do: Actions.confirm_no_payment(socket)
+
+  defp gated_event("confirm_no_payment", _params, socket) do
+    {:noreply,
+     put_flash(
+       socket,
+       :error,
+       gettext("Tick the box once you have checked the provider: no payment was taken.")
+     )}
+  end
 
   defp gated_event("pay_with_provider", %{"provider" => provider}, socket),
     do: Actions.pay_with_provider(socket, provider)

@@ -584,6 +584,52 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
     end
   end
 
+  def resolve_unbooked_payment(socket, index) do
+    invoice = socket.assigns.invoice
+
+    case Billing.resolve_unbooked_payment(invoice, index, actor_uuid: actor_uuid(socket)) do
+      {:ok, _invoice} ->
+        Activity.log("billing.unbooked_payment_resolved",
+          actor_uuid: actor_uuid(socket),
+          actor_role: actor_role(socket),
+          resource_type: "invoice",
+          resource_uuid: invoice.uuid,
+          metadata: %{"invoice_number" => invoice.invoice_number, "index" => index}
+        )
+
+        {:noreply,
+         socket
+         |> reload_invoice()
+         |> put_flash(:info, gettext("Marked as dealt with."))}
+
+      {:error, reason} ->
+        {:noreply, socket |> reload_invoice() |> put_flash(:error, Errors.message(reason))}
+    end
+  end
+
+  def confirm_no_payment(socket) do
+    invoice = socket.assigns.invoice
+
+    case Billing.confirm_no_payment_taken(invoice) do
+      {:ok, _invoice} ->
+        Activity.log("billing.payment_uncertain_cleared",
+          actor_uuid: actor_uuid(socket),
+          actor_role: actor_role(socket),
+          resource_type: "invoice",
+          resource_uuid: invoice.uuid,
+          metadata: %{"invoice_number" => invoice.invoice_number}
+        )
+
+        {:noreply,
+         socket
+         |> reload_invoice()
+         |> put_flash(:info, gettext("Cleared: the invoice can be paid or charged again."))}
+
+      {:error, reason} ->
+        {:noreply, socket |> reload_invoice() |> put_flash(:error, Errors.message(reason))}
+    end
+  end
+
   def generate_receipt(socket) do
     case Billing.generate_receipt(socket.assigns.invoice) do
       {:ok, invoice} ->

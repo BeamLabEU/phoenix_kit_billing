@@ -93,6 +93,10 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
     |> assign(:everypay_api_secret, Settings.get_setting("billing_everypay_api_secret", ""))
     |> assign(:everypay_account_name, Settings.get_setting("billing_everypay_account_name", ""))
     |> assign(:everypay_mode, Settings.get_setting("billing_everypay_mode", "test"))
+    |> assign(
+      :everypay_account_currency,
+      Settings.get_setting("billing_everypay_account_currency", "")
+    )
     |> assign(:everypay_webhook_url, Routes.url("/webhooks/billing/everypay"))
     # Provider availability
     |> assign(:available_providers, Providers.list_available_providers())
@@ -279,11 +283,29 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
       {"billing_everypay_mode", params["mode"] || "test"}
     ]
 
-    save_provider_settings(
-      socket,
-      always ++ blank_kept(credentials),
-      gettext("EveryPay settings saved")
-    )
+    case account_currency(params["account_currency"]) do
+      :invalid ->
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           gettext("The account currency is a three-letter code (EUR), or blank when unknown.")
+         )}
+
+      currency ->
+        # A blank one is no setting at all (a setting row refuses a blank value):
+        # "unknown", which refuses nothing.
+        if currency == nil, do: Settings.delete_setting("billing_everypay_account_currency")
+
+        currency_setting =
+          if currency, do: [{"billing_everypay_account_currency", currency}], else: []
+
+        save_provider_settings(
+          socket,
+          always ++ currency_setting ++ blank_kept(credentials),
+          gettext("EveryPay settings saved")
+        )
+    end
   end
 
   # A blank field keeps what is stored (below), so this is how a credential leaves the
@@ -340,6 +362,16 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
       {:noreply, put_flash(socket, :info, success_message)}
     else
       {:noreply, put_flash(socket, :error, gettext("Some settings could not be saved"))}
+    end
+  end
+
+  defp account_currency(value) do
+    code = (value || "") |> String.trim() |> String.upcase()
+
+    cond do
+      code == "" -> nil
+      Regex.match?(~r/^[A-Z]{3}$/, code) -> code
+      true -> :invalid
     end
   end
 end

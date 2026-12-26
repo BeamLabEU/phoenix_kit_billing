@@ -43,7 +43,7 @@ defmodule PhoenixKitBilling.Web.GuestInvoice do
        checkout_done: params["checkout"] == "done",
        url_path: URI.parse(uri).path,
        page_title: page_title(invoice),
-       providers: if(invoice, do: Providers.list_checkout_providers(), else: [])
+       providers: if(invoice, do: Providers.list_checkout_providers_for(invoice), else: [])
      )}
   end
 
@@ -217,11 +217,22 @@ defmodule PhoenixKitBilling.Web.GuestInvoice do
               {gettext("This invoice was cancelled and cannot be paid.")}
             </div>
 
+            <div
+              :if={payable?(@invoice) and Invoice.payment_under_review?(@invoice)}
+              id="billing-guest-invoice-under-review"
+              class="alert alert-warning"
+            >
+              {gettext("A payment for this invoice is being reviewed. We will contact you; please do not pay it again.")}
+            </div>
+
             <div :if={@checkout_done and payable?(@invoice)} class="alert alert-info">
               {gettext("Thank you! Your payment is being confirmed; this page updates when it is.")}
             </div>
 
-            <div :if={payable?(@invoice) and not @checkout_done} class="card-actions justify-end">
+            <div
+              :if={payable?(@invoice) and not @checkout_done and not Invoice.payment_under_review?(@invoice)}
+              class="card-actions justify-end"
+            >
               <p :if={@providers == []} class="text-sm text-base-content/70">
                 {gettext("Online payment is not available. Please use the payment details on the invoice.")}
               </p>

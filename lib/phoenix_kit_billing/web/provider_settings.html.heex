@@ -513,6 +513,25 @@
             </div>
 
             <div class="fieldset">
+              <label class="label py-1" for="everypay-account-currency">
+                <span class="fieldset-legend text-xs">{gettext("Account currency")}</span>
+              </label>
+              <input
+                type="text"
+                id="everypay-account-currency"
+                name="account_currency"
+                value={@everypay_account_currency}
+                placeholder="EUR"
+                maxlength="3"
+                class="input input-sm font-mono w-24"
+                autocomplete="off"
+              />
+              <p class="fieldset-label text-xs whitespace-normal">
+                {gettext("The currency of the EveryPay processing account, as the merchant portal shows it. When set, EveryPay is not offered for an invoice in another currency. Blank means unknown: a payment that comes back in another currency is held on the invoice for review, not booked.")}
+              </p>
+            </div>
+
+            <div class="fieldset">
               <label class="label py-1">
                 <span class="fieldset-legend text-xs">{gettext("Callback URL")}</span>
               </label>
