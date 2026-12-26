@@ -914,11 +914,6 @@ msgstr "Отменить подписку?"
 msgid "Cancel this subscription? It will end at the current period."
 msgstr "Отменить эту подписку? Она завершится в конце текущего периода."
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:235
-#, elixir-autogen, elixir-format
-msgid "Cancel this subscription? The trial will end immediately."
-msgstr "Отменить эту подписку? Пробный период завершится немедленно."
-
 #: lib/phoenix_kit_billing/web/subscription_detail.html.heex:215
 #, elixir-autogen, elixir-format
 msgid "Cancellation"
@@ -1192,8 +1187,8 @@ msgstr "Создать сейчас"
 
 #: lib/phoenix_kit_billing/web/provider_settings.html.heex:503
 #, elixir-autogen, elixir-format
-msgid "Create webhook with events: checkout.session.completed, payment_intent.*"
-msgstr "Создайте вебхук с событиями: checkout.session.completed, payment_intent.*"
+msgid "Create webhook with events: checkout.session.*, payment_intent.*"
+msgstr "Создайте вебхук с событиями: checkout.session.*, payment_intent.*"
 
 #: lib/phoenix_kit_billing/web/provider_settings.html.heex:525
 #, elixir-autogen, elixir-format
@@ -1478,11 +1473,6 @@ msgstr "Настройки EveryPay сохранены"
 #, elixir-autogen, elixir-format
 msgid "Exchange Rate"
 msgstr "Курс обмена"
-
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:281
-#, elixir-autogen, elixir-format
-msgid "Extend 30 days"
-msgstr "Продлить на 30 дней"
 
 #: lib/phoenix_kit_billing/web/order_detail.ex:176
 #, elixir-autogen, elixir-format
@@ -5946,3 +5936,38 @@ msgstr "Пользователь не найден."
 #, elixir-autogen, elixir-format
 msgid "This user cannot be given an order: the account is inactive or a service account."
 msgstr "Этому пользователю нельзя назначить заказ: учётная запись неактивна или является служебной."
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex
+#, elixir-autogen, elixir-format
+msgid "A field left blank keeps the value already stored."
+msgstr "Пустое поле оставляет уже сохранённое значение."
+
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Cancel this subscription? It will end when the trial ends."
+msgstr "Отменить эту подписку? Она завершится по окончании пробного периода."
+
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Extend by %{days} days"
+msgstr "Продлить на %{days} дн."
+
+#: lib/phoenix_kit_billing/web/settings.ex
+#, elixir-autogen, elixir-format
+msgid "Invoice due days must be a whole number from 1 to 90"
+msgstr "Срок оплаты счёта должен быть целым числом от 1 до 90"
+
+#: lib/phoenix_kit_billing/web/currencies.ex
+#, elixir-autogen, elixir-format
+msgid "Make %{code} the base currency? Every exchange rate is recalculated against it; stored prices are not converted."
+msgstr "Сделать %{code} базовой валютой? Все курсы обмена будут пересчитаны относительно неё; сохранённые цены не конвертируются."
+
+#: lib/phoenix_kit_billing/web/settings.ex
+#, elixir-autogen, elixir-format
+msgid "Number prefixes cannot be blank"
+msgstr "Префиксы номеров не могут быть пустыми"
+
+#: lib/phoenix_kit_billing/web/provider_settings.ex
+#, elixir-autogen, elixir-format
+msgid "Some settings could not be saved"
+msgstr "Некоторые настройки не удалось сохранить"
