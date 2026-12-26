@@ -698,6 +698,13 @@ defmodule PhoenixKitBilling do
 
   @doc """
   Returns dashboard statistics.
+
+  Revenue is per currency, never summed across currencies:
+  `:paid_revenue_by_currency` (money received on paid invoices, `paid_amount`) and
+  `:pending_revenue_by_currency` (what is still owed on sent and overdue invoices,
+  `total - paid_amount`) are `[{currency_code, Decimal}]` lists, the base currency
+  first. `:total_paid_revenue` and `:pending_revenue` are the base currency's figures
+  (zero when it has none).
   """
   def get_dashboard_stats do
     today = Date.utc_today()
@@ -705,13 +712,20 @@ defmodule PhoenixKitBilling do
     # §3.3: base = is_default row (billing_default_currency is no longer read)
     default_currency = dashboard_default_currency_code()
 
+    paid_by_currency = calculate_paid_revenue() |> base_first(default_currency)
+    pending_by_currency = calculate_pending_revenue() |> base_first(default_currency)
+
     %{
       total_orders: count_orders(),
       orders_this_month: count_orders_since(start_of_month),
       total_invoices: count_invoices(),
       invoices_this_month: count_invoices_since(start_of_month),
-      total_paid_revenue: calculate_paid_revenue(),
-      pending_revenue: calculate_pending_revenue(),
+      # In the base currency only: amounts in different currencies do not add up.
+      # The other currencies' figures are in the `*_by_currency` lists.
+      total_paid_revenue: amount_in(paid_by_currency, default_currency),
+      pending_revenue: amount_in(pending_by_currency, default_currency),
+      paid_revenue_by_currency: paid_by_currency,
+      pending_revenue_by_currency: pending_by_currency,
       paid_invoices_count: count_invoices_by_status("paid"),
       pending_invoices_count:
         count_invoices_by_status("sent") + count_invoices_by_status("overdue"),
@@ -802,29 +816,40 @@ defmodule PhoenixKitBilling do
   end
 
   defp calculate_paid_revenue do
-    result =
-      Invoice
-      |> not_trashed()
-      |> where([i], i.status == "paid")
-      |> select([i], sum(i.total))
-      |> repo().one()
-
-    result || Decimal.new(0)
+    Invoice
+    |> not_trashed()
+    |> where([i], i.status == "paid")
+    |> group_by([i], i.currency)
+    |> select([i], {i.currency, sum(i.paid_amount)})
+    |> repo().all()
   rescue
-    e -> dashboard_stat_fallback("calculate_paid_revenue", Decimal.new(0), e)
+    e -> dashboard_stat_fallback("calculate_paid_revenue", [], e)
   end
 
+  # What is still owed, not the invoices' totals: a part-paid invoice counts its rest.
   defp calculate_pending_revenue do
-    result =
-      Invoice
-      |> not_trashed()
-      |> where([i], i.status in ["sent", "overdue"])
-      |> select([i], sum(i.total))
-      |> repo().one()
-
-    result || Decimal.new(0)
+    Invoice
+    |> not_trashed()
+    |> where([i], i.status in ["sent", "overdue"])
+    |> group_by([i], i.currency)
+    |> select([i], {i.currency, sum(i.total - coalesce(i.paid_amount, 0))})
+    |> repo().all()
   rescue
-    e -> dashboard_stat_fallback("calculate_pending_revenue", Decimal.new(0), e)
+    e -> dashboard_stat_fallback("calculate_pending_revenue", [], e)
+  end
+
+  defp base_first(rows, base) do
+    rows
+    |> Enum.map(fn {code, amount} -> {code, amount || Decimal.new(0)} end)
+    |> Enum.reject(fn {_code, amount} -> Decimal.equal?(amount, 0) end)
+    |> Enum.sort_by(fn {code, _amount} -> {code != base, code} end)
+  end
+
+  defp amount_in(rows, code) do
+    case List.keyfind(rows, code, 0) do
+      {_code, amount} -> amount
+      nil -> Decimal.new(0)
+    end
   end
 
   # ============================================
