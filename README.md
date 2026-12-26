@@ -60,8 +60,11 @@ PhoenixKit auto-discovers the module at startup — no additional configuration 
 alias PhoenixKitBilling
 
 # Create an order
+# The customer's billing profile is copied onto the order
 {:ok, order} = Billing.create_order(user, %{
-  line_items: [%{description: "Widget", quantity: 1, unit_price: Decimal.new("29.99")}],
+  billing_profile_uuid: profile.uuid,
+  line_items: [%{name: "Widget", quantity: 1, unit_price: "29.99", total: "29.99"}],
+  total: Decimal.new("29.99"),
   currency: "EUR"
 })
 
@@ -71,8 +74,8 @@ alias PhoenixKitBilling
 # Generate an invoice from the order
 {:ok, invoice} = Billing.create_invoice_from_order(order)
 
-# Send the invoice to the customer
-{:ok, invoice} = Billing.send_invoice(invoice)
+# Send the invoice to the customer (the third element is the email's outcome)
+{:ok, invoice, _email_result} = Billing.send_invoice(invoice)
 
 # Mark as paid (generates receipt automatically)
 {:ok, invoice} = Billing.mark_invoice_paid(invoice)

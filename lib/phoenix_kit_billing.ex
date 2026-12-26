@@ -598,16 +598,34 @@ defmodule PhoenixKitBilling do
       # §3.3: base = is_default row (billing_default_currency is no longer read)
       default_currency: base_currency_code(),
       tax_enabled: tax_enabled?(),
-      default_tax_rate: Settings.get_setting_cached("billing_default_tax_rate", "0"),
-      invoice_prefix: Settings.get_setting_cached("billing_invoice_prefix", "INV"),
-      order_prefix: Settings.get_setting_cached("billing_order_prefix", "ORD"),
-      receipt_prefix: Settings.get_setting_cached("billing_receipt_prefix", "RCP"),
-      invoice_due_days:
-        String.to_integer(Settings.get_setting_cached("billing_invoice_due_days", "14")),
+      default_tax_rate: setting_or_default("billing_default_tax_rate", "0"),
+      invoice_prefix: setting_or_default("billing_invoice_prefix", "INV"),
+      order_prefix: setting_or_default("billing_order_prefix", "ORD"),
+      receipt_prefix: setting_or_default("billing_receipt_prefix", "RCP"),
+      invoice_due_days: invoice_due_days(),
       orders_count: count_orders(),
       invoices_count: count_invoices(),
       currencies_count: count_currencies()
     }
+  end
+
+  # A setting row that exists with an empty value is read back as that empty
+  # value (the cache holds it too), so the default has to be applied here.
+  defp setting_or_default(key, default) do
+    case Settings.get_setting_cached(key, default) do
+      value when is_binary(value) ->
+        if String.trim(value) == "", do: default, else: value
+
+      _ ->
+        default
+    end
+  end
+
+  defp invoice_due_days do
+    case Integer.parse(setting_or_default("billing_invoice_due_days", "14")) do
+      {days, _} when days > 0 -> days
+      _ -> 14
+    end
   end
 
   @doc """
@@ -2140,7 +2158,10 @@ defmodule PhoenixKitBilling do
     result =
       %BillingProfile{}
       |> BillingProfile.changeset(
+        # Atom keys (as the moduledoc shows) and the string key added here would
+        # be a mixed-key map, which `cast/3` refuses.
         attrs
+        |> stringify_keys()
         |> Map.put("user_uuid", user_uuid)
       )
       |> save_keeping_one_default(&repo().insert(&1))
@@ -2408,9 +2429,11 @@ defmodule PhoenixKitBilling do
     user_uuid = extract_user_uuid(user_or_uuid)
     config = get_config()
 
-    # Use string key to match other attrs (avoid mixed keys error)
+    # String keys throughout: the caller's atom keys and the string ones added
+    # here would be a mixed-key map, which `cast/3` refuses.
     attrs =
       attrs
+      |> stringify_keys()
       |> Map.put("user_uuid", user_uuid)
       |> maybe_set_default_currency()
       |> maybe_set_billing_snapshot()
@@ -2458,6 +2481,7 @@ defmodule PhoenixKitBilling do
 
     attrs =
       attrs
+      |> stringify_keys()
       |> Map.put("user_uuid", user_uuid)
       |> maybe_set_default_currency()
       |> maybe_set_billing_snapshot()
@@ -5867,12 +5891,14 @@ defmodule PhoenixKitBilling do
       |> Enum.reduce(Decimal.new(0), &Decimal.add/2)
       |> Decimal.abs()
 
+    # `paid_amount` is the ledger's net: the refunds are already taken off it.
+    # So the invoice is refunded when refunds left nothing of what was paid.
     paid_amount = invoice.paid_amount || Decimal.new(0)
 
     cond do
       # Fully refunded
       Decimal.gt?(total_refunded, Decimal.new(0)) and
-          Decimal.gte?(total_refunded, paid_amount) ->
+          not Decimal.gt?(paid_amount, Decimal.new(0)) ->
         "refunded"
 
       # Fully paid
@@ -6189,9 +6215,9 @@ defmodule PhoenixKitBilling do
         do: {scope, number}
   end
 
-  defp number_prefix("order"), do: Settings.get_setting_cached("billing_order_prefix", "ORD")
-  defp number_prefix("invoice"), do: Settings.get_setting_cached("billing_invoice_prefix", "INV")
-  defp number_prefix("receipt"), do: Settings.get_setting_cached("billing_receipt_prefix", "RCP")
+  defp number_prefix("order"), do: setting_or_default("billing_order_prefix", "ORD")
+  defp number_prefix("invoice"), do: setting_or_default("billing_invoice_prefix", "INV")
+  defp number_prefix("receipt"), do: setting_or_default("billing_receipt_prefix", "RCP")
 
   defp next_sequence(scope, year) do
     bump =
@@ -7262,6 +7288,18 @@ defmodule PhoenixKitBilling do
   alias PhoenixKitBilling.{PaymentMethod, Subscription, SubscriptionType}
 
   @doc """
+  Counts every subscription by status, whatever a list page filters by.
+
+  Returns a map of status to count; a status no subscription has is absent.
+  """
+  @spec count_subscriptions_by_status() :: %{String.t() => non_neg_integer()}
+  def count_subscriptions_by_status do
+    from(s in Subscription, group_by: s.status, select: {s.status, count(s.uuid)})
+    |> repo().all()
+    |> Map.new()
+  end
+
+  @doc """
   Lists all subscriptions for a user.
 
   ## Options
@@ -7807,14 +7845,15 @@ defmodule PhoenixKitBilling do
   @doc """
   Deletes a subscription type.
 
-  Types with active subscriptions cannot be deleted.
+  Types with subscriptions that are not cancelled (paused ones included: a
+  resumed subscription without its plan cannot be charged) cannot be deleted.
   """
   def delete_subscription_type(%SubscriptionType{} = type) do
     active_count =
       from(s in Subscription,
         where:
           s.subscription_type_uuid == ^type.uuid and
-            s.status in ["active", "trialing", "past_due"],
+            s.status != "cancelled",
         select: count(s.uuid)
       )
       |> repo().one()
@@ -8136,21 +8175,25 @@ defmodule PhoenixKitBilling do
 
   ## Parameters
 
-  - `user_uuid` - The user saving the payment method
+  - `user` - The user saving the payment method, or their uuid
   - `provider` - Payment provider atom
-  - `opts` - Options (success_url required)
+  - `opts` - Options (`:success_url` required, `:cancel_url` defaults to it)
+
+  Returns `{:error, :user_not_found}` when no such user exists.
   """
-  def create_setup_session(user_uuid, provider, opts \\ []) do
+  def create_setup_session(user_or_uuid, provider, opts \\ []) do
     success_url = Keyword.fetch!(opts, :success_url)
     cancel_url = Keyword.get(opts, :cancel_url, success_url)
 
-    session_opts = %{
-      uuid: user_uuid,
-      success_url: success_url,
-      cancel_url: cancel_url
-    }
-
-    Providers.create_setup_session(provider, session_opts)
+    with uuid when is_binary(uuid) <- extract_user_uuid(user_or_uuid),
+         %{} = user <- Auth.get_user(uuid) do
+      Providers.create_setup_session(provider, user,
+        success_url: success_url,
+        cancel_url: cancel_url
+      )
+    else
+      _ -> {:error, :user_not_found}
+    end
   end
 
   defp datetime_from_date(date) do

@@ -208,6 +208,44 @@ defmodule PhoenixKitBilling.Web.Settings do
   # (`Billing.get_tax_rate/0`, invoice tax calculation) checks the range —
   # without this, a typo like "500" would save silently and multiply invoice
   # tax by 5x.
+  @prefix_params [
+    {"billing_invoice_prefix", "invoice_prefix"},
+    {"billing_order_prefix", "order_prefix"},
+    {"billing_receipt_prefix", "receipt_prefix"}
+  ]
+
+  # A blank prefix would number documents "-2026-0001".
+  defp validate_prefixes(params) do
+    Enum.reduce_while(@prefix_params, {:ok, []}, fn {key, param}, {:ok, acc} ->
+      case params[param] do
+        value when is_binary(value) ->
+          case String.trim(value) do
+            "" -> {:halt, {:error, :blank_prefix}}
+            trimmed -> {:cont, {:ok, acc ++ [{key, trimmed}]}}
+          end
+
+        _ ->
+          {:halt, {:error, :blank_prefix}}
+      end
+    end)
+  end
+
+  # The input says 1-90; `get_config/0` reads the value as a whole number.
+  defp validate_due_days(days) when is_binary(days) do
+    case Integer.parse(String.trim(days)) do
+      {n, ""} when n in 1..90 -> {:ok, Integer.to_string(n)}
+      _ -> {:error, :invalid_due_days}
+    end
+  end
+
+  defp validate_due_days(_days), do: {:error, :invalid_due_days}
+
+  defp general_error(:out_of_range), do: gettext("Tax rate must be between 0 and 100")
+  defp general_error(:blank_prefix), do: gettext("Number prefixes cannot be blank")
+
+  defp general_error(:invalid_due_days),
+    do: gettext("Invoice due days must be a whole number from 1 to 90")
+
   defp normalize_tax_rate(rate) when is_binary(rate) do
     case Number.parse_decimal(rate, min: 0, max: 100) do
       {:ok, decimal} -> {:ok, Decimal.to_string(decimal)}
@@ -222,35 +260,39 @@ defmodule PhoenixKitBilling.Web.Settings do
     # Convert checkbox value to "true"/"false" string
     tax_enabled = if params["tax_enabled"] == "true", do: "true", else: "false"
 
-    case normalize_tax_rate(params["tax_rate"]) do
-      {:ok, tax_rate} ->
-        settings = [
-          # §3.3: no "default currency" setting is written here anymore — the
-          # base currency is the currencies admin page's is_default row.
-          {"billing_invoice_prefix", params["invoice_prefix"]},
-          {"billing_order_prefix", params["order_prefix"]},
-          {"billing_receipt_prefix", params["receipt_prefix"]},
-          {"billing_invoice_due_days", params["invoice_due_days"]},
-          {"billing_tax_enabled", tax_enabled},
-          {"billing_default_tax_rate", tax_rate}
-        ]
+    with {:ok, prefixes} <- validate_prefixes(params),
+         {:ok, due_days} <- validate_due_days(params["invoice_due_days"]),
+         {:ok, tax_rate} <- normalize_tax_rate(params["tax_rate"]) do
+      # §3.3: no "default currency" setting is written here anymore — the
+      # base currency is the currencies admin page's is_default row.
+      settings =
+        prefixes ++
+          [
+            {"billing_invoice_due_days", due_days},
+            {"billing_tax_enabled", tax_enabled},
+            {"billing_default_tax_rate", tax_rate}
+          ]
 
-        Enum.each(settings, fn {key, value} ->
-          Settings.update_setting(key, value)
+      failed =
+        Enum.reject(settings, fn {key, value} ->
+          match?({:ok, _}, Settings.update_setting(key, value))
         end)
 
-        {:noreply,
-         socket
-         |> load_settings()
-         |> put_flash(:info, gettext("General settings saved"))}
+      socket = load_settings(socket)
 
-      {:error, :out_of_range} ->
+      if failed == [] do
+        {:noreply, put_flash(socket, :info, gettext("General settings saved"))}
+      else
+        {:noreply, put_flash(socket, :error, gettext("Some settings could not be saved"))}
+      end
+    else
+      {:error, reason} ->
         # Nothing is persisted — same outcome the browser's native min/max
-        # validation produced before this field became a `<.decimal_input>`.
-        # Re-assign every submitted field, not just tax_rate: load_settings/1
-        # (which would normally refresh all of them from the DB) is skipped
-        # here since nothing was saved, so without this the rest of the form
-        # would silently revert to stale server values on a rejected submit.
+        # validation produced before the tax rate became a `<.decimal_input>`.
+        # Re-assign every submitted field: load_settings/1 (which would
+        # normally refresh all of them from the DB) is skipped here since
+        # nothing was saved, so without this the rest of the form would
+        # silently revert to stale server values on a rejected submit.
         {:noreply,
          socket
          |> assign(:invoice_prefix, params["invoice_prefix"])
@@ -259,7 +301,7 @@ defmodule PhoenixKitBilling.Web.Settings do
          |> assign(:invoice_due_days, params["invoice_due_days"])
          |> assign(:tax_enabled, tax_enabled == "true")
          |> assign(:tax_rate, params["tax_rate"])
-         |> put_flash(:error, gettext("Tax rate must be between 0 and 100"))}
+         |> put_flash(:error, general_error(reason))}
     end
   end
 
