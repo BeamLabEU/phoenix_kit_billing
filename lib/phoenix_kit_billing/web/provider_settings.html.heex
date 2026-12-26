@@ -55,6 +55,9 @@
           <div class="divider my-2"></div>
 
           <form phx-submit="save_stripe" class="space-y-3">
+            <p class="text-xs text-base-content/60">
+              {gettext("A field left blank keeps the value already stored.")}
+            </p>
             <div class="fieldset">
               <label class="label py-1">
                 <span class="fieldset-legend text-xs">{gettext("Secret Key")}</span>
@@ -164,6 +167,9 @@
           <div class="divider my-2"></div>
 
           <form phx-submit="save_paypal" class="space-y-3">
+            <p class="text-xs text-base-content/60">
+              {gettext("A field left blank keeps the value already stored.")}
+            </p>
             <div class="fieldset">
               <label class="label py-1">
                 <span class="fieldset-legend text-xs">{gettext("Mode")}</span>
@@ -285,6 +291,9 @@
           <div class="divider my-2"></div>
 
           <form phx-submit="save_razorpay" class="space-y-3">
+            <p class="text-xs text-base-content/60">
+              {gettext("A field left blank keeps the value already stored.")}
+            </p>
             <div class="fieldset">
               <label class="label py-1">
                 <span class="fieldset-legend text-xs">{gettext("Key ID")}</span>
@@ -394,6 +403,9 @@
           <div class="divider my-2"></div>
 
           <form phx-submit="save_everypay" class="space-y-3">
+            <p class="text-xs text-base-content/60">
+              {gettext("A field left blank keeps the value already stored.")}
+            </p>
             <div class="fieldset">
               <label class="label py-1">
                 <span class="fieldset-legend text-xs">{gettext("Mode")}</span>
@@ -500,7 +512,7 @@
             <ol class="text-sm text-base-content/70 mt-2 space-y-1 list-decimal list-inside">
               <li>{gettext("Create account at stripe.com")}</li>
               <li>{gettext("Get API keys from Dashboard → Developers")}</li>
-              <li>{gettext("Create webhook with events: checkout.session.completed, payment_intent.*")}</li>
+              <li>{gettext("Create webhook with events: checkout.session.*, payment_intent.*")}</li>
               <li>{gettext("Copy webhook signing secret")}</li>
             </ol>
           </div>
