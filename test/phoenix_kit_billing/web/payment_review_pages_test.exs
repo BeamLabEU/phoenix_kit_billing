@@ -193,7 +193,9 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
 
     test "Resume on a subscription paused past its period asks, with the charge and the date",
          %{conn: conn, user: user} do
-      ended = DateTime.utc_now() |> DateTime.add(-5 * 86_400, :second) |> DateTime.truncate(:second)
+      ended =
+        DateTime.utc_now() |> DateTime.add(-5 * 86_400, :second) |> DateTime.truncate(:second)
+
       subscription = subscription!(user, %{status: "paused", current_period_end: ended})
 
       {:ok, view, _html} = live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}")
