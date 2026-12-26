@@ -30,7 +30,7 @@ defmodule PhoenixKitBilling.Web.UserBillingProfileForm do
         {:ok,
          socket
          |> put_flash(:error, gettext("Please log in to manage billing profiles"))
-         |> push_navigate(to: Routes.path("/phoenix_kit/users/log-in"))}
+         |> push_navigate(to: Routes.path("/users/log-in"))}
 
       true ->
         countries = CountryData.countries_for_select()

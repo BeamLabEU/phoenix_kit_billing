@@ -54,6 +54,9 @@ defmodule PhoenixKitBilling.Web.Index do
   # to a holder of the capability that gates the same records elsewhere:
   # order figures need manage_orders, invoice and revenue figures
   # manage_invoices. Links point only where the viewer may go.
+  # The base currency's figure is the tile's value; the others go under it.
+  defp other_currencies(rows, base), do: Enum.reject(rows, fn {code, _} -> code == base end)
+
   defp assign_capabilities(socket) do
     assign(socket,
       can_orders?: Authz.can?(socket, :manage_orders),

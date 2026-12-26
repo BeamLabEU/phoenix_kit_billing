@@ -85,7 +85,7 @@ defmodule PhoenixKitBilling.Web.BillingProfileForm do
   @impl true
   def handle_params(params, _url, socket) do
     project_title = Settings.get_project_title()
-    %{users: users} = Auth.list_users_paginated(limit: 100)
+    %{users: users} = Auth.list_users_paginated(page_size: 100)
     countries = CountryData.countries_for_select()
 
     socket =
@@ -94,8 +94,36 @@ defmodule PhoenixKitBilling.Web.BillingProfileForm do
       |> assign(:users, users)
       |> assign(:countries, countries)
       |> load_profile(params["id"])
+      |> preselect_user(params)
+      |> include_selected_user()
 
     {:noreply, socket}
+  end
+
+  # The order form's "Create one now" link names the customer.
+  defp preselect_user(%{assigns: %{profile: nil}} = socket, %{"user_uuid" => uuid})
+       when is_binary(uuid) do
+    case Auth.get_user(uuid) do
+      %{} = user -> assign(socket, :selected_user_uuid, user.uuid)
+      nil -> socket
+    end
+  end
+
+  defp preselect_user(socket, _params), do: socket
+
+  # The select lists the 100 newest users; the one already chosen is always
+  # among the options, however old the account.
+  defp include_selected_user(socket) do
+    uuid = socket.assigns[:selected_user_uuid]
+    users = socket.assigns.users
+
+    with uuid when is_binary(uuid) <- uuid && to_string(uuid),
+         false <- Enum.any?(users, &(to_string(&1.uuid) == uuid)),
+         %{} = user <- Auth.get_user(uuid) do
+      assign(socket, :users, [user | users])
+    else
+      _ -> socket
+    end
   end
 
   # A profile has no page of its own, so on the edit page its crumb is text:

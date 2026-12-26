@@ -283,7 +283,8 @@ lib/phoenix_kit_billing/
 | `NumberSequence` | `phoenix_kit_billing_number_sequences` | Counter behind order, invoice, receipt and transaction numbers, one row per (scope, year); created by V7 |
 
 Invoice status workflow: `draft → sent → paid`, with `sent → overdue → paid` and
-`→ void` as the exits. An invoice holding money is not voided
+`→ void` as the exits. `sent → overdue` is the daily renewal run's
+(`SubscriptionRenewalWorker` batch calls `mark_overdue_invoices/0`, trash excluded). An invoice holding money is not voided
 (`:invoice_has_payments`): it is refunded, and the refund that takes it to zero
 voids it. A void first closes an open checkout session recorded on the invoice
 (`metadata["checkout"]`, not `closed_at`, not past `expires_at`) through the
@@ -307,7 +308,7 @@ refund Stripe answers a retried key with (`Idempotent-Replayed`) is booked up to
 charge's running total (`refunded_total/1`), since the webhook may have booked it
 between the attempts. PayPal gets the key as `PayPal-Request-Id`; EveryPay takes none.
 The admin refund dialog takes this path for a provider method with a payment on
-the invoice, unless "Already refunded at the provider - only record it" is ticked.
+the invoice, unless "Already refunded at the provider — only record it" is ticked.
 A refund that names no payment (recorded by hand) counts once, through
 `paid_amount`, not against each payment (the webhooks' running-total
 reconciliation still counts it against the charge). A refund the provider fails
@@ -322,8 +323,22 @@ then reads the payment's refunded total back (optional provider callback
 books what the ledger lacks; a failed read-back fails the event for a redelivery.
 A currency with more than two decimal places is refused for provider refunds and
 new invoices (`:currency_too_precise`): the ledger columns are `numeric(15,2)`.
-`metadata["void"]`, `["pay_link_generation"]`, `["voided_by_refund"]` and
-`["refund_failures"]` are billing's own: `Invoice.changeset/2` keeps them.
+`metadata["void"]`, `["pay_link_generation"]`, `["voided_by_refund"]`,
+`["refund_failures"]`, `["unbooked_payments"]` and `["payment_uncertain"]` are
+billing's own: `Invoice.changeset/2` keeps them.
+
+**Payments not booked, and charges that may have gone through.** A provider
+payment in another currency than the invoice's, a second payment on a paid
+invoice, and a payment for more than is left go to
+`metadata["unbooked_payments"]` (`record_unbooked_payment/3`, its own transaction,
+deduplicated by event and charge ids and the ledger), with an admin alert; the
+webhook answers handled; an admin marks one dealt with
+(`resolve_unbooked_payment/3`). A charge on a provider without idempotency keys
+(everything but Stripe) that is neither a success nor a refusal sets
+`metadata["payment_uncertain"]` and stops dunning for it; `confirm_no_payment_taken/1`
+clears it. While either holds (`Invoice.payment_under_review?/1`, second payments
+excepted), `create_checkout_session/3` refuses `:payment_under_review` and the pay
+pages show no pay button.
 
 **Guest invoices.** `create_guest_invoice/2` (no `user_uuid`, details in
 `billing_details`); `InvoiceLinks` signs `Phoenix.Token`s over the invoice uuid with
@@ -413,7 +428,10 @@ and skips an invoice of it that is in the trash, making a new one.
   invoices, transactions, subscriptions, billing profiles and currencies.
 - **`Events`** — PubSub broadcasts for LiveView updates.
 - **`Providers`** — registry (`:stripe`, `:paypal`, `:razorpay`, `:everypay`),
-  availability checks, routing to the right implementation.
+  availability checks, routing to the right implementation. PayPal offers no hosted
+  checkout yet (`hosted_checkout?/1`, `list_checkout_providers/0`): its approved
+  orders are never captured and its webhooks need the whole header map, so it is
+  left out of pay buttons and `create_checkout_session/3` refuses it.
 - **`Utils.WebhookProcessor`** — normalizes provider webhooks into transactions
   and status updates.
 - **`Workers.SubscriptionCharge`** — what signup and the renewal and dunning workers
@@ -532,7 +550,8 @@ All stored through `PhoenixKit.Settings` under module `"billing"`, prefix
 - Per provider: `billing_<provider>_enabled`, `_mode`, plus that provider's
   credential keys (`billing_stripe_secret_key`, `billing_paypal_client_id`,
   `billing_razorpay_key_id`, `billing_everypay_api_username`, …) and webhook
-  secrets.
+  secrets; `billing_everypay_account_currency` (optional, not a credential: blank =
+  unknown) is the EveryPay account's currency.
 
 The base currency is the `is_default` row in `phoenix_kit_currencies`, not a
 setting.

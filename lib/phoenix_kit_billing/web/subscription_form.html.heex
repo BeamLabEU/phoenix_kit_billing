@@ -216,6 +216,8 @@
                     <button
                       type="button"
                       phx-click="resume_subscription"
+                      id="subscription-form-resume"
+                      data-confirm={resume_confirmation(@subscription)}
                       class="btn btn-success btn-sm"
                     >
                       <.icon name="hero-play" class="w-4 h-4" /> {gettext("Resume")}
@@ -232,7 +234,7 @@
                     <button
                       type="button"
                       phx-click="cancel_subscription"
-                      data-confirm={gettext("Cancel this subscription? The trial will end immediately.")}
+                      data-confirm={gettext("Cancel this subscription? It will end when the trial ends.")}
                       class="btn btn-error btn-sm"
                     >
                       <.icon name="hero-x-circle" class="w-4 h-4" /> {gettext("Cancel")}
@@ -278,7 +280,7 @@
                     phx-click="extend_subscription"
                     class="btn btn-outline btn-sm"
                   >
-                    <.icon name="hero-arrow-path" class="w-4 h-4" /> {gettext("Extend 30 days")}
+                    <.icon name="hero-arrow-path" class="w-4 h-4" /> {gettext("Extend by %{days} days", days: extension_days(@subscription))}
                   </button>
                 </div>
               <% end %>

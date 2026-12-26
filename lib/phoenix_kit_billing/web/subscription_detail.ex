@@ -22,6 +22,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
   alias PhoenixKitBilling.Subscription
   alias PhoenixKitBilling.Web.Authz
   alias PhoenixKitBilling.Web.Trail
+  alias PhoenixKitBilling.Workers.SubscriptionCharge
 
   @impl true
   def mount(params, session, socket) do
@@ -49,7 +50,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
             socket
             |> Trail.billing(subscription_name(subscription), [Trail.subscriptions()])
             |> assign(:project_title, project_title)
-            |> assign(:subscription, subscription)
+            |> assign_subscription(subscription)
             |> assign(:subscription_types, types)
             |> assign(:show_change_subscription_type_modal, false)
             |> assign(:selected_new_subscription_type_uuid, nil)
@@ -123,6 +124,23 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
     end)
   end
 
+  @impl true
+  def handle_event("confirm_no_payment", params, socket) do
+    Authz.authorize(socket, :manage_subscriptions, fn ->
+      gated_event("confirm_no_payment", params, socket)
+    end)
+  end
+
+  # The period's invoice, for the note on a charge that may have gone through.
+  defp assign_subscription(socket, subscription) do
+    socket
+    |> assign(:subscription, subscription)
+    |> assign(
+      :period_invoice,
+      subscription && SubscriptionCharge.current_period_invoice(subscription)
+    )
+  end
+
   defp reload_subscription(id) do
     Billing.get_subscription(id, preload: [:subscription_type, :payment_method, :user])
   end
@@ -160,7 +178,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
         {:noreply,
          socket
-         |> assign(:subscription, reload_subscription(subscription.uuid))
+         |> assign_subscription(reload_subscription(subscription.uuid))
          |> put_flash(:info, gettext("Subscription cancelled immediately"))}
 
       {:error, reason} ->
@@ -182,7 +200,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
         {:noreply,
          socket
-         |> assign(:subscription, reload_subscription(subscription.uuid))
+         |> assign_subscription(reload_subscription(subscription.uuid))
          |> put_flash(:info, gettext("Subscription will cancel at period end"))}
 
       {:error, reason} ->
@@ -195,6 +213,47 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
     end
   end
 
+  # The box is the admin's statement that the provider took no money.
+  defp gated_event("confirm_no_payment", %{"checked" => "true"}, socket) do
+    case socket.assigns.period_invoice do
+      %PhoenixKitBilling.Invoice{} = invoice ->
+        case Billing.confirm_no_payment_taken(invoice) do
+          {:ok, _invoice} ->
+            log_subscription(
+              socket,
+              "billing.payment_uncertain_cleared",
+              socket.assigns.subscription,
+              %{
+                "invoice_uuid" => invoice.uuid
+              }
+            )
+
+            {:noreply,
+             socket
+             |> assign_subscription(reload_subscription(socket.assigns.subscription.uuid))
+             |> put_flash(
+               :info,
+               gettext("Cleared: the charge is retried now, under the usual dunning rules.")
+             )}
+
+          {:error, reason} ->
+            {:noreply, put_flash(socket, :error, Errors.message(reason))}
+        end
+
+      nil ->
+        {:noreply, socket}
+    end
+  end
+
+  defp gated_event("confirm_no_payment", _params, socket) do
+    {:noreply,
+     put_flash(
+       socket,
+       :error,
+       gettext("Tick the box once you have checked the provider: no payment was taken.")
+     )}
+  end
+
   defp gated_event("resume", _params, socket) do
     case Billing.resume_subscription(socket.assigns.subscription) do
       {:ok, subscription} ->
@@ -202,7 +261,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
         {:noreply,
          socket
-         |> assign(:subscription, reload_subscription(subscription.uuid))
+         |> assign_subscription(reload_subscription(subscription.uuid))
          |> put_flash(:info, gettext("Subscription resumed"))}
 
       {:error, reason} ->
@@ -222,7 +281,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
         {:noreply,
          socket
-         |> assign(:subscription, reload_subscription(subscription.uuid))
+         |> assign_subscription(reload_subscription(subscription.uuid))
          |> put_flash(:info, gettext("Subscription paused"))}
 
       {:error, reason} ->
@@ -251,7 +310,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
           {:noreply,
            socket
-           |> assign(:subscription, reload_subscription(updated_subscription.uuid))
+           |> assign_subscription(reload_subscription(updated_subscription.uuid))
            |> assign(:show_change_subscription_type_modal, false)
            |> put_flash(:info, gettext("Subscription type changed successfully"))}
 

@@ -122,6 +122,7 @@
                     <.table_row_menu_button
                       phx-click="set_default"
                       phx-value-uuid={currency.uuid}
+                      data-confirm={set_default_confirm(currency)}
                       icon="hero-star"
                       label={gettext("Set as Default")}
                     />
@@ -210,6 +211,7 @@
                         <button
                           phx-click="set_default"
                           phx-value-uuid={currency.uuid}
+                          data-confirm={set_default_confirm(currency)}
                           class="btn btn-xs btn-outline btn-info tooltip tooltip-bottom"
                           data-tip={gettext("Set Default")}
                         >
@@ -239,6 +241,7 @@
                             <.table_row_menu_button
                               phx-click="set_default"
                               phx-value-uuid={currency.uuid}
+                              data-confirm={set_default_confirm(currency)}
                               icon="hero-star"
                               label={gettext("Set as Default")}
                             />

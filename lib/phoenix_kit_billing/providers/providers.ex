@@ -197,9 +197,58 @@ defmodule PhoenixKitBilling.Providers do
   @spec create_checkout_session(atom() | String.t(), map(), keyword()) ::
           {:ok, Provider.checkout_session()} | {:error, term()}
   def create_checkout_session(provider, invoice, opts \\ []) do
-    with {:ok, module} <- get_available_provider(provider) do
+    with {:ok, module} <- get_available_provider(provider),
+         true <- hosted_checkout?(provider) || {:error, :not_supported} do
       module.create_checkout_session(invoice, opts)
     end
+  end
+
+  # PayPal's hosted checkout is not finished: an approved order is never captured,
+  # and its webhooks are not verified (they need the whole header map). Until it is,
+  # it is not offered; its saved-method charges are a separate path and stay.
+  @no_hosted_checkout ~w(paypal)
+
+  @doc """
+  Whether `provider` offers hosted checkout (`create_checkout_session/3`). PayPal
+  does not yet.
+  """
+  @spec hosted_checkout?(atom() | String.t()) :: boolean()
+  def hosted_checkout?(provider), do: to_string(provider) not in @no_hosted_checkout
+
+  @doc """
+  Whether `provider` can take a payment in `currency`. Only EveryPay can say no
+  (its processing account fixes the currency: `billing_everypay_account_currency`);
+  every other provider charges in the currency it is given.
+  """
+  @spec supports_currency?(atom() | String.t(), String.t() | nil) :: boolean()
+  def supports_currency?(provider, currency) do
+    case get_provider(provider) do
+      nil ->
+        false
+
+      module ->
+        if Code.ensure_loaded?(module) and function_exported?(module, :supports_currency?, 1),
+          do: module.supports_currency?(currency),
+          else: true
+    end
+  end
+
+  @doc """
+  The checkout providers that can take a payment of `invoice`: the pay buttons its
+  page shows.
+  """
+  @spec list_checkout_providers_for(map()) :: [atom()]
+  def list_checkout_providers_for(%{currency: currency}) do
+    Enum.filter(list_checkout_providers(), &supports_currency?(&1, currency))
+  end
+
+  @doc """
+  The available providers that offer hosted checkout: the pay buttons an invoice
+  page shows.
+  """
+  @spec list_checkout_providers() :: [atom()]
+  def list_checkout_providers do
+    Enum.filter(list_available_providers(), &hosted_checkout?/1)
   end
 
   @doc """
@@ -329,6 +378,23 @@ defmodule PhoenixKitBilling.Providers do
         else: {:error, :not_supported}
     end
   end
+
+  @doc """
+  Whether `expire_checkout_session/2` can close `provider`'s hosted checkout
+  sessions now: the provider is available (enabled and configured) and
+  implements the optional `expire_checkout_session/1`.
+  """
+  @spec closes_checkout?(atom() | String.t()) :: boolean()
+  def closes_checkout?(provider) when is_atom(provider) or is_binary(provider) do
+    with true <- provider_exists?(provider),
+         {:ok, module} <- get_available_provider(provider) do
+      function_exported?(module, :expire_checkout_session, 1)
+    else
+      _ -> false
+    end
+  end
+
+  def closes_checkout?(_), do: false
 
   @doc """
   Closes a hosted checkout session at its provider, so it can no longer be paid.

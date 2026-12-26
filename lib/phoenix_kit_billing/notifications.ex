@@ -109,7 +109,10 @@ defmodule PhoenixKitBilling.Notifications do
 
   The reason `:invoice_void` is a payment the provider CONFIRMED for an
   invoice that was voided meanwhile: it was not recorded and needs refunding
-  at the provider.
+  at the provider. `:currency_mismatch`, `:second_payment` and
+  `:exceeds_remaining` are payments the provider confirmed and billing did not
+  book (`Invoice.unbooked_payments/1`), and `:payment_uncertain` a charge that may
+  have gone through (`Invoice.payment_uncertain/1`); these link to the invoice.
   """
   def payment_failed(invoice, reason) do
     safely(fn ->
@@ -123,8 +126,17 @@ defmodule PhoenixKitBilling.Notifications do
     end)
   end
 
-  # A charge on a void invoice is worked on that invoice: it lists the charge.
-  defp payment_failed_link(%{uuid: uuid}, :invoice_void) when is_binary(uuid),
+  # A charge on a void invoice is worked on that invoice: it lists the charge. So are
+  # the payments held there and a charge that may have gone through.
+  @on_invoice [
+    :invoice_void,
+    :currency_mismatch,
+    :second_payment,
+    :exceeds_remaining,
+    :payment_uncertain
+  ]
+
+  defp payment_failed_link(%{uuid: uuid}, reason) when is_binary(uuid) and reason in @on_invoice,
     do: Paths.invoice_detail(uuid)
 
   defp payment_failed_link(_invoice, _reason), do: Routes.path("/admin/billing/invoices")
@@ -132,6 +144,30 @@ defmodule PhoenixKitBilling.Notifications do
   defp payment_failed_text(invoice, :invoice_void) do
     "A payment arrived for void invoice #{number(invoice)} and was not recorded - " <>
       "refund it at the payment provider"
+  end
+
+  defp payment_failed_text(invoice, :currency_mismatch) do
+    "A payment for #{number(invoice)} arrived in another currency than the invoice's " <>
+      "and was held for review: refund it at the payment provider or record it by hand"
+  end
+
+  defp payment_failed_text(invoice, :second_payment) do
+    "Second payment received on paid invoice #{number(invoice)}: refund it at the " <>
+      "payment provider"
+  end
+
+  defp payment_failed_text(invoice, :exceeds_remaining) do
+    "A payment for #{number(invoice)} was more than was left to pay and was held for " <>
+      "review: refund it at the payment provider or record it by hand"
+  end
+
+  defp payment_failed_text(invoice, :payment_uncertain) do
+    "The last charge for #{number(invoice)} may have gone through at the payment " <>
+      "provider: check the provider before charging again"
+  end
+
+  defp payment_failed_text(invoice, reason) when not is_atom(reason) and not is_binary(reason) do
+    "Payment failed for #{number(invoice)}: #{truncate(inspect(reason), 100)}"
   end
 
   defp payment_failed_text(invoice, reason) do

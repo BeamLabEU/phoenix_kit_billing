@@ -217,6 +217,45 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
   end
 
   @doc """
+  What voiding does to the customer's open checkout, for the Void dialog:
+  `{:closed, provider}` when the provider can close it, `{:left_open, provider}`
+  when it cannot (it does not implement closing, or is not available now),
+  `nil` when the invoice has no open checkout or holds money (a void of a
+  paid invoice is refused, and closes nothing).
+  """
+  def void_checkout_note(invoice) do
+    paid? = Decimal.positive?(invoice.paid_amount || Decimal.new(0))
+
+    case not paid? && PhoenixKitBilling.open_checkout(invoice.metadata || %{}) do
+      %{"provider" => provider} when is_binary(provider) ->
+        if PhoenixKitBilling.Providers.closes_checkout?(provider),
+          do: {:closed, provider},
+          else: {:left_open, provider}
+
+      _ ->
+        nil
+    end
+  end
+
+  @doc """
+  The most the refund dialog lets the admin enter, shown as its "Max:".
+
+  `refundable` is what `provider_refundable/2` gave for the chosen method. A
+  refund made at the provider is capped by what that provider can still
+  refund (already bounded by the paid amount); a refund that is only
+  recorded, or goes through a method with no provider (`refundable` is nil),
+  is capped by the paid amount.
+  """
+  def refund_max(invoice, refundable, record_only?) do
+    paid = invoice.paid_amount || Decimal.new(0)
+
+    case not record_only? && refundable do
+      %Decimal{} = refundable -> Decimal.min(paid, refundable)
+      _ -> paid
+    end
+  end
+
+  @doc """
   Formats payment method name for display.
   """
   def format_payment_method_name("bank"), do: "Bank Transfer"

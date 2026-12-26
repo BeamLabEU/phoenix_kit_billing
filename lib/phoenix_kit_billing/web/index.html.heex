@@ -54,6 +54,13 @@
             currency={@stats.default_currency}
           />
         </div>
+        <div
+          :for={{code, amount} <- other_currencies(@stats.paid_revenue_by_currency, @stats.default_currency)}
+          class="text-sm text-success"
+          id={"billing-paid-revenue-#{code}"}
+        >
+          <.currency_compact amount={amount} currency={code} />
+        </div>
         <div class="stat-desc">
           {gettext("%{count} paid invoices", count: @stats.paid_invoices_count)}
         </div>
@@ -66,6 +73,13 @@
         <div class="stat-title">{gettext("Pending")}</div>
         <div class="stat-value text-warning">
           <.currency_compact amount={@stats.pending_revenue} currency={@stats.default_currency} />
+        </div>
+        <div
+          :for={{code, amount} <- other_currencies(@stats.pending_revenue_by_currency, @stats.default_currency)}
+          class="text-sm text-warning"
+          id={"billing-pending-revenue-#{code}"}
+        >
+          <.currency_compact amount={amount} currency={code} />
         </div>
         <div class="stat-desc">
           {gettext("%{count} pending invoices", count: @stats.pending_invoices_count)}

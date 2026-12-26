@@ -91,7 +91,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
   @impl true
   def handle_params(params, _url, socket) do
     project_title = Settings.get_project_title()
-    %{users: users} = Auth.list_users_paginated(limit: 100)
+    %{users: users} = Auth.list_users_paginated(page_size: 100)
     currencies = Billing.list_currencies(enabled: true)
     # §3.3: base = is_default row (billing_default_currency is no longer read)
     default_currency = (Billing.get_base_currency() || %{code: nil}).code
@@ -103,8 +103,24 @@ defmodule PhoenixKitBilling.Web.OrderForm do
       |> assign(:currencies, currencies)
       |> assign(:default_currency, default_currency)
       |> load_order(params["id"])
+      |> include_selected_user()
 
     {:noreply, socket}
+  end
+
+  # The select lists the 100 newest users; the one already chosen is always
+  # among the options, however old the account.
+  defp include_selected_user(socket) do
+    uuid = socket.assigns[:selected_user_uuid]
+    users = socket.assigns.users
+
+    with uuid when is_binary(uuid) <- uuid && to_string(uuid),
+         false <- Enum.any?(users, &(to_string(&1.uuid) == uuid)),
+         %{} = user <- Auth.get_user(uuid) do
+      assign(socket, :users, [user | users])
+    else
+      _ -> socket
+    end
   end
 
   defp load_order(socket, nil) do
@@ -284,6 +300,19 @@ defmodule PhoenixKitBilling.Web.OrderForm do
   def handle_event("update_line_item", _params, socket), do: {:noreply, socket}
 
   @impl true
+  # A new order needs a customer, and the changeset's error for a missing one is
+  # on the billing snapshot, a field the form has no input for.
+  def handle_event(
+        "save",
+        %{"order" => order_params},
+        %{assigns: %{order: nil, selected_user_uuid: nil}} = socket
+      )
+      when is_map(order_params) do
+    Authz.authorize(socket, :manage_orders, fn ->
+      {:noreply, put_flash(socket, :error, gettext("Please select a customer"))}
+    end)
+  end
+
   def handle_event("save", %{"order" => order_params} = submitted, socket)
       when is_map(order_params) do
     Authz.authorize(socket, :manage_orders, fn ->
@@ -682,12 +711,18 @@ defmodule PhoenixKitBilling.Web.OrderForm do
 
   defp get_country_tax_info(nil), do: {nil, nil, nil}
 
+  # While tax is off a new order is taxed at nothing, whatever the country
+  # (`Billing.tax_rate_for/1`, which subscriptions use, says the same).
   defp get_country_tax_info(country_code) when is_binary(country_code) do
-    tax_rate = Order.get_country_tax_rate(country_code)
-    vat_percent = CountryData.get_standard_vat_percent(country_code)
     country_name = CountryData.get_country_name(country_code)
 
-    {tax_rate, country_name, vat_percent}
+    if Billing.tax_enabled?() do
+      tax_rate = Order.get_country_tax_rate(country_code)
+      vat_percent = CountryData.get_standard_vat_percent(country_code)
+      {tax_rate, country_name, vat_percent}
+    else
+      {Decimal.new("0"), country_name, nil}
+    end
   end
 
   defp get_country_tax_info(_), do: {nil, nil, nil}

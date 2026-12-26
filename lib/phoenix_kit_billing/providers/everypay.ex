@@ -25,6 +25,12 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
   - `mode` is `"test"` (demo gateway) or `"live"` (production gateway).
   - `account_name` is the EveryPay processing account; it also fixes the
     currency, so EveryPay one-off requests do not send a currency.
+  - `billing_everypay_account_currency` (optional) is that account's currency, as
+    the merchant portal shows it (`EUR`). When it is set, an invoice in another
+    currency is refused (`:currency_not_supported`, before any request) and the pay
+    pages offer no EveryPay button for it. Blank means unknown: nothing is refused,
+    and a payment that comes back in another currency is held for an admin, not
+    booked (see `PhoenixKitBilling.Invoice.unbooked_payments/1`).
 
   ## Webhook / Callback Verification
 
@@ -99,6 +105,7 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
     due = Decimal.sub(invoice.total, Map.get(invoice, :paid_amount) || Decimal.new(0))
 
     with {:ok, config} <- ensure_configured(),
+         :ok <- ensure_account_currency(config, invoice.currency),
          :ok <- ensure_positive_amount(due),
          {:ok, amount} <- decimal_to_amount(due, invoice.currency) do
       params =
@@ -167,7 +174,8 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
   """
   @impl true
   def charge_payment_method(payment_method, amount, opts) do
-    with {:ok, config} <- ensure_configured() do
+    with {:ok, config} <- ensure_configured(),
+         :ok <- ensure_account_currency(config, Keyword.get(opts, :currency)) do
       order_reference =
         case Keyword.get(opts, :invoice_uuid) do
           nil -> to_string(payment_method.uuid)
@@ -277,7 +285,7 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
         }
         |> maybe_put(:amount, amount && decimal_to_amount(amount))
 
-      path = "/payments/#{provider_transaction_id}/refund"
+      path = "/payments/#{URI.encode_www_form(to_string(provider_transaction_id))}/refund"
 
       case everypay_request(:post, path, params, config) do
         {:ok, %{"payment_state" => state, "payment_reference" => reference} = body}
@@ -327,7 +335,9 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
     with {:ok, config} <- ensure_configured() do
       query = URI.encode_query(%{"api_username" => config[:api_username]})
 
-      case everypay_request(:get, "/payments/#{payment_reference}?#{query}", nil, config) do
+      path = "/payments/#{URI.encode_www_form(payment_reference)}?#{query}"
+
+      case everypay_request(:get, path, nil, config) do
         {:ok, %{"payment_reference" => _} = payment} -> {:ok, payment}
         {:ok, body} -> {:error, {:invalid_response, body}}
         {:error, reason} -> {:error, reason}
@@ -364,9 +374,43 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
       api_username: Settings.get_setting("billing_everypay_api_username", ""),
       api_secret: Settings.get_setting("billing_everypay_api_secret", ""),
       account_name: Settings.get_setting("billing_everypay_account_name", ""),
+      account_currency:
+        normalize_currency(Settings.get_setting("billing_everypay_account_currency", "")),
       mode: Settings.get_setting("billing_everypay_mode", "test")
     }
   end
+
+  @doc """
+  The currency of the configured processing account
+  (`billing_everypay_account_currency`, upper-cased), or nil when it is not set.
+  """
+  @spec account_currency() :: String.t() | nil
+  def account_currency, do: get_config()[:account_currency]
+
+  @doc """
+  Whether EveryPay can take a payment in `currency`: always, while the account
+  currency is not set.
+  """
+  @spec supports_currency?(String.t() | nil) :: boolean()
+  def supports_currency?(currency), do: ensure_account_currency(get_config(), currency) == :ok
+
+  defp ensure_account_currency(%{account_currency: nil}, _currency), do: :ok
+
+  defp ensure_account_currency(%{account_currency: account}, currency) when is_binary(currency) do
+    if String.upcase(currency) == account, do: :ok, else: {:error, :currency_not_supported}
+  end
+
+  # A charge that names no currency cannot be checked against the account's.
+  defp ensure_account_currency(_config, _currency), do: :ok
+
+  defp normalize_currency(value) when is_binary(value) do
+    case value |> String.trim() |> String.upcase() do
+      "" -> nil
+      code -> code
+    end
+  end
+
+  defp normalize_currency(_value), do: nil
 
   defp ensure_configured do
     config = get_config()

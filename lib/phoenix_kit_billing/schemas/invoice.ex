@@ -188,7 +188,16 @@ defmodule PhoenixKitBilling.Invoice do
   # (`InvoiceLinks.revoke/1`; reset, it would bring revoked payment links back): an
   # input can neither forge them nor wipe them. A new invoice has none; a stored
   # one keeps what it has.
-  @billing_owned_metadata ["void", "pay_link_generation", "voided_by_refund", "refund_failures"]
+  # `metadata["unbooked_payments"]` and `metadata["payment_uncertain"]` are the money
+  # trail of payments not booked and of charges that may have gone through.
+  @billing_owned_metadata [
+    "void",
+    "pay_link_generation",
+    "voided_by_refund",
+    "refund_failures",
+    "unbooked_payments",
+    "payment_uncertain"
+  ]
   # An atom key is cast as it is and stored under its string: dropped as well, or
   # `%{voided_by_refund: ...}` would forge the trail on a new invoice.
   @billing_owned_metadata_keys @billing_owned_metadata ++
@@ -554,6 +563,47 @@ defmodule PhoenixKitBilling.Invoice do
       do: list
 
   def payments_after_void(%__MODULE__{}), do: []
+
+  @doc """
+  Provider payments for this invoice that were NOT booked, from
+  `metadata["unbooked_payments"]`: money the customer paid that is not on the
+  ledger. Each entry carries `"reason"`: `"currency_mismatch"` (paid in another
+  currency than the invoice's), `"second_payment"` (a payment on an invoice that was
+  already paid) or `"exceeds_remaining"` (more than was left to pay). An entry an
+  admin has dealt with carries `"resolved_at"`. Empty when there are none.
+  """
+  @spec unbooked_payments(t()) :: [map()]
+  def unbooked_payments(%__MODULE__{metadata: %{"unbooked_payments" => list}}) when is_list(list),
+    do: list
+
+  def unbooked_payments(%__MODULE__{}), do: []
+
+  @doc "The unbooked payments an admin has not dealt with yet."
+  @spec open_unbooked_payments(t()) :: [map()]
+  def open_unbooked_payments(%__MODULE__{} = invoice) do
+    Enum.reject(unbooked_payments(invoice), &is_binary(&1["resolved_at"]))
+  end
+
+  @doc """
+  The last charge of this invoice that may or may not have gone through at the
+  provider (a timeout or an unclear answer from a provider that has no idempotency
+  key): `metadata["payment_uncertain"]` with `"provider"`, `"reason"` and `"at"`, or
+  nil. Cleared by an admin who checked the provider.
+  """
+  @spec payment_uncertain(t()) :: map() | nil
+  def payment_uncertain(%__MODULE__{metadata: %{"payment_uncertain" => %{} = flag}}), do: flag
+  def payment_uncertain(%__MODULE__{}), do: nil
+
+  @doc """
+  Whether a payment for this invoice is waiting for an admin: a payment held because
+  of its currency or its amount, or a charge that may have gone through. While it
+  is, nothing offers to pay the invoice again (the customer could pay twice).
+  """
+  @spec payment_under_review?(t()) :: boolean()
+  def payment_under_review?(%__MODULE__{} = invoice) do
+    payment_uncertain(invoice) != nil or
+      Enum.any?(open_unbooked_payments(invoice), &(&1["reason"] != "second_payment"))
+  end
 
   @doc """
   Checks if invoice has a receipt.

@@ -120,6 +120,12 @@ defmodule PhoenixKitBilling.Errors do
           | :timestamp_too_old
           | :transaction_not_found
           | {:charged_not_recorded, term()}
+          | {:first_charge_retrying, term()}
+          | {:payment_uncertain, term()}
+          | :currency_not_supported
+          | :payment_uncertain
+          | :payment_under_review
+          | :period_invoice_open
           | {:refunded_not_recorded, term(), term()}
           | :unknown_event
           | :user_not_assignable
@@ -322,8 +328,40 @@ defmodule PhoenixKitBilling.Errors do
 
   def message(:user_not_found), do: gettext("User not found.")
 
+  def message({:charged_not_recorded, :currency_mismatch}) do
+    gettext(
+      "The payment was taken in another currency than the invoice's and was not recorded. It is held on the invoice: refund it at the provider or record it by hand."
+    )
+  end
+
+  def message({:payment_uncertain, _reason}), do: message(:payment_uncertain)
+
+  def message(:payment_uncertain) do
+    gettext(
+      "The charge may have gone through at the payment provider. Check the provider before charging again."
+    )
+  end
+
+  def message(:payment_under_review),
+    do: gettext("A payment for this invoice is being reviewed.")
+
+  def message(:currency_not_supported),
+    do: gettext("This payment method does not take payments in this invoice's currency.")
+
+  def message(:period_invoice_open) do
+    gettext(
+      "The invoice of the period that ended while the subscription was paused is still open. Void it, or record its payment, before resuming."
+    )
+  end
+
   def message({:charged_not_recorded, _reason}) do
     gettext("The payment was taken but could not be recorded. Reconcile it by hand.")
+  end
+
+  def message({:first_charge_retrying, _reason}) do
+    gettext(
+      "The first payment did not go through (a provider or connection problem, not a refusal). The subscription is past due and the payment will be retried."
+    )
   end
 
   def message({:checkout_not_closed, _reason}) do
@@ -342,7 +380,7 @@ defmodule PhoenixKitBilling.Errors do
     changeset
     |> Ecto.Changeset.traverse_errors(fn {msg, opts} ->
       Enum.reduce(opts, msg, fn {key, value}, acc ->
-        String.replace(acc, "%{#{key}}", to_string(value))
+        String.replace(acc, "%{#{key}}", fn _ -> option_text(value) end)
       end)
     end)
     |> Enum.map_join("; ", fn {field, errors} -> "#{field}: #{Enum.join(errors, ", ")}" end)
@@ -353,4 +391,11 @@ defmodule PhoenixKitBilling.Errors do
   def message(reason) do
     gettext("Unexpected error: %{reason}", reason: inspect(reason))
   end
+
+  # A validation option is not always text: a cast error carries its type,
+  # e.g. `{:array, :string}`, which has no `String.Chars`.
+  defp option_text(value) when is_binary(value) or is_atom(value) or is_number(value),
+    do: to_string(value)
+
+  defp option_text(value), do: inspect(value)
 end

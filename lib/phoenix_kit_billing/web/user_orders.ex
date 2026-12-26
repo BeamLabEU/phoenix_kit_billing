@@ -37,7 +37,7 @@ defmodule PhoenixKitBilling.Web.UserOrders do
         {:ok,
          socket
          |> put_flash(:error, gettext("Please log in to view your orders"))
-         |> push_navigate(to: Routes.path("/phoenix_kit/users/log-in"))}
+         |> push_navigate(to: Routes.path("/users/log-in"))}
 
       true ->
         orders = Billing.list_user_orders(user.uuid, %{}, preload: [invoices: :transactions])

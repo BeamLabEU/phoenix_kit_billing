@@ -50,6 +50,7 @@ defmodule PhoenixKitBilling.Web.ReceiptPrint do
           # Calculate receipt status and related data
           receipt_status = Billing.calculate_receipt_status(invoice, transactions)
           {total_refunded, last_refund_date} = calculate_refund_info(transactions)
+          original_paid = original_paid_amount(transactions)
           last_payment_date = get_last_payment_date(transactions)
 
           socket =
@@ -66,6 +67,7 @@ defmodule PhoenixKitBilling.Web.ReceiptPrint do
             |> assign(:footer_text, DocumentBranding.footer_text())
             |> assign(:receipt_status, receipt_status)
             |> assign(:total_refunded, total_refunded)
+            |> assign(:original_paid, original_paid)
             |> assign(:last_refund_date, last_refund_date)
             |> assign(:last_payment_date, last_payment_date)
 
@@ -82,6 +84,17 @@ defmodule PhoenixKitBilling.Web.ReceiptPrint do
   @impl true
   def handle_params(_params, _url, socket) do
     {:noreply, socket}
+  end
+
+  # What was paid before any refund: the payments, not `paid_amount`, which is
+  # the ledger's net. A row that puts back a refund the provider failed
+  # (`"source" => "refund_failed"`) is no payment.
+  defp original_paid_amount(transactions) do
+    transactions
+    |> Enum.filter(&Decimal.positive?(&1.amount))
+    |> Enum.reject(&match?(%{"source" => "refund_failed"}, &1.provider_data || %{}))
+    |> Enum.map(& &1.amount)
+    |> Enum.reduce(Decimal.new(0), &Decimal.add/2)
   end
 
   defp calculate_refund_info(transactions) do

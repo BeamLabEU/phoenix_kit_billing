@@ -54,11 +54,14 @@ defmodule PhoenixKitBilling.Web.VoidDialogTest do
     {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
     view |> element("#void-invoice-button") |> render_click()
     refute has_element?(view, "#void-anyway-button")
+    assert has_element?(view, "#void-checkout-note", "closed too")
 
     capture_log(fn -> view |> form("#void-invoice-form") |> render_submit() end)
 
     assert Repo.get!(Invoice, invoice.uuid).status == "sent"
     assert has_element?(view, "#void-checkout-unreachable")
+    # The checkout was not closed: the note that said it would be is gone.
+    refute has_element?(view, "#void-checkout-note")
     assert has_element?(view, "#void-anyway-button")
 
     view |> form("#void-invoice-form") |> render_submit(%{"void_anyway" => "true"})

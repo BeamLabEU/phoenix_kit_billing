@@ -4,8 +4,18 @@ defmodule PhoenixKitBilling.Providers.CheckoutBalanceTest do
   alias PhoenixKit.Settings
   alias PhoenixKitBilling.Invoice
   alias PhoenixKitBilling.Providers
+  alias PhoenixKitBilling.Providers.PayPal
 
   @providers [:paypal, :razorpay, :everypay]
+  # PayPal's hosted checkout is not offered (`Providers.create_checkout_session/3`
+  # refuses it, see paypal_hosted_checkout_test), but its module's session code is
+  # kept, so it is called directly here.
+  defp checkout(:paypal, invoice, opts),
+    do: PayPal.create_checkout_session(invoice, opts)
+
+  defp checkout(provider, invoice, opts),
+    do: Providers.create_checkout_session(provider, invoice, opts)
+
   @opts [success_url: "https://shop.test/done", cancel_url: "https://shop.test/cancel"]
 
   setup do
@@ -88,7 +98,7 @@ defmodule PhoenixKitBilling.Providers.CheckoutBalanceTest do
   for provider <- @providers do
     test "#{provider} accepts a real invoice and charges only its remaining balance" do
       provider = unquote(provider)
-      assert {:ok, %{url: url}} = Providers.create_checkout_session(provider, invoice(), @opts)
+      assert {:ok, %{url: url}} = checkout(provider, invoice(), @opts)
       assert is_binary(url)
       assert_received {^provider, body}
 
@@ -109,7 +119,7 @@ defmodule PhoenixKitBilling.Providers.CheckoutBalanceTest do
       settled = %{invoice() | paid_amount: Decimal.new("25.00")}
 
       assert {:error, :nothing_to_pay} =
-               Providers.create_checkout_session(provider, settled, @opts)
+               checkout(provider, settled, @opts)
 
       refute_received {^provider, _}
       refute_received {:http_request, _}

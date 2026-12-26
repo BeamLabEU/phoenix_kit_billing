@@ -482,6 +482,19 @@ defmodule PhoenixKitBilling.ErrorsTest do
       assert Errors.message(:totally_unmapped) == "Unexpected error: :totally_unmapped"
     end
 
+    test "formats a cast error whose option is a type, not text" do
+      changeset =
+        {%{}, %{tags: {:array, :string}}}
+        |> Ecto.Changeset.cast(%{tags: "not a list"}, [:tags])
+
+      assert Errors.message(changeset) == "tags: is invalid"
+
+      changeset =
+        Ecto.Changeset.add_error(changeset, :tags, "must be %{type}", type: {:array, :string})
+
+      assert Errors.message(changeset) =~ "must be {:array, :string}"
+    end
+
     test "formats an Ecto.Changeset into a field: message string" do
       changeset =
         {%{}, %{name: :string}}

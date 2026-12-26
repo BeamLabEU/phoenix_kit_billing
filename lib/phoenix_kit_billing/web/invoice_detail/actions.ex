@@ -67,19 +67,25 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
          |> put_flash(:info, gettext("Payment recorded successfully"))}
 
       {:error, :not_payable} ->
-        {:noreply, put_flash(socket, :error, "Invoice cannot receive payments in current status")}
+        {:noreply,
+         put_flash(socket, :error, gettext("Invoice cannot receive payments in current status"))}
 
       {:error, :exceeds_remaining} ->
-        {:noreply, put_flash(socket, :error, "Payment amount exceeds remaining balance")}
+        {:noreply, put_flash(socket, :error, gettext("Payment amount exceeds remaining balance"))}
 
       {:error, :invalid_amount} ->
-        {:noreply, put_flash(socket, :error, "Invalid payment amount")}
+        {:noreply, put_flash(socket, :error, gettext("Invalid payment amount"))}
 
       {:error, changeset} when is_struct(changeset, Ecto.Changeset) ->
-        {:noreply, put_flash(socket, :error, "Failed to record payment")}
+        {:noreply, put_flash(socket, :error, gettext("Failed to record payment"))}
 
       {:error, reason} ->
-        {:noreply, put_flash(socket, :error, "Failed to record payment: #{inspect(reason)}")}
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           gettext("Failed to record payment: %{reason}", reason: Errors.message(reason))
+         )}
     end
   end
 
@@ -121,7 +127,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
          |> Phoenix.Component.assign(:checkout_loading, nil)
          |> put_flash(
            :error,
-           gettext("Failed to create checkout session: %{reason}", reason: inspect(reason))
+           gettext("Failed to create checkout session: %{reason}", reason: Errors.message(reason))
          )}
     end
   end
@@ -137,7 +143,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
     current_scope = socket.assigns[:phoenix_kit_current_scope]
 
     if desc == "" do
-      {:noreply, put_flash(socket, :error, "Refund reason is required")}
+      {:noreply, put_flash(socket, :error, gettext("Refund reason is required"))}
     else
       attrs = %{
         amount: amount,
@@ -304,35 +310,35 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
          put_flash(socket, :error, gettext("This refund id is already recorded on this invoice."))}
 
       {:error, :not_refundable} ->
-        {:noreply, put_flash(socket, :error, "Invoice has no payments to refund")}
+        {:noreply, put_flash(socket, :error, gettext("Invoice has no payments to refund"))}
 
       {:error, :exceeds_paid_amount} ->
-        {:noreply, put_flash(socket, :error, "Refund amount exceeds paid amount")}
+        {:noreply, put_flash(socket, :error, gettext("Refund amount exceeds paid amount"))}
 
       {:error, :invalid_amount} ->
-        {:noreply, put_flash(socket, :error, "Invalid refund amount")}
+        {:noreply, put_flash(socket, :error, gettext("Invalid refund amount"))}
 
       {:error, _reason} ->
-        {:noreply, put_flash(socket, :error, "Failed to record refund")}
+        {:noreply, put_flash(socket, :error, gettext("Failed to record refund"))}
     end
   end
 
-  # A guest payer cannot open the admin print page: their email links to the
-  # public payment page instead. A user's email is unchanged.
+  # A customer cannot open the admin print pages, so an email links to the signed
+  # public payment page (it shows paid and void invoices too), for guests and account
+  # holders alike, and to nothing when links cannot be signed. Receipts, credit notes
+  # and payment confirmations have no public page yet: their emails carry no link
+  # (the templates drop the button) rather than one to a page the customer is refused.
   @doc false
-  def invoice_url(%{user_uuid: nil} = invoice) do
+  def invoice_url(invoice) do
     if PhoenixKitBilling.InvoiceLinks.available?(),
-      do: PhoenixKitBilling.InvoiceLinks.pay_url(invoice),
-      else: Routes.base_url() <> Paths.invoice_print(invoice.uuid)
+      do: PhoenixKitBilling.InvoiceLinks.pay_url(invoice)
   end
-
-  def invoice_url(invoice), do: Routes.base_url() <> Paths.invoice_print(invoice.uuid)
 
   def send_invoice(socket) do
     invoice = socket.assigns.invoice
     email = socket.assigns.send_email
 
-    case Billing.send_invoice(invoice, invoice_url: invoice_url(invoice), to_email: email) do
+    case Billing.send_invoice(invoice, invoice_url: invoice_url(invoice) || "", to_email: email) do
       {:ok, updated_invoice, email_result} ->
         Activity.log("billing.invoice_sent",
           actor_uuid: actor_uuid(socket),
@@ -348,7 +354,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
         # Issuing IS sending, from the customer's point of view.
         _ = PhoenixKitBilling.Notifications.invoice_issued(updated_invoice)
 
-        {kind, message} = send_email_flash("Invoice", email, email_result)
+        {kind, message} = send_email_flash(:invoice, email, email_result)
 
         {:noreply,
          socket
@@ -357,16 +363,20 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
          |> put_flash(kind, message)}
 
       {:error, reason} ->
-        {:noreply, put_flash(socket, :error, "Failed to send invoice: #{Errors.message(reason)}")}
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           gettext("Failed to send invoice: %{reason}", reason: Errors.message(reason))
+         )}
     end
   end
 
   def send_receipt(socket) do
     invoice = socket.assigns.invoice
     email = socket.assigns.send_receipt_email
-    receipt_url = Routes.base_url() <> Paths.receipt_print(invoice.uuid)
 
-    case Billing.send_receipt(invoice, receipt_url: receipt_url, to_email: email) do
+    case Billing.send_receipt(invoice, to_email: email) do
       {:ok, updated_invoice, email_result} ->
         Activity.log("billing.receipt_sent",
           actor_uuid: actor_uuid(socket),
@@ -379,7 +389,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
           }
         )
 
-        {kind, message} = send_email_flash("Receipt", email, email_result)
+        {kind, message} = send_email_flash(:receipt, email, email_result)
 
         {:noreply,
          socket
@@ -388,13 +398,19 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
          |> put_flash(kind, message)}
 
       {:error, :invoice_not_paid} ->
-        {:noreply, put_flash(socket, :error, "Invoice must be paid before sending receipt")}
+        {:noreply,
+         put_flash(socket, :error, gettext("Invoice must be paid before sending receipt"))}
 
       {:error, :receipt_not_generated} ->
-        {:noreply, put_flash(socket, :error, "Receipt has not been generated yet")}
+        {:noreply, put_flash(socket, :error, gettext("Receipt has not been generated yet"))}
 
       {:error, reason} ->
-        {:noreply, put_flash(socket, :error, "Failed to send receipt: #{inspect(reason)}")}
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           gettext("Failed to send receipt: %{reason}", reason: Errors.message(reason))
+         )}
     end
   end
 
@@ -404,14 +420,9 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
     transaction_uuid = socket.assigns.send_credit_note_transaction_uuid
     transaction = Enum.find(socket.assigns.transactions, &(&1.uuid == transaction_uuid))
 
-    credit_note_url = Routes.base_url() <> Paths.credit_note(invoice.uuid, transaction_uuid)
-
     with %{} <- transaction,
          {:ok, updated_transaction, email_result} <-
-           Billing.send_credit_note(invoice, transaction,
-             credit_note_url: credit_note_url,
-             to_email: email
-           ) do
+           Billing.send_credit_note(invoice, transaction, to_email: email) do
       Activity.log("billing.credit_note_sent",
         actor_uuid: actor_uuid(socket),
         actor_role: actor_role(socket),
@@ -423,7 +434,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
       updated_transactions =
         update_transaction_in_list(socket.assigns.transactions, updated_transaction)
 
-      {kind, message} = send_email_flash("Credit note", email, email_result)
+      {kind, message} = send_email_flash(:credit_note, email, email_result)
 
       {:noreply,
        socket
@@ -433,16 +444,21 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
        |> put_flash(kind, message)}
     else
       nil ->
-        {:noreply, put_flash(socket, :error, "Transaction not found")}
+        {:noreply, put_flash(socket, :error, gettext("Transaction not found"))}
 
       {:error, :not_a_refund} ->
-        {:noreply, put_flash(socket, :error, "Transaction is not a refund")}
+        {:noreply, put_flash(socket, :error, gettext("Transaction is not a refund"))}
 
       {:error, :no_recipient_email} ->
-        {:noreply, put_flash(socket, :error, "No recipient email address")}
+        {:noreply, put_flash(socket, :error, gettext("No recipient email address"))}
 
       {:error, reason} ->
-        {:noreply, put_flash(socket, :error, "Failed to send credit note: #{inspect(reason)}")}
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           gettext("Failed to send credit note: %{reason}", reason: Errors.message(reason))
+         )}
     end
   end
 
@@ -452,14 +468,9 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
     transaction_uuid = socket.assigns.send_payment_confirmation_transaction_uuid
     transaction = Enum.find(socket.assigns.transactions, &(&1.uuid == transaction_uuid))
 
-    payment_url = Routes.base_url() <> Paths.payment_confirmation(invoice.uuid, transaction_uuid)
-
     with %{} <- transaction,
          {:ok, updated_transaction, email_result} <-
-           Billing.send_payment_confirmation(invoice, transaction,
-             payment_url: payment_url,
-             to_email: email
-           ) do
+           Billing.send_payment_confirmation(invoice, transaction, to_email: email) do
       Activity.log("billing.payment_confirmation_sent",
         actor_uuid: actor_uuid(socket),
         actor_role: actor_role(socket),
@@ -471,7 +482,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
       updated_transactions =
         update_transaction_in_list(socket.assigns.transactions, updated_transaction)
 
-      {kind, message} = send_email_flash("Payment confirmation", email, email_result)
+      {kind, message} = send_email_flash(:payment_confirmation, email, email_result)
 
       {:noreply,
        socket
@@ -481,17 +492,23 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
        |> put_flash(kind, message)}
     else
       nil ->
-        {:noreply, put_flash(socket, :error, "Transaction not found")}
+        {:noreply, put_flash(socket, :error, gettext("Transaction not found"))}
 
       {:error, :not_a_payment} ->
-        {:noreply, put_flash(socket, :error, "Transaction is not a payment")}
+        {:noreply, put_flash(socket, :error, gettext("Transaction is not a payment"))}
 
       {:error, :no_recipient_email} ->
-        {:noreply, put_flash(socket, :error, "No recipient email address")}
+        {:noreply, put_flash(socket, :error, gettext("No recipient email address"))}
 
       {:error, reason} ->
         {:noreply,
-         put_flash(socket, :error, "Failed to send payment confirmation: #{inspect(reason)}")}
+         put_flash(
+           socket,
+           :error,
+           gettext("Failed to send payment confirmation: %{reason}",
+             reason: Errors.message(reason)
+           )
+         )}
     end
   end
 
@@ -567,6 +584,52 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
     end
   end
 
+  def resolve_unbooked_payment(socket, index) do
+    invoice = socket.assigns.invoice
+
+    case Billing.resolve_unbooked_payment(invoice, index, actor_uuid: actor_uuid(socket)) do
+      {:ok, _invoice} ->
+        Activity.log("billing.unbooked_payment_resolved",
+          actor_uuid: actor_uuid(socket),
+          actor_role: actor_role(socket),
+          resource_type: "invoice",
+          resource_uuid: invoice.uuid,
+          metadata: %{"invoice_number" => invoice.invoice_number, "index" => index}
+        )
+
+        {:noreply,
+         socket
+         |> reload_invoice()
+         |> put_flash(:info, gettext("Marked as dealt with."))}
+
+      {:error, reason} ->
+        {:noreply, socket |> reload_invoice() |> put_flash(:error, Errors.message(reason))}
+    end
+  end
+
+  def confirm_no_payment(socket) do
+    invoice = socket.assigns.invoice
+
+    case Billing.confirm_no_payment_taken(invoice) do
+      {:ok, _invoice} ->
+        Activity.log("billing.payment_uncertain_cleared",
+          actor_uuid: actor_uuid(socket),
+          actor_role: actor_role(socket),
+          resource_type: "invoice",
+          resource_uuid: invoice.uuid,
+          metadata: %{"invoice_number" => invoice.invoice_number}
+        )
+
+        {:noreply,
+         socket
+         |> reload_invoice()
+         |> put_flash(:info, gettext("Cleared: the invoice can be paid or charged again."))}
+
+      {:error, reason} ->
+        {:noreply, socket |> reload_invoice() |> put_flash(:error, Errors.message(reason))}
+    end
+  end
+
   def generate_receipt(socket) do
     case Billing.generate_receipt(socket.assigns.invoice) do
       {:ok, invoice} ->
@@ -590,7 +653,12 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
          )}
 
       {:error, reason} ->
-        {:noreply, put_flash(socket, :error, "Failed to generate receipt: #{reason}")}
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           gettext("Failed to generate receipt: %{reason}", reason: Errors.message(reason))
+         )}
     end
   end
 
@@ -689,16 +757,60 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
   defp send_email_flash(subject, email, email_result) do
     case email_result do
       {:error, :emails_module_not_installed} ->
-        {:warning, "#{subject} saved, but no email was sent — the emails module isn't installed"}
+        {:warning, not_emailed_text(subject)}
 
       {:error, reason} ->
-        {:warning, "#{subject} saved, but the email failed: #{inspect(reason)}"}
+        {:warning, email_failed_text(subject, Errors.message(reason))}
 
       :skipped ->
-        {:info, "#{subject} saved (no email requested)"}
+        {:info, saved_text(subject)}
 
       _ ->
-        {:info, "#{subject} sent to #{email}"}
+        {:info, sent_text(subject, email)}
     end
   end
+
+  # One whole message per document, rather than a translated noun spliced
+  # into a shared sentence: the verb and adjective agree with the noun in
+  # several of the module's languages.
+  defp not_emailed_text(:invoice),
+    do: gettext("Invoice saved, but no email was sent — the emails module isn't installed")
+
+  defp not_emailed_text(:receipt),
+    do: gettext("Receipt saved, but no email was sent — the emails module isn't installed")
+
+  defp not_emailed_text(:credit_note),
+    do: gettext("Credit note saved, but no email was sent — the emails module isn't installed")
+
+  defp not_emailed_text(:payment_confirmation),
+    do:
+      gettext(
+        "Payment confirmation saved, but no email was sent — the emails module isn't installed"
+      )
+
+  defp email_failed_text(:invoice, reason),
+    do: gettext("Invoice saved, but the email failed: %{reason}", reason: reason)
+
+  defp email_failed_text(:receipt, reason),
+    do: gettext("Receipt saved, but the email failed: %{reason}", reason: reason)
+
+  defp email_failed_text(:credit_note, reason),
+    do: gettext("Credit note saved, but the email failed: %{reason}", reason: reason)
+
+  defp email_failed_text(:payment_confirmation, reason),
+    do: gettext("Payment confirmation saved, but the email failed: %{reason}", reason: reason)
+
+  defp saved_text(:invoice), do: gettext("Invoice saved (no email requested)")
+  defp saved_text(:receipt), do: gettext("Receipt saved (no email requested)")
+  defp saved_text(:credit_note), do: gettext("Credit note saved (no email requested)")
+
+  defp saved_text(:payment_confirmation),
+    do: gettext("Payment confirmation saved (no email requested)")
+
+  defp sent_text(:invoice, email), do: gettext("Invoice sent to %{email}", email: email)
+  defp sent_text(:receipt, email), do: gettext("Receipt sent to %{email}", email: email)
+  defp sent_text(:credit_note, email), do: gettext("Credit note sent to %{email}", email: email)
+
+  defp sent_text(:payment_confirmation, email),
+    do: gettext("Payment confirmation sent to %{email}", email: email)
 end
