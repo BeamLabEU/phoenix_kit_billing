@@ -167,6 +167,20 @@ defmodule PhoenixKitBilling.Web.SubscriptionPricingLvsTest do
                "The first charge comes when the trial ends"
     end
 
+    test "typing in the trial days input takes the days, as its keyup sends them", %{conn: conn} do
+      type = plan()
+      {:ok, view, _html} = live(conn, "/en/admin/billing/subscriptions/new")
+      pick_plan(view, type)
+      render_click(view, "toggle_trial", %{"enable" => "true"})
+
+      html =
+        view
+        |> element(~s|input[phx-keyup="update_trial_days"]|)
+        |> render_keyup(%{"key" => "4", "value" => "14"})
+
+      assert html =~ "The first charge comes when the trial ends"
+    end
+
     test "disables the button while it saves: a second click would charge again", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/en/admin/billing/subscriptions/new")
 

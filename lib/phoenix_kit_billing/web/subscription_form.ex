@@ -188,7 +188,12 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
   end
 
   @impl true
-  def handle_event("update_trial_days", %{"days" => days}, socket) do
+  # The input sits outside any form, so `phx-keyup` sends its text as "value".
+  def handle_event("update_trial_days", %{"value" => days}, socket) when is_binary(days) do
+    {:noreply, assign(socket, :trial_days, days)}
+  end
+
+  def handle_event("update_trial_days", %{"days" => days}, socket) when is_binary(days) do
     {:noreply, assign(socket, :trial_days, days)}
   end
 
@@ -256,8 +261,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
           attrs = %{
             subscription_type_uuid: type_uuid,
             payment_method_uuid: pm_uuid,
-            trial_days:
-              if(enable_trial && trial_days != "", do: String.to_integer(trial_days), else: 0)
+            trial_days: if(enable_trial, do: parse_trial_days(trial_days), else: 0)
           }
 
           case Billing.create_subscription(user.uuid, attrs) do
@@ -406,6 +410,16 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
   end
 
   # Private helpers
+
+  # Blank, zero or not a whole number is no trial, as `first_charge_note/4` reads it.
+  defp parse_trial_days(days) when is_binary(days) do
+    case Integer.parse(String.trim(days)) do
+      {n, ""} when n > 0 -> n
+      _ -> 0
+    end
+  end
+
+  defp parse_trial_days(_), do: 0
 
   # When the card is first charged, for the plan picked. A free plan never is. Blank or
   # zero days are no trial, so the save would charge now.
