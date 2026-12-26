@@ -417,12 +417,29 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     end
   end
 
+  # The next period starts where this one ended, but never ends in the past: a
+  # subscription paused past its period end and resumed (or one the renewal run missed
+  # for a while) is charged once and moves to the first end still ahead, on the same
+  # billing day. Paused time is not billed afterwards: no charge per missed interval.
   defp next_period(%Subscription{subscription_type: plan} = subscription, repo) do
-    next =
-      SubscriptionType.next_billing_date(plan, DateTime.to_date(subscription.current_period_end))
+    next = next_end_ahead(plan, DateTime.to_date(subscription.current_period_end))
 
     subscription
     |> Subscription.activate_changeset(DateTime.new!(next, ~T[00:00:00], "Etc/UTC"))
     |> repo.update()
+  end
+
+  @doc false
+  # The first end after `from` that is later than today. Public for its tests.
+  @spec next_end_ahead(SubscriptionType.t(), Date.t(), Date.t()) :: Date.t()
+  def next_end_ahead(plan, from, today \\ Date.utc_today()) do
+    next = SubscriptionType.next_billing_date(plan, from)
+
+    cond do
+      Date.compare(next, today) == :gt -> next
+      # A plan that does not move the date (no interval count) would never get there.
+      Date.compare(next, from) != :gt -> next
+      true -> next_end_ahead(plan, next, today)
+    end
   end
 end
