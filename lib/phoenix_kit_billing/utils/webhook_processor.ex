@@ -339,7 +339,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
       {:ok, _invoice} ->
         Logger.error(
           "Payment for invoice #{invoice.invoice_number} (#{invoice.uuid}) not booked " <>
-            "(#{reason}): #{charge.amount && Decimal.to_string(charge.amount)} " <>
+            "(#{reason}): #{Decimal.to_string(charge.amount)} " <>
             "#{charge.currency}, charge #{inspect(charge.charge_id)}, event #{inspect(event_id)}"
         )
 

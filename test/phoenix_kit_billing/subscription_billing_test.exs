@@ -26,6 +26,8 @@ defmodule PhoenixKitBilling.SubscriptionBillingTest do
     WebhookProcessor
   }
 
+  alias PhoenixKitBilling.Web.Components.SubscriptionHelpers
+
   alias PhoenixKitBilling.Workers.{
     SubscriptionCharge,
     SubscriptionDunningWorker,
@@ -1147,14 +1149,14 @@ defmodule PhoenixKitBilling.SubscriptionBillingTest do
         |> Repo.preload(:subscription_type)
 
       text =
-        PhoenixKitBilling.Web.Components.SubscriptionHelpers.resume_confirmation(subscription)
+        SubscriptionHelpers.resume_confirmation(subscription)
 
       assert text =~ "5.00 EUR"
       assert text =~ Date.to_iso8601(Date.shift(Date.utc_today(), month: 1))
 
       ahead = %{subscription | current_period_end: in_seconds(86_400)}
 
-      assert PhoenixKitBilling.Web.Components.SubscriptionHelpers.resume_confirmation(ahead) ==
+      assert SubscriptionHelpers.resume_confirmation(ahead) ==
                nil
     end
   end

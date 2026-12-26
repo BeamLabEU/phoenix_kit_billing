@@ -237,7 +237,7 @@ defmodule PhoenixKitBilling.Providers do
   The checkout providers that can take a payment of `invoice`: the pay buttons its
   page shows.
   """
-  @spec list_checkout_providers_for(%{currency: String.t() | nil}) :: [atom()]
+  @spec list_checkout_providers_for(map()) :: [atom()]
   def list_checkout_providers_for(%{currency: currency}) do
     Enum.filter(list_checkout_providers(), &supports_currency?(&1, currency))
   end

@@ -520,8 +520,6 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     refusal
   end
 
-  defp notify_refusal(charged, _invoice), do: charged
-
   defp ensure_chargeable(%PaymentMethod{} = method, %Invoice{} = invoice) do
     cond do
       not PaymentMethod.usable?(method) -> {:error, :payment_method_not_usable}
