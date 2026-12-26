@@ -4,13 +4,14 @@ defmodule PhoenixKitBilling.Providers.CheckoutBalanceTest do
   alias PhoenixKit.Settings
   alias PhoenixKitBilling.Invoice
   alias PhoenixKitBilling.Providers
+  alias PhoenixKitBilling.Providers.PayPal
 
   @providers [:paypal, :razorpay, :everypay]
   # PayPal's hosted checkout is not offered (`Providers.create_checkout_session/3`
   # refuses it, see paypal_hosted_checkout_test), but its module's session code is
   # kept, so it is called directly here.
   defp checkout(:paypal, invoice, opts),
-    do: PhoenixKitBilling.Providers.PayPal.create_checkout_session(invoice, opts)
+    do: PayPal.create_checkout_session(invoice, opts)
 
   defp checkout(provider, invoice, opts),
     do: Providers.create_checkout_session(provider, invoice, opts)
