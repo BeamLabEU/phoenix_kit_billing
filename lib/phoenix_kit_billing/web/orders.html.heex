@@ -52,7 +52,26 @@
           </div>
         <% else %>
           <%= if Enum.empty?(@orders) do %>
-            <div :if={@trash_view} id="orders-trash-empty" class="text-center py-12">
+            <div
+              :if={@trash_view and (@search != "" or @status_filter != "all")}
+              id="orders-trash-no-match"
+              class="text-center py-12"
+            >
+              <.icon name="hero-trash" class="w-16 h-16 mx-auto mb-4 text-base-content/30" />
+              <h3 class="text-xl font-semibold mb-2">{gettext("No orders found")}</h3>
+              <p class="text-base-content/60 mb-4">
+                {gettext("Try adjusting your filters or search terms")}
+              </p>
+              <button
+                type="button"
+                id="orders-empty-clear-filters"
+                phx-click="clear_filters"
+                class="btn btn-ghost"
+              >
+                {gettext("Clear Filters")}
+              </button>
+            </div>
+            <div :if={@trash_view and not (@search != "" or @status_filter != "all")} id="orders-trash-empty" class="text-center py-12">
               <.icon name="hero-trash" class="w-16 h-16 mx-auto mb-4 text-base-content/30" />
               <h3 class="text-xl font-semibold mb-2">{gettext("The trash is empty")}</h3>
               <p class="text-base-content/60">
@@ -72,6 +91,15 @@
                   {gettext("Get started by creating your first order")}
                 <% end %>
               </p>
+              <button
+                :if={@search != "" or @status_filter != "all"}
+                type="button"
+                id="orders-empty-clear-filters"
+                phx-click="clear_filters"
+                class="btn btn-ghost"
+              >
+                {gettext("Clear Filters")}
+              </button>
               <.link
                 navigate={PhoenixKit.Utils.Routes.path("/admin/billing/orders/new")}
                 class="btn btn-primary"

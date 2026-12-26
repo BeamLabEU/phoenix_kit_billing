@@ -52,9 +52,21 @@
           <div class="text-center py-12 text-base-content/50">
             <.icon name="hero-credit-card" class="w-12 h-12 mx-auto mb-4 opacity-50" />
             <p class="text-lg">{gettext("No subscriptions found")}</p>
-            <p class="text-sm mt-2">
-              {gettext("Subscriptions will appear here when customers subscribe to plans")}
-            </p>
+            <%= if @search != "" or @status_filter != "all" do %>
+              <p class="text-sm mt-2">{gettext("Try adjusting your filters or search terms")}</p>
+              <button
+                type="button"
+                id="subscriptions-empty-clear-filters"
+                phx-click="clear_filters"
+                class="btn btn-ghost mt-4"
+              >
+                {gettext("Clear Filters")}
+              </button>
+            <% else %>
+              <p class="text-sm mt-2">
+                {gettext("Subscriptions will appear here when customers subscribe to plans")}
+              </p>
+            <% end %>
           </div>
         <% else %>
           <.table_default
