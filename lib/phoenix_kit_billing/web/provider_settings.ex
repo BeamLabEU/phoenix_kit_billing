@@ -19,6 +19,19 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
   alias PhoenixKitBilling.Providers
   alias PhoenixKitBilling.Web.Trail
 
+  # What "Clear credentials" deletes, per provider: every key the save form writes
+  # except the mode.
+  @credential_keys %{
+    "stripe" =>
+      ~w(billing_stripe_secret_key billing_stripe_publishable_key billing_stripe_webhook_secret),
+    "paypal" =>
+      ~w(billing_paypal_client_id billing_paypal_client_secret billing_paypal_webhook_id),
+    "razorpay" =>
+      ~w(billing_razorpay_key_id billing_razorpay_key_secret billing_razorpay_webhook_secret),
+    "everypay" =>
+      ~w(billing_everypay_api_username billing_everypay_api_secret billing_everypay_account_name)
+  }
+
   @impl true
   def mount(_params, _session, socket) do
     if Billing.enabled?() do
@@ -134,6 +147,13 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
   def handle_event("save_everypay", params, socket) do
     Authz.authorize(socket, :manage_settings, fn ->
       gated_event("save_everypay", params, socket)
+    end)
+  end
+
+  @impl true
+  def handle_event("clear_credentials", params, socket) do
+    Authz.authorize(socket, :manage_settings, fn ->
+      gated_event("clear_credentials", params, socket)
     end)
   end
 
@@ -264,6 +284,25 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
       always ++ blank_kept(credentials),
       gettext("EveryPay settings saved")
     )
+  end
+
+  # A blank field keeps what is stored (below), so this is how a credential leaves the
+  # database: offboarding a provider, or a leaked key. The provider is switched off
+  # first, so nothing tries to use it half-cleared. Keys are not revoked at the provider.
+  defp gated_event("clear_credentials", %{"provider" => provider}, socket) do
+    case Map.fetch(@credential_keys, provider) do
+      {:ok, keys} ->
+        settings = [{"billing_#{provider}_enabled", "false"} | Enum.map(keys, &{&1, ""})]
+
+        save_provider_settings(
+          socket,
+          settings,
+          gettext("Credentials deleted and the provider switched off")
+        )
+
+      :error ->
+        {:noreply, socket}
+    end
   end
 
   # The credential inputs never carry the stored value (it is a secret), so a

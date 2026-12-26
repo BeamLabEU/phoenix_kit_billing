@@ -5828,3 +5828,38 @@ msgstr "Префікси номерів не можуть бути порожн�
 #, elixir-autogen, elixir-format
 msgid "Some settings could not be saved"
 msgstr "Деякі налаштування не вдалося зберегти"
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The first payment did not go through (a provider or connection problem, not a refusal). The subscription is past due and the payment will be retried."
+msgstr "Перший платіж не пройшов (проблема в платіжного провайдера або зі зв'язком, а не відмова). Підписка прострочена, платіж буде повторено."
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear credentials"
+msgstr "Видалити ключі"
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex
+#, elixir-autogen, elixir-format
+msgid "Delete the stored Stripe credentials and switch it off? Keys are not revoked at the provider: do that there."
+msgstr "Видалити збережені ключі Stripe і вимкнути його? У провайдера ключі не відкликаються: зробіть це там."
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex
+#, elixir-autogen, elixir-format
+msgid "Delete the stored PayPal credentials and switch it off? Keys are not revoked at the provider: do that there."
+msgstr "Видалити збережені ключі PayPal і вимкнути його? У провайдера ключі не відкликаються: зробіть це там."
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex
+#, elixir-autogen, elixir-format
+msgid "Delete the stored Razorpay credentials and switch it off? Keys are not revoked at the provider: do that there."
+msgstr "Видалити збережені ключі Razorpay і вимкнути його? У провайдера ключі не відкликаються: зробіть це там."
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex
+#, elixir-autogen, elixir-format
+msgid "Delete the stored EveryPay credentials and switch it off? Keys are not revoked at the provider: do that there."
+msgstr "Видалити збережені ключі EveryPay і вимкнути його? У провайдера ключі не відкликаються: зробіть це там."
+
+#: lib/phoenix_kit_billing/web/provider_settings.ex
+#, elixir-autogen, elixir-format
+msgid "Credentials deleted and the provider switched off"
+msgstr "Ключі видалено, провайдера вимкнено"

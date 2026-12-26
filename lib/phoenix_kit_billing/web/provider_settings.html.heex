@@ -135,6 +135,20 @@
             </div>
 
             <div class="card-actions justify-end pt-2">
+              <button
+                type="button"
+                id="clear-stripe-credentials"
+                phx-click="clear_credentials"
+                phx-value-provider="stripe"
+                data-confirm={
+                  gettext(
+                    "Delete the stored Stripe credentials and switch it off? Keys are not revoked at the provider: do that there."
+                  )
+                }
+                class="btn btn-ghost btn-sm text-error"
+              >
+                {gettext("Clear credentials")}
+              </button>
               <button type="submit" class="btn btn-primary btn-sm">{gettext("Save Stripe")}</button>
             </div>
           </form>
@@ -259,6 +273,20 @@
             </div>
 
             <div class="card-actions justify-end pt-2">
+              <button
+                type="button"
+                id="clear-paypal-credentials"
+                phx-click="clear_credentials"
+                phx-value-provider="paypal"
+                data-confirm={
+                  gettext(
+                    "Delete the stored PayPal credentials and switch it off? Keys are not revoked at the provider: do that there."
+                  )
+                }
+                class="btn btn-ghost btn-sm text-error"
+              >
+                {gettext("Clear credentials")}
+              </button>
               <button type="submit" class="btn btn-info btn-sm">{gettext("Save PayPal")}</button>
             </div>
           </form>
@@ -371,6 +399,20 @@
             </div>
 
             <div class="card-actions justify-end pt-2">
+              <button
+                type="button"
+                id="clear-razorpay-credentials"
+                phx-click="clear_credentials"
+                phx-value-provider="razorpay"
+                data-confirm={
+                  gettext(
+                    "Delete the stored Razorpay credentials and switch it off? Keys are not revoked at the provider: do that there."
+                  )
+                }
+                class="btn btn-ghost btn-sm text-error"
+              >
+                {gettext("Clear credentials")}
+              </button>
               <button type="submit" class="btn btn-secondary btn-sm">{gettext("Save Razorpay")}</button>
             </div>
           </form>
@@ -493,6 +535,20 @@
             </div>
 
             <div class="card-actions justify-end pt-2">
+              <button
+                type="button"
+                id="clear-everypay-credentials"
+                phx-click="clear_credentials"
+                phx-value-provider="everypay"
+                data-confirm={
+                  gettext(
+                    "Delete the stored EveryPay credentials and switch it off? Keys are not revoked at the provider: do that there."
+                  )
+                }
+                class="btn btn-ghost btn-sm text-error"
+              >
+                {gettext("Clear credentials")}
+              </button>
               <button type="submit" class="btn btn-accent btn-sm">{gettext("Save EveryPay")}</button>
             </div>
           </form>

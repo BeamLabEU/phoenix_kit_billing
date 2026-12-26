@@ -5957,3 +5957,38 @@ msgstr "Numbrite eesliited ei tohi olla tühjad"
 #, elixir-autogen, elixir-format
 msgid "Some settings could not be saved"
 msgstr "Mõnda seadet ei õnnestunud salvestada"
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The first payment did not go through (a provider or connection problem, not a refusal). The subscription is past due and the payment will be retried."
+msgstr "Esimene makse ei läinud läbi (makseteenuse või ühenduse probleem, mitte keeldumine). Tellimus on maksega hilinenud ja makset proovitakse uuesti."
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear credentials"
+msgstr "Kustuta võtmed"
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex
+#, elixir-autogen, elixir-format
+msgid "Delete the stored Stripe credentials and switch it off? Keys are not revoked at the provider: do that there."
+msgstr "Kas kustutada teenuse Stripe salvestatud võtmed ja lülitada see välja? Makseteenuse juures võtmeid ei tühistata: tee seda seal."
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex
+#, elixir-autogen, elixir-format
+msgid "Delete the stored PayPal credentials and switch it off? Keys are not revoked at the provider: do that there."
+msgstr "Kas kustutada teenuse PayPal salvestatud võtmed ja lülitada see välja? Makseteenuse juures võtmeid ei tühistata: tee seda seal."
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex
+#, elixir-autogen, elixir-format
+msgid "Delete the stored Razorpay credentials and switch it off? Keys are not revoked at the provider: do that there."
+msgstr "Kas kustutada teenuse Razorpay salvestatud võtmed ja lülitada see välja? Makseteenuse juures võtmeid ei tühistata: tee seda seal."
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex
+#, elixir-autogen, elixir-format
+msgid "Delete the stored EveryPay credentials and switch it off? Keys are not revoked at the provider: do that there."
+msgstr "Kas kustutada teenuse EveryPay salvestatud võtmed ja lülitada see välja? Makseteenuse juures võtmeid ei tühistata: tee seda seal."
+
+#: lib/phoenix_kit_billing/web/provider_settings.ex
+#, elixir-autogen, elixir-format
+msgid "Credentials deleted and the provider switched off"
+msgstr "Võtmed kustutati ja makseteenus lülitati välja"

@@ -55,4 +55,26 @@ defmodule PhoenixKitBilling.Web.ProviderSettingsSaveTest do
     assert Settings.get_setting("billing_everypay_api_username") == "user_kept"
     assert Settings.get_setting("billing_everypay_mode") == "live"
   end
+
+  # A blank field keeps the stored value, so before this nothing in the UI could take
+  # a credential out of the database (disabling left it stored).
+  test "Clear credentials deletes the provider's credentials and switches it off", %{
+    conn: conn
+  } do
+    Settings.update_setting("billing_stripe_enabled", "true")
+    Settings.update_setting("billing_stripe_secret_key", "sk_test_gone")
+    Settings.update_setting("billing_stripe_webhook_secret", "whsec_gone")
+    Settings.update_setting("billing_paypal_client_id", "paypal_kept")
+    on_exit(fn -> Settings.update_setting("billing_paypal_client_id", "") end)
+
+    {:ok, view, _html} = live(conn, @path)
+
+    html = view |> element("#clear-stripe-credentials") |> render_click()
+
+    assert html =~ "Credentials deleted"
+    assert Settings.get_setting("billing_stripe_enabled") == "false"
+    assert Settings.get_setting("billing_stripe_secret_key", "") == ""
+    assert Settings.get_setting("billing_stripe_webhook_secret", "") == ""
+    assert Settings.get_setting("billing_paypal_client_id") == "paypal_kept"
+  end
 end

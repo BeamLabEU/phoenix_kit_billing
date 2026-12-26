@@ -529,7 +529,7 @@ PhoenixKitBilling.list_orders(%{trashed: :only})    # :include for both
 | `billing_document_logo_file_uuid` | string | — | Media-library file shown at the top of printed documents and in billing emails; unset falls back to the project logo, then the company name |
 | `billing_document_footer` | string | — | Text about the company closing every printed document and billing email (at most 1000 characters) |
 
-Provider-specific settings (API keys, webhook secrets) are configured per-provider in the admin panel at `/admin/settings/billing/providers`.
+Provider-specific settings (API keys, webhook secrets) are configured per-provider in the admin panel at `/admin/settings/billing/providers`. A field left blank on save keeps the stored value; **Clear credentials** on a provider's card deletes its stored keys and switches it off (it does not revoke them at the provider).
 
 ### Invoice Status Workflow
 
