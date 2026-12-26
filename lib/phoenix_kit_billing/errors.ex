@@ -120,6 +120,7 @@ defmodule PhoenixKitBilling.Errors do
           | :timestamp_too_old
           | :transaction_not_found
           | {:charged_not_recorded, term()}
+          | {:first_charge_retrying, term()}
           | {:refunded_not_recorded, term(), term()}
           | :unknown_event
           | :user_not_assignable
@@ -324,6 +325,12 @@ defmodule PhoenixKitBilling.Errors do
 
   def message({:charged_not_recorded, _reason}) do
     gettext("The payment was taken but could not be recorded. Reconcile it by hand.")
+  end
+
+  def message({:first_charge_retrying, _reason}) do
+    gettext(
+      "The first payment did not go through (a provider or connection problem, not a refusal). The subscription is past due and the payment will be retried."
+    )
   end
 
   def message({:checkout_not_closed, _reason}) do

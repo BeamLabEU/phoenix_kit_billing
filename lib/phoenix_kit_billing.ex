@@ -7444,6 +7444,9 @@ defmodule PhoenixKitBilling do
     and its invoice void, as the record of the attempt;
   - `{:charged_not_recorded, reason}` - the money was taken and the ledger refused it.
     The subscription is left past due, not retried, for an operator.
+  - `{:first_charge_retrying, reason}` - the charge failed without a refusal (a timeout,
+    a provider error). The subscription exists, past due with its invoice open, and
+    dunning retries it.
 
   ## Examples
 

@@ -66,6 +66,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     SubscriptionType
   }
 
+  alias PhoenixKitBilling.Workers.SubscriptionDunningWorker
+
   require Logger
 
   @typedoc """
@@ -119,8 +121,10 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   Takes the first payment of a subscription just created, which has a period of no
   length until it is paid.
 
-  Declined, the subscription ends here and its invoice is voided, and the reason is
-  returned: it never started. A crash leaves it `active` with that empty period, so
+  Declined (a refusal: see `refusal?/1`), the subscription ends here and its invoice
+  is voided, and the reason is returned: it never started. A charge that fails without
+  a refusal (a timeout, a provider error) leaves it past due with its invoice open and
+  dunning queued, and returns `{:error, {:first_charge_retrying, reason}}`. A crash leaves it `active` with that empty period, so
   the daily renewal run takes it from there, on the same invoice.
 
   Returns `{:ok, subscription}` or `{:error, reason}`. Like `run/2`, that can be
@@ -145,14 +149,55 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         {:ok, RepoHelper.repo().get!(Subscription, subscription.uuid)}
 
       {:declined, reason} ->
-        {:ok, _ended} = end_subscription(subscription, "First payment declined")
-        {:error, reason}
+        if refusal?(reason) do
+          {:ok, _ended} = end_subscription(subscription, "First payment declined")
+          {:error, reason}
+        else
+          retry_first_charge(subscription, reason)
+        end
 
       {:error, {:charged_not_recorded, _reason}} = error ->
         {:ok, _past_due} = mark_past_due(subscription)
         error
     end
   end
+
+  # Not a refusal (a timeout, a provider outage, a configuration problem): the card may
+  # well be good, so the subscription is not ended. It goes past due with the invoice
+  # open, and dunning retries it like a failed renewal, attempts and grace included.
+  # No immediate retry: only Stripe honours the idempotency key (see the moduledoc).
+  defp retry_first_charge(%Subscription{} = subscription, reason) do
+    {:ok, past_due} = mark_past_due(subscription)
+
+    Logger.warning(
+      "First payment of subscription #{subscription.uuid} failed without a refusal: " <>
+        "#{inspect(reason)}. Left past due for dunning."
+    )
+
+    %{subscription_uuid: past_due.uuid, period_end: DateTime.to_iso8601(past_due.current_period_end)}
+    |> SubscriptionDunningWorker.new(schedule_in: 86_400)
+    |> Oban.insert()
+
+    {:error, {:first_charge_retrying, reason}}
+  end
+
+  @refusals [
+    :card_declined,
+    :payment_method_expired,
+    :requires_action,
+    :no_payment_method,
+    :payment_method_not_usable,
+    :invoice_not_payable,
+    :no_plan
+  ]
+
+  @doc false
+  # Whether a failed charge is the provider or the card saying no, as opposed to the
+  # charge not getting through. Stripe passes its other card errors on as its own map.
+  @spec refusal?(term()) :: boolean()
+  def refusal?(reason) when reason in @refusals, do: true
+  def refusal?(%{"type" => "card_error"}), do: true
+  def refusal?(_reason), do: false
 
   defp first_charge_due?(%Subscription{} = locked, period_end) do
     locked.status == "active" and DateTime.compare(locked.current_period_end, period_end) == :eq
