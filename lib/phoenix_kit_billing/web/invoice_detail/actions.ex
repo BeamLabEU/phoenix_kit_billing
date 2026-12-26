@@ -323,22 +323,22 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
     end
   end
 
-  # A guest payer cannot open the admin print page: their email links to the
-  # public payment page instead. A user's email is unchanged.
+  # A customer cannot open the admin print pages, so an email links to the signed
+  # public payment page (it shows paid and void invoices too), for guests and account
+  # holders alike, and to nothing when links cannot be signed. Receipts, credit notes
+  # and payment confirmations have no public page yet: their emails carry no link
+  # (the templates drop the button) rather than one to a page the customer is refused.
   @doc false
-  def invoice_url(%{user_uuid: nil} = invoice) do
+  def invoice_url(invoice) do
     if PhoenixKitBilling.InvoiceLinks.available?(),
-      do: PhoenixKitBilling.InvoiceLinks.pay_url(invoice),
-      else: Routes.base_url() <> Paths.invoice_print(invoice.uuid)
+      do: PhoenixKitBilling.InvoiceLinks.pay_url(invoice)
   end
-
-  def invoice_url(invoice), do: Routes.base_url() <> Paths.invoice_print(invoice.uuid)
 
   def send_invoice(socket) do
     invoice = socket.assigns.invoice
     email = socket.assigns.send_email
 
-    case Billing.send_invoice(invoice, invoice_url: invoice_url(invoice), to_email: email) do
+    case Billing.send_invoice(invoice, invoice_url: invoice_url(invoice) || "", to_email: email) do
       {:ok, updated_invoice, email_result} ->
         Activity.log("billing.invoice_sent",
           actor_uuid: actor_uuid(socket),
@@ -375,9 +375,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
   def send_receipt(socket) do
     invoice = socket.assigns.invoice
     email = socket.assigns.send_receipt_email
-    receipt_url = Routes.base_url() <> Paths.receipt_print(invoice.uuid)
-
-    case Billing.send_receipt(invoice, receipt_url: receipt_url, to_email: email) do
+    case Billing.send_receipt(invoice, to_email: email) do
       {:ok, updated_invoice, email_result} ->
         Activity.log("billing.receipt_sent",
           actor_uuid: actor_uuid(socket),
@@ -421,14 +419,9 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
     transaction_uuid = socket.assigns.send_credit_note_transaction_uuid
     transaction = Enum.find(socket.assigns.transactions, &(&1.uuid == transaction_uuid))
 
-    credit_note_url = Routes.base_url() <> Paths.credit_note(invoice.uuid, transaction_uuid)
-
     with %{} <- transaction,
          {:ok, updated_transaction, email_result} <-
-           Billing.send_credit_note(invoice, transaction,
-             credit_note_url: credit_note_url,
-             to_email: email
-           ) do
+           Billing.send_credit_note(invoice, transaction, to_email: email) do
       Activity.log("billing.credit_note_sent",
         actor_uuid: actor_uuid(socket),
         actor_role: actor_role(socket),
@@ -474,14 +467,9 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
     transaction_uuid = socket.assigns.send_payment_confirmation_transaction_uuid
     transaction = Enum.find(socket.assigns.transactions, &(&1.uuid == transaction_uuid))
 
-    payment_url = Routes.base_url() <> Paths.payment_confirmation(invoice.uuid, transaction_uuid)
-
     with %{} <- transaction,
          {:ok, updated_transaction, email_result} <-
-           Billing.send_payment_confirmation(invoice, transaction,
-             payment_url: payment_url,
-             to_email: email
-           ) do
+           Billing.send_payment_confirmation(invoice, transaction, to_email: email) do
       Activity.log("billing.payment_confirmation_sent",
         actor_uuid: actor_uuid(socket),
         actor_role: actor_role(socket),

@@ -433,13 +433,16 @@ defmodule PhoenixKitBilling.GuestInvoicesTest do
       assert render(view) =~ "/billing/pay/"
     end
 
-    test "a guest's invoice email links to the payment page, a user's to the print page" do
+    # A customer cannot open the admin print page: an account holder's email used to
+    # link there and got the admin gate.
+    test "every invoice email links to the payment page, a user's too" do
       guest = guest_invoice!()
       assert Actions.invoice_url(guest) =~ "/billing/pay/"
 
       {:ok, user_invoice} = Billing.create_invoice(fixture_user(), attrs())
       url = Actions.invoice_url(user_invoice)
-      assert url =~ "/admin/billing/invoices/#{user_invoice.uuid}/print"
+      assert url =~ "/billing/pay/"
+      refute url =~ "/admin/"
     end
 
     test "New link revokes the link shown so far", %{conn: conn} do
