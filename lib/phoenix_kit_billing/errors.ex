@@ -121,6 +121,11 @@ defmodule PhoenixKitBilling.Errors do
           | :transaction_not_found
           | {:charged_not_recorded, term()}
           | {:first_charge_retrying, term()}
+          | {:payment_uncertain, term()}
+          | :currency_not_supported
+          | :payment_uncertain
+          | :payment_under_review
+          | :period_invoice_open
           | {:refunded_not_recorded, term(), term()}
           | :unknown_event
           | :user_not_assignable
@@ -322,6 +327,32 @@ defmodule PhoenixKitBilling.Errors do
       gettext("This user cannot be given an order: the account is inactive or a service account.")
 
   def message(:user_not_found), do: gettext("User not found.")
+
+  def message({:charged_not_recorded, :currency_mismatch}) do
+    gettext(
+      "The payment was taken in another currency than the invoice's and was not recorded. It is held on the invoice: refund it at the provider or record it by hand."
+    )
+  end
+
+  def message({:payment_uncertain, _reason}), do: message(:payment_uncertain)
+
+  def message(:payment_uncertain) do
+    gettext(
+      "The charge may have gone through at the payment provider. Check the provider before charging again."
+    )
+  end
+
+  def message(:payment_under_review),
+    do: gettext("A payment for this invoice is being reviewed.")
+
+  def message(:currency_not_supported),
+    do: gettext("This payment method does not take payments in this invoice's currency.")
+
+  def message(:period_invoice_open) do
+    gettext(
+      "The invoice of the period that ended while the subscription was paused is still open. Void it, or record its payment, before resuming."
+    )
+  end
 
   def message({:charged_not_recorded, _reason}) do
     gettext("The payment was taken but could not be recorded. Reconcile it by hand.")

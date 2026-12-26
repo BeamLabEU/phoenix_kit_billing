@@ -1011,8 +1011,8 @@ defmodule PhoenixKitBilling.Providers.Stripe do
            get_in(object, ["metadata", "invoice_uuid"]) ||
              get_in(object, ["metadata", "invoice_id"]),
          mode: object["mode"],
-         amount_total: object["amount_total"],
-         currency: object["currency"]
+         amount_total: settlement(object, "amount_total"),
+         currency: settlement(object, "currency")
        }
      }}
   end
@@ -1130,4 +1130,18 @@ defmodule PhoenixKitBilling.Providers.Stripe do
   # then unknown.
   defp latest_refund_id(%{"refunds" => %{"data" => [%{"id" => id} | _]}}), do: id
   defp latest_refund_id(_charge), do: nil
+
+  # With Adaptive Pricing the session's own `currency` and `amount_total` are what the
+  # customer was shown (the presentment currency), and `currency_conversion` holds
+  # the session's creation currency (`source_currency`) and the total in it: that is
+  # the invoice's currency and amount. Without it, the session's own fields are.
+  defp settlement(%{"currency_conversion" => %{"source_currency" => source} = conversion}, key)
+       when is_binary(source) and source != "" do
+    case key do
+      "currency" -> source
+      "amount_total" -> conversion["amount_total"]
+    end
+  end
+
+  defp settlement(object, key), do: object[key]
 end

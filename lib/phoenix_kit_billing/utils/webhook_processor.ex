@@ -194,7 +194,8 @@ defmodule PhoenixKitBilling.WebhookProcessor do
     invoice_uuid = parse_id(invoice_uuid)
 
     with {:ok, invoice} <- get_invoice(invoice_uuid),
-         :ok <- validate_invoice_status(invoice) do
+         :ok <- validate_invoice_status(invoice),
+         :ok <- validate_payment_currency(invoice, data) do
       # Determine amount from event data
       amount = calculate_payment_amount(invoice, data)
 
@@ -236,9 +237,15 @@ defmodule PhoenixKitBilling.WebhookProcessor do
             %Invoice{status: "void"} = voided ->
               payment_on_void_invoice(voided, data, event_id)
 
+            %Invoice{status: "paid"} = paid ->
+              payment_on_paid_invoice(paid, data, event_id)
+
             _ ->
               payment_not_recorded(invoice, invoice_uuid, :not_payable)
           end
+
+        {:error, :exceeds_remaining} ->
+          payment_exceeds_remaining(invoice, data, event_id)
 
         {:error, reason} ->
           payment_not_recorded(invoice, invoice_uuid, reason)
@@ -248,9 +255,17 @@ defmodule PhoenixKitBilling.WebhookProcessor do
         Logger.warning("Invoice not found for webhook: #{invoice_uuid}")
         {:error, :invoice_not_found}
 
-      {:error, :already_paid} ->
-        Logger.debug("Invoice #{invoice_uuid} already paid")
-        {:ok, :already_paid}
+      # The same payment told again (another event for it, or a replay) is on the
+      # ledger. Anything else is a second payment the customer made: it is not
+      # booked, and an admin has to refund it.
+      {:error, {:already_paid, invoice}} ->
+        payment_on_paid_invoice(invoice, data, event_id)
+
+      # Booked, the invoice would read paid in its own currency for money taken in
+      # another. Held for an admin instead; answered as handled, as a redelivery
+      # cannot change the currency.
+      {:error, {:currency_mismatch, invoice}} ->
+        hold_payment(invoice, data, event_id, "currency_mismatch")
 
       # The customer was charged for an invoice that was voided meanwhile.
       # Recording it would put money on a void document, and failing the event
@@ -268,13 +283,78 @@ defmodule PhoenixKitBilling.WebhookProcessor do
   end
 
   # A worker recording this very charge holds the invoice's lock: the event read the
-  # invoice as unpaid, waited, and found nothing left to pay. The same answer as for an
-  # event arriving just after, not a payment gone wrong.
-  defp payment_not_recorded(invoice, invoice_uuid, :exceeds_remaining) do
+  # invoice as unpaid, waited, and found nothing left to pay. When that was this very
+  # charge, it is on the ledger now; when it was another one, the customer paid
+  # twice. More than is left on an invoice still open is held as well: a
+  # redelivery would be refused the same way.
+  defp payment_exceeds_remaining(invoice, data, event_id) do
     case Billing.get_invoice(invoice.uuid) do
-      %Invoice{status: "paid"} -> {:ok, :already_paid}
-      _ -> report_payment_not_recorded(invoice, invoice_uuid, :exceeds_remaining)
+      %Invoice{status: "paid"} = paid -> payment_on_paid_invoice(paid, data, event_id)
+      %Invoice{} = current -> hold_payment(current, data, event_id, "exceeds_remaining")
+      nil -> {:error, :invoice_not_found}
     end
+  end
+
+  # Without a charge id nothing tells this payment from the one on the ledger.
+  defp payment_on_paid_invoice(invoice, data, event_id) do
+    if data[:charge_id] || data[:payment_intent_id] do
+      hold_payment(invoice, data, event_id, "second_payment")
+    else
+      Logger.warning(
+        "Payment event #{inspect(event_id)} for paid invoice #{invoice.invoice_number} " <>
+          "names no charge; taken as the payment already booked"
+      )
+
+      {:ok, :already_paid}
+    end
+  end
+
+  @held_reasons %{
+    "currency_mismatch" => :currency_mismatch,
+    "second_payment" => :second_payment,
+    "exceeds_remaining" => :exceeds_remaining
+  }
+
+  # Not booked: kept on the invoice's unbooked_payments trail, with an admin alert.
+  # Ids only in the log and on the trail.
+  defp hold_payment(invoice, data, event_id, reason) do
+    {amount, source} = payment_amount(invoice, data)
+
+    charge = %{
+      provider: data[:provider] || "stripe",
+      charge_id: data[:charge_id] || data[:payment_intent_id],
+      payment_intent_id: data[:payment_intent_id],
+      amount: amount,
+      amount_inferred: source == :inferred,
+      amount_minor: reported_minor_amount(data),
+      currency: data[:currency] || invoice.currency,
+      event_id: event_id
+    }
+
+    case Billing.record_unbooked_payment(invoice, charge, reason) do
+      # The same payment again (or, for a second payment, the one on the ledger).
+      {:ok, :already_recorded} ->
+        if reason == "second_payment", do: {:ok, :already_paid}, else: {:ok, :payment_held}
+
+      {:ok, _invoice} ->
+        Logger.error(
+          "Payment for invoice #{invoice.invoice_number} (#{invoice.uuid}) not booked " <>
+            "(#{reason}): #{charge.amount && Decimal.to_string(charge.amount)} " <>
+            "#{charge.currency}, charge #{inspect(charge.charge_id)}, event #{inspect(event_id)}"
+        )
+
+        _ = Notifications.payment_failed(invoice, Map.fetch!(@held_reasons, reason))
+        {:ok, :payment_held}
+
+      {:error, reason} ->
+        # Not marked handled: the redelivery gets another go at keeping the trace.
+        Logger.error("Could not keep the payment on invoice #{invoice.uuid}: #{inspect(reason)}")
+        {:error, reason}
+    end
+  end
+
+  defp reported_minor_amount(data) do
+    Enum.find([data[:amount_total], data[:amount]], &is_integer/1)
   end
 
   defp payment_not_recorded(invoice, invoice_uuid, reason) do
@@ -1086,8 +1166,8 @@ defmodule PhoenixKitBilling.WebhookProcessor do
     end
   end
 
-  defp validate_invoice_status(%{status: "paid"}) do
-    {:error, :already_paid}
+  defp validate_invoice_status(%Invoice{status: "paid"} = invoice) do
+    {:error, {:already_paid, invoice}}
   end
 
   defp validate_invoice_status(%Invoice{status: "void"} = invoice) do
@@ -1108,6 +1188,18 @@ defmodule PhoenixKitBilling.WebhookProcessor do
   defp validate_invoice_status(%{status: status}) do
     {:error, {:invalid_status, status}}
   end
+
+  # Compared case-insensitively: Stripe reports `eur`, the invoice holds `EUR`. A
+  # payload with no currency is not refused here (the amount then falls back to the
+  # invoice's balance, see payment_amount/2).
+  defp validate_payment_currency(%Invoice{currency: expected} = invoice, %{currency: reported})
+       when is_binary(reported) and reported != "" do
+    if String.upcase(reported) == String.upcase(to_string(expected)),
+      do: :ok,
+      else: {:error, {:currency_mismatch, invoice}}
+  end
+
+  defp validate_payment_currency(_invoice, _data), do: :ok
 
   defp calculate_payment_amount(invoice, data) do
     {amount, _source} = payment_amount(invoice, data)
