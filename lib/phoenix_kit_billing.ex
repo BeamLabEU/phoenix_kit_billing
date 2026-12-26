@@ -5960,15 +5960,20 @@ defmodule PhoenixKitBilling do
   end
 
   @doc """
-  Marks overdue invoices.
+  Moves every sent invoice whose due date has passed to `overdue`; trashed invoices
+  are left alone. The daily renewal run (`Workers.SubscriptionRenewalWorker`) calls
+  it while billing is enabled. Returns `{:ok, count}`.
   """
   def mark_overdue_invoices do
     today = Date.utc_today()
 
     {count, _} =
       Invoice
+      |> not_trashed()
       |> where([i], i.status == "sent" and i.due_date < ^today)
-      |> repo().update_all(set: [status: "overdue"])
+      |> repo().update_all(set: [status: "overdue", updated_at: UtilsDate.utc_now()])
+
+    if count > 0, do: Logger.info("[Billing] #{count} invoice(s) marked overdue")
 
     {:ok, count}
   end

@@ -283,7 +283,8 @@ lib/phoenix_kit_billing/
 | `NumberSequence` | `phoenix_kit_billing_number_sequences` | Counter behind order, invoice, receipt and transaction numbers, one row per (scope, year); created by V7 |
 
 Invoice status workflow: `draft → sent → paid`, with `sent → overdue → paid` and
-`→ void` as the exits. An invoice holding money is not voided
+`→ void` as the exits. `sent → overdue` is the daily renewal run's
+(`SubscriptionRenewalWorker` batch calls `mark_overdue_invoices/0`, trash excluded). An invoice holding money is not voided
 (`:invoice_has_payments`): it is refunded, and the refund that takes it to zero
 voids it. A void first closes an open checkout session recorded on the invoice
 (`metadata["checkout"]`, not `closed_at`, not past `expires_at`) through the

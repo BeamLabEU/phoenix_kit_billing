@@ -538,7 +538,7 @@ Provider-specific settings (API keys, webhook secrets) are configured per-provid
 | `"draft"` | Invoice created, not yet sent |
 | `"sent"` | Invoice sent to customer |
 | `"paid"` | Payment received, receipt generated |
-| `"overdue"` | Past due date, not yet paid |
+| `"overdue"` | Past due date, not yet paid (set by the daily renewal run, `mark_overdue_invoices/0`) |
 | `"void"` | Cancelled / voided |
 
 ```
