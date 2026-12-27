@@ -153,11 +153,14 @@ defmodule PhoenixKitBilling.WebhookProcessorCurrencyTest do
       assert Decimal.equal?(refund_amount, Decimal.new("-1000"))
     end
 
-    test "an unrecognized webhook currency falls back to the invoice's own balance, not a guess" do
+    # Another currency than the invoice's is never booked (it is held for an admin);
+    # one the currency table does not know cannot even be converted, so the trail
+    # carries the invoice's balance, marked as not reported.
+    test "an unrecognized webhook currency is held with the invoice's balance, not a guess" do
       user = user_fixture()
       invoice = invoice_fixture(user, "JPY", "1000")
 
-      assert {:ok, paid_invoice} =
+      assert {:ok, :payment_held} =
                WebhookProcessor.process(%{
                  event_id: "evt_unknown_currency",
                  provider: :stripe,
@@ -170,10 +173,16 @@ defmodule PhoenixKitBilling.WebhookProcessorCurrencyTest do
                  }
                })
 
-      # Falls back to invoice.total - paid_amount (1000 - 0), the SAME
-      # explicit path used when a webhook carries no amount at all - not
-      # 1000 interpreted under a wrong currency's assumptions.
-      assert Decimal.equal?(paid_invoice.paid_amount, Decimal.new("1000"))
+      # The balance (1000 - 0), the SAME explicit path used when a webhook
+      # carries no amount at all - not 1000 interpreted under a wrong currency's
+      # assumptions - with the reported minor units kept beside it.
+      stored = PhoenixKitBilling.get_invoice!(invoice.uuid)
+      assert Decimal.equal?(stored.paid_amount, 0)
+
+      assert [%{"amount" => amount, "amount_inferred" => true, "amount_minor" => 1000}] =
+               PhoenixKitBilling.Invoice.unbooked_payments(stored)
+
+      assert Decimal.equal?(amount, "1000")
     end
 
     test "an amount with NO currency at all is logged as a normalizer bug, unlike a plain missing amount" do

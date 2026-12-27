@@ -5682,6 +5682,185 @@ defmodule PhoenixKitBilling do
     end
   end
 
+  @unbooked_reasons ~w(currency_mismatch second_payment exceeds_remaining)
+
+  @doc """
+  Keeps on the invoice a provider payment that was NOT booked, for an admin to deal
+  with: refund it at the provider, or book it by hand.
+
+  `reason` is `"currency_mismatch"` (the provider took another currency than the
+  invoice's), `"second_payment"` (the invoice was already paid by another payment)
+  or `"exceeds_remaining"` (more than was left to pay). The entry goes to
+  `metadata["unbooked_payments"]` with `"provider"`, `"charge_id"`, `"amount"`,
+  `"currency"`, `"event_id"`, `"reason"` and `"at"` (ids and amounts only), and
+  `"amount_minor"` when the provider reported the amount in minor units. `charge`
+  takes the keys of `record_payment_after_void/2`, plus `:amount_minor`.
+
+  Nothing is refunded and nothing is booked. An event or charge id already on the
+  list, or a charge on the invoice's ledger, is not added again. Takes the invoice
+  row lock, in its own transaction: call it outside any transaction that may roll
+  back, or the trail goes with it.
+
+  Returns `{:ok, invoice}` for an entry added, `{:ok, :already_recorded}`, or
+  `{:error, :invoice_not_found}`.
+  """
+  def record_unbooked_payment(%Invoice{} = invoice, charge, reason)
+      when is_map(charge) and reason in @unbooked_reasons do
+    unwrap_transaction(fn ->
+      case fetch_locked_invoice(invoice) do
+        nil -> {:error, :invoice_not_found}
+        %Invoice{} = locked -> append_unbooked_payment(locked, charge, reason)
+      end
+    end)
+  end
+
+  defp append_unbooked_payment(locked, charge, reason) do
+    metadata = locked.metadata || %{}
+    entries = Invoice.unbooked_payments(locked)
+
+    if charge_recorded?(entries, charge) or charge_in_ledger?(locked, charge) do
+      {:ok, :already_recorded}
+    else
+      entry =
+        %{
+          "provider" => charge[:provider] && to_string(charge[:provider]),
+          "charge_id" => charge[:charge_id] && to_string(charge[:charge_id]),
+          "amount" => charge_amount(charge[:amount]),
+          "currency" => charge[:currency] && String.upcase(to_string(charge[:currency])),
+          "event_id" => charge[:event_id],
+          "reason" => reason,
+          "at" => now_iso()
+        }
+        |> maybe_put_amount_minor(charge[:amount_minor])
+        |> maybe_put_payment_intent_id(charge)
+
+      entry =
+        if charge[:amount_inferred], do: Map.put(entry, "amount_inferred", true), else: entry
+
+      locked
+      |> Ecto.Changeset.change(
+        metadata: Map.put(metadata, "unbooked_payments", entries ++ [entry])
+      )
+      |> repo().update()
+    end
+  end
+
+  defp maybe_put_amount_minor(entry, minor) when is_integer(minor),
+    do: Map.put(entry, "amount_minor", minor)
+
+  defp maybe_put_amount_minor(entry, _minor), do: entry
+
+  @doc """
+  Marks an unbooked payment (`Invoice.unbooked_payments/1`, by its position in that
+  list) as dealt with: the admin refunded it at the provider or booked it by hand.
+  The entry stays on the invoice, with `"resolved_at"` and `"resolved_by_uuid"`.
+  While a held payment is open, the invoice offers no payment (see
+  `Invoice.payment_under_review?/1`).
+
+  Returns `{:ok, invoice}`, `{:error, :not_found}` (no such entry, or the invoice is
+  gone) or `{:error, :already_recorded}` (it was resolved before).
+  """
+  def resolve_unbooked_payment(%Invoice{} = invoice, index, opts \\ []) when is_integer(index) do
+    unwrap_transaction(fn ->
+      with %Invoice{} = locked <- fetch_locked_invoice(invoice),
+           entries = Invoice.unbooked_payments(locked),
+           %{} = entry <- index >= 0 && Enum.at(entries, index) do
+        if is_binary(entry["resolved_at"]) do
+          {:error, :already_recorded}
+        else
+          resolved =
+            Map.merge(entry, %{
+              "resolved_at" => now_iso(),
+              "resolved_by_uuid" => opts[:actor_uuid]
+            })
+
+          locked
+          |> Ecto.Changeset.change(
+            metadata:
+              Map.put(
+                locked.metadata || %{},
+                "unbooked_payments",
+                List.replace_at(entries, index, resolved)
+              )
+          )
+          |> repo().update()
+        end
+      else
+        _ -> {:error, :not_found}
+      end
+    end)
+  end
+
+  @doc """
+  Clears `metadata["payment_uncertain"]` (`Invoice.payment_uncertain/1`): an admin
+  checked at the provider that the last charge took no money, so the invoice can be
+  charged or paid again. Takes the invoice row lock.
+
+  Returns `{:ok, invoice}` or `{:error, :not_found}`.
+  """
+  def clear_payment_uncertain(%Invoice{} = invoice) do
+    unwrap_transaction(fn ->
+      case fetch_locked_invoice(invoice) do
+        nil ->
+          {:error, :not_found}
+
+        locked ->
+          locked
+          |> Ecto.Changeset.change(
+            metadata: Map.delete(locked.metadata || %{}, "payment_uncertain")
+          )
+          |> repo().update()
+      end
+    end)
+  end
+
+  @doc """
+  What an admin does after checking at the provider that a charge flagged
+  `payment_uncertain` took no money: clears the flag (`clear_payment_uncertain/1`)
+  and, when the invoice is the current period's of a past-due subscription, queues a
+  dunning retry now. That retry follows the usual rules (attempts, grace period).
+  When the money WAS taken, record the payment on the invoice instead.
+
+  Returns `{:ok, invoice}` or `{:error, :not_found}`.
+  """
+  def confirm_no_payment_taken(%Invoice{} = invoice) do
+    with {:ok, cleared} <- clear_payment_uncertain(invoice) do
+      _ = queue_retry_after_check(cleared)
+      {:ok, cleared}
+    end
+  end
+
+  defp queue_retry_after_check(%Invoice{subscription_uuid: uuid, metadata: metadata})
+       when is_binary(uuid) do
+    with %PhoenixKitBilling.Subscription{status: "past_due"} = subscription <-
+           repo().get(PhoenixKitBilling.Subscription, uuid),
+         period_end when is_binary(period_end) <- (metadata || %{})["period_end"],
+         true <- period_end == DateTime.to_iso8601(subscription.current_period_end) do
+      %{subscription_uuid: uuid, period_end: period_end}
+      |> SubscriptionDunningWorker.new(
+        unique: [period: 3600, keys: [:subscription_uuid, :period_end], states: [:available]]
+      )
+      |> Oban.insert()
+    end
+  end
+
+  defp queue_retry_after_check(_invoice), do: :ok
+
+  @doc false
+  # Inside the charge's transaction, on its locked invoice: the charge may have gone
+  # through, so nothing charges or offers to pay this invoice until an admin checked.
+  def put_payment_uncertain(%Invoice{} = locked, provider, reason) do
+    flag = %{
+      "provider" => to_string(provider),
+      "reason" => reason |> inspect() |> String.slice(0, 200),
+      "at" => now_iso()
+    }
+
+    locked
+    |> Ecto.Changeset.change(metadata: Map.put(locked.metadata || %{}, "payment_uncertain", flag))
+    |> repo().update()
+  end
+
   # The same event, or the same charge reported by another event. A payment is
   # known by its charge id and its payment-intent id; either one matches.
   defp charge_recorded?(entries, charge) do
@@ -5709,7 +5888,8 @@ defmodule PhoenixKitBilling do
               t.invoice_uuid == ^uuid and
                 (t.provider_transaction_id in ^ids or
                    fragment("?->>'payment_intent_id'", t.provider_data) in ^ids or
-                   fragment("?->>'charge_id'", t.provider_data) in ^ids)
+                   fragment("?->>'charge_id'", t.provider_data) in ^ids or
+                   fragment("?->'metadata'->>'payment_intent_id'", t.provider_data) in ^ids)
           )
         )
     end
@@ -5867,12 +6047,14 @@ defmodule PhoenixKitBilling do
       |> Enum.reduce(Decimal.new(0), &Decimal.add/2)
       |> Decimal.abs()
 
+    # `paid_amount` is the ledger's net: the refunds are already taken off it.
+    # So the invoice is refunded when refunds left nothing of what was paid.
     paid_amount = invoice.paid_amount || Decimal.new(0)
 
     cond do
       # Fully refunded
       Decimal.gt?(total_refunded, Decimal.new(0)) and
-          Decimal.gte?(total_refunded, paid_amount) ->
+          not Decimal.gt?(paid_amount, Decimal.new(0)) ->
         "refunded"
 
       # Fully paid
@@ -5909,15 +6091,20 @@ defmodule PhoenixKitBilling do
   end
 
   @doc """
-  Marks overdue invoices.
+  Moves every sent invoice whose due date has passed to `overdue`; trashed invoices
+  are left alone. The daily renewal run (`Workers.SubscriptionRenewalWorker`) calls
+  it while billing is enabled. Returns `{:ok, count}`.
   """
   def mark_overdue_invoices do
     today = Date.utc_today()
 
     {count, _} =
       Invoice
+      |> not_trashed()
       |> where([i], i.status == "sent" and i.due_date < ^today)
-      |> repo().update_all(set: [status: "overdue"])
+      |> repo().update_all(set: [status: "overdue", updated_at: UtilsDate.utc_now()])
+
+    if count > 0, do: Logger.info("[Billing] #{count} invoice(s) marked overdue")
 
     {:ok, count}
   end
@@ -7406,6 +7593,9 @@ defmodule PhoenixKitBilling do
     and its invoice void, as the record of the attempt;
   - `{:charged_not_recorded, reason}` - the money was taken and the ledger refused it.
     The subscription is left past due, not retried, for an operator.
+  - `{:first_charge_retrying, reason}` - the charge failed without a refusal (a timeout,
+    a provider error). The subscription exists, past due with its invoice open, and
+    dunning retries it.
 
   ## Examples
 
@@ -7551,16 +7741,64 @@ defmodule PhoenixKitBilling do
   Resumes a paused subscription, or takes back a pending cancellation. A trial stays a
   trial. A cancelled subscription does not come back.
 
+  A subscription paused past the end of its period starts a new one when it is
+  resumed: its period becomes one of no length, starting and ending now (the shape a
+  new subscription's first charge has), so the next daily run charges one full
+  interval and the next end is the resume date plus one interval. The days that were
+  paid and not used before the pause are not credited. That is only done when the
+  old period has no invoice: one that was paid (by hand, while paused) pays the
+  period up to the next billing date, as before, and one still open is refused with
+  `{:error, :period_invoice_open}` (void it, or record its payment, first), so the
+  same interval is never charged twice. A pause that ends before the period does
+  keeps the period.
+
   Decides on the stored row, under its lock. Returns `{:ok, subscription}`,
-  `{:error, :subscription_not_resumable}` or `{:error, :not_found}`.
+  `{:error, :subscription_not_resumable}`, `{:error, :period_invoice_open}` or
+  `{:error, :not_found}`.
   """
   def resume_subscription(%Subscription{} = subscription) do
     transition_subscription(
       subscription,
       &Subscription.resumable?/1,
       :subscription_not_resumable,
-      &Subscription.resume_changeset/1
+      &resume_changes/1
     )
+  end
+
+  @doc """
+  Whether resuming this paused subscription starts a new period today (its period
+  ended while it was paused): the customer is then charged one full period at the
+  next daily run. For the Resume confirmation; `resume_subscription/1` decides on
+  the stored row.
+  """
+  @spec resume_starts_new_period?(Subscription.t()) :: boolean()
+  def resume_starts_new_period?(%Subscription{
+        status: "paused",
+        current_period_end: %DateTime{} = ends
+      }),
+      do: DateTime.compare(ends, UtilsDate.utc_now()) == :lt
+
+  def resume_starts_new_period?(%Subscription{}), do: false
+
+  defp resume_changes(%Subscription{} = stored) do
+    if resume_starts_new_period?(stored) do
+      case SubscriptionCharge.current_period_invoice(stored) do
+        nil ->
+          now = DateTime.truncate(UtilsDate.utc_now(), :second)
+
+          stored
+          |> Subscription.resume_changeset()
+          |> Ecto.Changeset.change(current_period_start: now, current_period_end: now)
+
+        %Invoice{status: "paid"} ->
+          Subscription.resume_changeset(stored)
+
+        %Invoice{} ->
+          {:error, :period_invoice_open}
+      end
+    else
+      Subscription.resume_changeset(stored)
+    end
   end
 
   # The struct may be from before a cancellation. The lock also waits out a renewal
@@ -7574,10 +7812,12 @@ defmodule PhoenixKitBilling do
           {:error, :not_found}
 
         allowed?.(stored) ->
-          Subscription.__schema__(:associations)
-          |> Enum.reduce(stored, &carry_association(&1, &2, subscription))
-          |> build.()
-          |> repo().update()
+          case Subscription.__schema__(:associations)
+               |> Enum.reduce(stored, &carry_association(&1, &2, subscription))
+               |> build.() do
+            %Ecto.Changeset{} = changeset -> repo().update(changeset)
+            {:error, _reason} = refusal -> refusal
+          end
 
         true ->
           {:error, refusal}
@@ -7972,14 +8212,22 @@ defmodule PhoenixKitBilling do
     # A session for an invoice that is void (or paid) would send the customer
     # to pay for it. Checked on the stored row, before the provider call - not
     # under a lock, which must not be held across a network call.
+    #
+    # Nor while a payment for it is under review (held, or a charge that may have gone
+    # through): the customer would pay twice.
     with %Invoice{} = stored <- get_invoice(invoice.uuid, preload: [:user]),
          true <- Invoice.payable?(stored),
+         :ok <- ensure_not_under_review(stored),
          {:ok, session} <- Providers.create_checkout_session(provider, stored, provider_opts) do
       persist_checkout_session(stored, provider, session)
     else
       {:error, reason} -> {:error, reason}
       _ -> {:error, :invoice_not_payable}
     end
+  end
+
+  defp ensure_not_under_review(%Invoice{} = invoice) do
+    if Invoice.payment_under_review?(invoice), do: {:error, :payment_under_review}, else: :ok
   end
 
   # Only hand out the URL once the locked invoice still matches the charge
@@ -8136,21 +8384,25 @@ defmodule PhoenixKitBilling do
 
   ## Parameters
 
-  - `user_uuid` - The user saving the payment method
+  - `user` - The user saving the payment method, or their uuid
   - `provider` - Payment provider atom
-  - `opts` - Options (success_url required)
+  - `opts` - Options (`:success_url` required, `:cancel_url` defaults to it)
+
+  Returns `{:error, :user_not_found}` when no such user exists.
   """
-  def create_setup_session(user_uuid, provider, opts \\ []) do
+  def create_setup_session(user_or_uuid, provider, opts \\ []) do
     success_url = Keyword.fetch!(opts, :success_url)
     cancel_url = Keyword.get(opts, :cancel_url, success_url)
 
-    session_opts = %{
-      uuid: user_uuid,
-      success_url: success_url,
-      cancel_url: cancel_url
-    }
-
-    Providers.create_setup_session(provider, session_opts)
+    with uuid when is_binary(uuid) <- extract_user_uuid(user_or_uuid),
+         %{} = user <- Auth.get_user(uuid) do
+      Providers.create_setup_session(provider, user,
+        success_url: success_url,
+        cancel_url: cancel_url
+      )
+    else
+      _ -> {:error, :user_not_found}
+    end
   end
 
   defp datetime_from_date(date) do

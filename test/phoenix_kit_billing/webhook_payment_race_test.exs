@@ -77,7 +77,19 @@ defmodule PhoenixKitBilling.WebhookPaymentRaceTest do
     worker =
       Task.async(fn ->
         Repo.transaction(fn ->
-          {:ok, _} = Billing.mark_invoice_paid(invoice)
+          # What a renewal's own charge records: the charge the event reports. (A
+          # payment of another charge would be a second payment, held for an admin.)
+          {:ok, _} =
+            Billing.record_payment(
+              invoice,
+              %{
+                amount: Decimal.new("10.00"),
+                payment_method: "stripe",
+                provider_transaction_id: "ch_#{event_id}"
+              },
+              nil
+            )
+
           send(test_pid, :recorded)
 
           receive do
@@ -94,18 +106,24 @@ defmodule PhoenixKitBilling.WebhookPaymentRaceTest do
     assert Task.yield(webhook, 300) == nil
 
     send(worker.pid, :commit)
-    assert {:ok, {:ok, :ok}} = Task.yield(worker, 5_000)
+    assert {:ok, {:ok, _}} = Task.yield(worker, 5_000)
     assert {:ok, {:ok, :already_paid}} = Task.yield(webhook, 5_000)
 
     assert [_one_row] =
              Repo.all(from(t in Transaction, where: t.invoice_uuid == ^invoice.uuid))
   end
 
-  test "more than an unpaid invoice is owed still fails the event", %{
+  # A redelivery cannot make it fit: the payment is held on the invoice for an admin
+  # (refund it or record it by hand) and the event is answered as handled.
+  test "more than an unpaid invoice is owed is held, not booked", %{
     invoice: invoice,
     event_id: event_id
   } do
-    assert {:error, :exceeds_remaining} =
+    assert {:ok, :payment_held} =
              WebhookProcessor.process(payment_event(invoice, event_id, 2000))
+
+    stored = Billing.get_invoice!(invoice.uuid)
+    assert stored.status == "sent"
+    assert [%{"reason" => "exceeds_remaining"}] = Invoice.unbooked_payments(stored)
   end
 end

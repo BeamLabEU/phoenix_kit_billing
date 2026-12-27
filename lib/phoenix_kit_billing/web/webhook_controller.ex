@@ -97,6 +97,13 @@ defmodule PhoenixKitBilling.Web.WebhookController do
         |> put_status(400)
         |> json(%{error: "Missing payment_reference"})
 
+      {:error, :invalid_reference} ->
+        Logger.warning("EveryPay callback received with a malformed payment_reference")
+
+        conn
+        |> put_status(400)
+        |> json(%{error: "Invalid payment_reference"})
+
       {:error, reason} when reason in [:duplicate_event, :unknown_event, :max_retries_exceeded] ->
         # 200 stops EveryPay redelivering: the event is either already handled
         # or intentionally abandoned after exhausting retries.
@@ -126,12 +133,23 @@ defmodule PhoenixKitBilling.Web.WebhookController do
   # Private Implementation
   # ===========================================
 
+  # Razorpay's event id travels in a header, the body has none.
+  defp put_header_event_id(conn, :razorpay, %{} = payload) do
+    case {payload["event_id"], get_req_header(conn, "x-razorpay-event-id")} do
+      {nil, [id | _]} when id != "" -> Map.put(payload, "event_id", id)
+      _ -> payload
+    end
+  end
+
+  defp put_header_event_id(_conn, _provider, payload), do: payload
+
   defp handle_webhook(conn, provider, signature_header) do
     with {:ok, raw_body} <- get_raw_body(conn),
          {:ok, signature} <- get_signature(conn, signature_header),
          {:ok, secret} <- get_webhook_secret(provider),
          :ok <- verify_signature(provider, raw_body, signature, secret),
          {:ok, payload} <- decode_payload(raw_body),
+         payload = put_header_event_id(conn, provider, payload),
          {:ok, event} <- Providers.handle_webhook_event(provider, payload),
          {:ok, _result} <- WebhookProcessor.process(event) do
       Logger.info("Webhook processed successfully: #{provider} - #{event.type}")
@@ -189,10 +207,19 @@ defmodule PhoenixKitBilling.Web.WebhookController do
     end
   end
 
+  # The callback is unsigned and the reference goes into the path of a request
+  # made with the shop's API credentials: only a plain token is taken.
+  @everypay_reference ~r/\A[A-Za-z0-9_-]{1,128}\z/
+
   defp fetch_everypay_reference(params) do
     case params["payment_reference"] do
-      reference when is_binary(reference) and reference != "" -> {:ok, reference}
-      _ -> {:error, :missing_reference}
+      reference when is_binary(reference) and reference != "" ->
+        if Regex.match?(@everypay_reference, reference),
+          do: {:ok, reference},
+          else: {:error, :invalid_reference}
+
+      _ ->
+        {:error, :missing_reference}
     end
   end
 
