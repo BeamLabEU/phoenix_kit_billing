@@ -48,4 +48,32 @@ defmodule PhoenixKitBilling.Web.Components.SubscriptionHelpers do
       _ -> "#{interval_count} #{interval}(s)"
     end
   end
+
+  @doc """
+  The confirmation the Resume button asks for: nil for a resume that keeps the
+  period, and for one that starts a new period today (it ended while paused), what
+  the customer will be charged and when they are next billed.
+  """
+  @spec resume_confirmation(PhoenixKitBilling.Subscription.t()) :: String.t() | nil
+  def resume_confirmation(%PhoenixKitBilling.Subscription{} = subscription) do
+    if PhoenixKitBilling.resume_starts_new_period?(subscription) do
+      gettext(
+        "Its period ended on %{ended} while it was paused. Resuming starts a new period today: the customer is charged %{amount} %{currency} (one full period) at the next daily run, and is next billed on %{next}. The unused days before the pause are not credited.",
+        ended: Date.to_iso8601(DateTime.to_date(subscription.current_period_end)),
+        amount: subscription.price && Decimal.to_string(subscription.price, :normal),
+        currency: subscription.currency,
+        next: next_billing_after_resume(subscription)
+      )
+    end
+  end
+
+  defp next_billing_after_resume(%{
+         subscription_type: %PhoenixKitBilling.SubscriptionType{} = plan
+       }) do
+    plan
+    |> PhoenixKitBilling.SubscriptionType.next_billing_date(Date.utc_today())
+    |> Date.to_iso8601()
+  end
+
+  defp next_billing_after_resume(_subscription), do: "-"
 end

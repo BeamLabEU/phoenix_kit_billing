@@ -19,6 +19,19 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
   alias PhoenixKitBilling.Providers
   alias PhoenixKitBilling.Web.Trail
 
+  # What "Clear credentials" deletes, per provider: every key the save form writes
+  # except the mode.
+  @credential_keys %{
+    "stripe" =>
+      ~w(billing_stripe_secret_key billing_stripe_publishable_key billing_stripe_webhook_secret),
+    "paypal" =>
+      ~w(billing_paypal_client_id billing_paypal_client_secret billing_paypal_webhook_id),
+    "razorpay" =>
+      ~w(billing_razorpay_key_id billing_razorpay_key_secret billing_razorpay_webhook_secret),
+    "everypay" =>
+      ~w(billing_everypay_api_username billing_everypay_api_secret billing_everypay_account_name)
+  }
+
   @impl true
   def mount(_params, _session, socket) do
     if Billing.enabled?() do
@@ -35,7 +48,7 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
       {:ok,
        socket
        |> put_flash(:error, gettext("Billing module is not enabled"))
-       |> push_navigate(to: Routes.path("/admin/billing/settings"))}
+       |> push_navigate(to: Routes.path("/admin"))}
     end
   end
 
@@ -80,6 +93,10 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
     |> assign(:everypay_api_secret, Settings.get_setting("billing_everypay_api_secret", ""))
     |> assign(:everypay_account_name, Settings.get_setting("billing_everypay_account_name", ""))
     |> assign(:everypay_mode, Settings.get_setting("billing_everypay_mode", "test"))
+    |> assign(
+      :everypay_account_currency,
+      Settings.get_setting("billing_everypay_account_currency", "")
+    )
     |> assign(:everypay_webhook_url, Routes.url("/webhooks/billing/everypay"))
     # Provider availability
     |> assign(:available_providers, Providers.list_available_providers())
@@ -137,6 +154,13 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
     end)
   end
 
+  @impl true
+  def handle_event("clear_credentials", params, socket) do
+    Authz.authorize(socket, :manage_settings, fn ->
+      gated_event("clear_credentials", params, socket)
+    end)
+  end
+
   # Helper to mask sensitive keys
   def mask_key(nil), do: ""
   def mask_key(""), do: ""
@@ -169,20 +193,13 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
   end
 
   defp gated_event("save_stripe", params, socket) do
-    settings = [
-      {"billing_stripe_secret_key", params["secret_key"] || ""},
-      {"billing_stripe_publishable_key", params["publishable_key"] || ""},
-      {"billing_stripe_webhook_secret", params["webhook_secret"] || ""}
+    credentials = [
+      {"billing_stripe_secret_key", params["secret_key"]},
+      {"billing_stripe_publishable_key", params["publishable_key"]},
+      {"billing_stripe_webhook_secret", params["webhook_secret"]}
     ]
 
-    Enum.each(settings, fn {key, value} ->
-      Settings.update_setting(key, value)
-    end)
-
-    {:noreply,
-     socket
-     |> load_provider_settings()
-     |> put_flash(:info, gettext("Stripe settings saved"))}
+    save_provider_settings(socket, blank_kept(credentials), gettext("Stripe settings saved"))
   end
 
   defp gated_event("toggle_paypal", _params, socket) do
@@ -200,21 +217,21 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
   end
 
   defp gated_event("save_paypal", params, socket) do
-    settings = [
-      {"billing_paypal_client_id", params["client_id"] || ""},
-      {"billing_paypal_client_secret", params["client_secret"] || ""},
-      {"billing_paypal_webhook_id", params["webhook_id"] || ""},
+    credentials = [
+      {"billing_paypal_client_id", params["client_id"]},
+      {"billing_paypal_client_secret", params["client_secret"]},
+      {"billing_paypal_webhook_id", params["webhook_id"]}
+    ]
+
+    always = [
       {"billing_paypal_mode", params["mode"] || "sandbox"}
     ]
 
-    Enum.each(settings, fn {key, value} ->
-      Settings.update_setting(key, value)
-    end)
-
-    {:noreply,
-     socket
-     |> load_provider_settings()
-     |> put_flash(:info, gettext("PayPal settings saved"))}
+    save_provider_settings(
+      socket,
+      always ++ blank_kept(credentials),
+      gettext("PayPal settings saved")
+    )
   end
 
   defp gated_event("toggle_razorpay", _params, socket) do
@@ -232,20 +249,13 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
   end
 
   defp gated_event("save_razorpay", params, socket) do
-    settings = [
-      {"billing_razorpay_key_id", params["key_id"] || ""},
-      {"billing_razorpay_key_secret", params["key_secret"] || ""},
-      {"billing_razorpay_webhook_secret", params["webhook_secret"] || ""}
+    credentials = [
+      {"billing_razorpay_key_id", params["key_id"]},
+      {"billing_razorpay_key_secret", params["key_secret"]},
+      {"billing_razorpay_webhook_secret", params["webhook_secret"]}
     ]
 
-    Enum.each(settings, fn {key, value} ->
-      Settings.update_setting(key, value)
-    end)
-
-    {:noreply,
-     socket
-     |> load_provider_settings()
-     |> put_flash(:info, gettext("Razorpay settings saved"))}
+    save_provider_settings(socket, blank_kept(credentials), gettext("Razorpay settings saved"))
   end
 
   defp gated_event("toggle_everypay", _params, socket) do
@@ -263,20 +273,105 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
   end
 
   defp gated_event("save_everypay", params, socket) do
-    settings = [
-      {"billing_everypay_api_username", params["api_username"] || ""},
-      {"billing_everypay_api_secret", params["api_secret"] || ""},
-      {"billing_everypay_account_name", params["account_name"] || ""},
+    credentials = [
+      {"billing_everypay_api_username", params["api_username"]},
+      {"billing_everypay_api_secret", params["api_secret"]},
+      {"billing_everypay_account_name", params["account_name"]}
+    ]
+
+    always = [
       {"billing_everypay_mode", params["mode"] || "test"}
     ]
 
-    Enum.each(settings, fn {key, value} ->
-      Settings.update_setting(key, value)
-    end)
+    case account_currency(params["account_currency"]) do
+      :invalid ->
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           gettext("The account currency is a three-letter code (EUR), or blank when unknown.")
+         )}
 
-    {:noreply,
-     socket
-     |> load_provider_settings()
-     |> put_flash(:info, gettext("EveryPay settings saved"))}
+      currency ->
+        # A blank one is no setting at all (a setting row refuses a blank value):
+        # "unknown", which refuses nothing.
+        if currency == nil, do: Settings.delete_setting("billing_everypay_account_currency")
+
+        currency_setting =
+          if currency, do: [{"billing_everypay_account_currency", currency}], else: []
+
+        save_provider_settings(
+          socket,
+          always ++ currency_setting ++ blank_kept(credentials),
+          gettext("EveryPay settings saved")
+        )
+    end
+  end
+
+  # A blank field keeps what is stored (below), so this is how a credential leaves the
+  # database: offboarding a provider, or a leaked key. The provider is switched off
+  # first, so nothing tries to use it half-cleared. Keys are not revoked at the provider.
+  defp gated_event("clear_credentials", %{"provider" => provider}, socket) do
+    case Map.fetch(@credential_keys, provider) do
+      {:ok, keys} ->
+        disabled? =
+          match?({:ok, _}, Settings.update_setting("billing_#{provider}_enabled", "false"))
+
+        # A key that was never stored is already gone.
+        deleted? =
+          Enum.all?(keys, fn key ->
+            match?({:ok, _}, Settings.delete_setting(key)) or
+              Settings.get_setting(key, "") == ""
+          end)
+
+        socket = load_provider_settings(socket)
+
+        if disabled? and deleted? do
+          {:noreply,
+           put_flash(socket, :info, gettext("Credentials deleted and the provider switched off"))}
+        else
+          {:noreply, put_flash(socket, :error, gettext("Some settings could not be saved"))}
+        end
+
+      :error ->
+        {:noreply, socket}
+    end
+  end
+
+  # The credential inputs never carry the stored value (it is a secret), so a
+  # field the admin left blank means "keep what is stored", not "clear it".
+  defp blank_kept(credentials) do
+    Enum.flat_map(credentials, fn {key, value} ->
+      case value && String.trim(value) do
+        nil -> []
+        "" -> []
+        trimmed -> [{key, trimmed}]
+      end
+    end)
+  end
+
+  defp save_provider_settings(socket, settings, success_message) do
+    failed =
+      Enum.reject(settings, fn {key, value} ->
+        match?({:ok, _}, Settings.update_setting(key, value))
+      end)
+
+    socket = load_provider_settings(socket)
+
+    if failed == [] do
+      {:noreply, put_flash(socket, :info, success_message)}
+    else
+      {:noreply, put_flash(socket, :error, gettext("Some settings could not be saved"))}
+    end
+  end
+
+  defp account_currency(value) do
+    code = (value || "") |> String.trim() |> String.upcase()
+
+    cond do
+      code == "" -> nil
+      Regex.match?(~r/^[A-Z]{3}$/, code) -> code
+      true -> :invalid
+    end
   end
 end

@@ -48,7 +48,12 @@
               <.icon name="hero-x-mark" class="w-4 h-4" /> {gettext("Cancel")}
             </button>
           <% "paused" -> %>
-            <button phx-click="resume" class="btn btn-success btn-sm">
+            <button
+              id="subscription-resume"
+              phx-click="resume"
+              class="btn btn-success btn-sm"
+              data-confirm={resume_confirmation(@subscription)}
+            >
               <.icon name="hero-play" class="w-4 h-4" /> {gettext("Resume")}
             </button>
             <button
@@ -70,6 +75,35 @@
         <% end %>
       </:actions>
     </.admin_page_header>
+
+    <%!-- The last charge may have gone through at a provider without idempotency keys: no dunning until an admin checked. --%>
+    <%= if (uncertain = @period_invoice && PhoenixKitBilling.Invoice.payment_uncertain(@period_invoice)) && @period_invoice.status != "paid" do %>
+      <div id="subscription-payment-uncertain" role="alert" class="alert alert-warning mb-6">
+        <.icon name="hero-exclamation-triangle" class="w-6 h-6" />
+        <div class="flex-1">
+          <h3 class="font-bold">
+            {gettext("The last charge attempt may have gone through at %{provider}. Check the provider before charging again.",
+              provider: uncertain["provider"]
+            )}
+          </h3>
+          <p class="text-sm">
+            {gettext("Invoice %{number} is not charged again, and dunning is stopped, until this is cleared. If the money was taken, record the payment on the invoice instead.",
+              number: @period_invoice.invoice_number
+            )}
+            <.link navigate={PhoenixKitBilling.Paths.invoice_detail(@period_invoice.uuid)} class="link">
+              {gettext("Open the invoice")}
+            </.link>
+          </p>
+          <form id="subscription-confirm-no-payment" phx-submit="confirm_no_payment" class="mt-2 flex flex-wrap items-center gap-3">
+            <label class="label cursor-pointer gap-2">
+              <input type="checkbox" name="checked" value="true" class="checkbox checkbox-sm" required />
+              <span class="text-sm">{gettext("I checked: no payment was taken")}</span>
+            </label>
+            <button type="submit" class="btn btn-sm btn-warning">{gettext("Retry the charge")}</button>
+          </form>
+        </div>
+      </div>
+    <% end %>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <%!-- Main Content --%>

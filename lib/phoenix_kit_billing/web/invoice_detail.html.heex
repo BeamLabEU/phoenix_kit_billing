@@ -47,8 +47,8 @@
           <% end %>
 
           <%!-- Online Payment Providers - available for sent/overdue with remaining balance --%>
-          <%= if @invoice.status in ["sent", "overdue"] && Decimal.positive?(PhoenixKitBilling.Invoice.remaining_amount(@invoice)) do %>
-            <%= for provider <- @available_providers do %>
+          <%= if @invoice.status in ["sent", "overdue"] && Decimal.positive?(PhoenixKitBilling.Invoice.remaining_amount(@invoice)) && !PhoenixKitBilling.Invoice.payment_under_review?(@invoice) do %>
+            <%= for provider <- @available_providers, PhoenixKitBilling.Providers.supports_currency?(provider, @invoice.currency) do %>
               <button
                 phx-click="pay_with_provider"
                 phx-value-provider={provider}
@@ -220,6 +220,86 @@
           <p :if={match?(%{status: "refunded"}, @invoice.order)} class="text-sm">
             {gettext("The order is still marked refunded.")}
           </p>
+        </div>
+      </div>
+    <% end %>
+
+    <%!-- Provider payments that were not booked (unbooked_payments): money taken that an admin has to refund or book by hand. --%>
+    <%= if PhoenixKitBilling.Invoice.unbooked_payments(@invoice) != [] do %>
+      <div id="invoice-unbooked-payments" role="alert" class="alert alert-error mb-6">
+        <.icon name="hero-exclamation-triangle" class="w-6 h-6" />
+        <div class="flex-1">
+          <h3 class="font-bold">{gettext("Payments not booked on this invoice")}</h3>
+          <ul class="text-sm space-y-2">
+            <%= for {payment, index} <- Enum.with_index(PhoenixKitBilling.Invoice.unbooked_payments(@invoice)) do %>
+              <li id={"invoice-unbooked-payment-#{index}"} class={[payment["resolved_at"] && "opacity-60"]}>
+                <p>
+                  <%= case payment["reason"] do %>
+                    <% "currency_mismatch" -> %>
+                      {gettext("Payment in %{currency} held for review: refund it at the provider or record it by hand.",
+                        currency: payment["currency"]
+                      )}
+                    <% "second_payment" -> %>
+                      {gettext("Second payment received on a paid invoice: refund it at the provider.")}
+                    <% _ -> %>
+                      {gettext("Payment of more than was left to pay held for review: refund it at the provider or record it by hand.")}
+                  <% end %>
+                </p>
+                <p class="font-mono">
+                  {payment["provider"]} {payment["charge_id"]} - {payment["amount"]} {payment["currency"]}
+                  <span :if={payment["amount_inferred"]}>
+                    ({gettext("amount not reported by the provider — check the charge")})
+                  </span>
+                </p>
+                <%= if payment["resolved_at"] do %>
+                  <p>
+                    {gettext("Dealt with")}
+                    <.time_ago datetime={elem(DateTime.from_iso8601(payment["resolved_at"]), 1)} />
+                  </p>
+                <% else %>
+                  <button
+                    type="button"
+                    phx-click="resolve_unbooked_payment"
+                    phx-value-index={index}
+                    data-confirm={
+                      gettext(
+                        "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here."
+                      )
+                    }
+                    class="btn btn-xs btn-outline mt-1"
+                  >
+                    {gettext("Mark as dealt with")}
+                  </button>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
+        </div>
+      </div>
+    <% end %>
+
+    <%!-- The last charge may have gone through at a provider without idempotency keys. --%>
+    <%= if (uncertain = PhoenixKitBilling.Invoice.payment_uncertain(@invoice)) && @invoice.status != "paid" do %>
+      <div id="invoice-payment-uncertain" role="alert" class="alert alert-warning mb-6">
+        <.icon name="hero-exclamation-triangle" class="w-6 h-6" />
+        <div class="flex-1">
+          <h3 class="font-bold">
+            {gettext("The last charge attempt may have gone through at %{provider}. Check the provider before charging again.",
+              provider: format_payment_method_name(uncertain["provider"])
+            )}
+          </h3>
+          <p class="text-sm">
+            {gettext("Nothing charges this invoice, and its payment page takes no payment, until this is cleared. If the money was taken, record the payment instead.")}
+          </p>
+          <form id="invoice-confirm-no-payment" phx-submit="confirm_no_payment" class="mt-2 flex flex-wrap items-center gap-3">
+            <label class="label cursor-pointer gap-2">
+              <input type="checkbox" name="checked" value="true" class="checkbox checkbox-sm" required />
+              <span class="text-sm">{gettext("I checked: no payment was taken")}</span>
+            </label>
+            <button type="submit" class="btn btn-sm btn-warning">
+              {gettext("Clear and allow charging again")}
+            </button>
+          </form>
         </div>
       </div>
     <% end %>

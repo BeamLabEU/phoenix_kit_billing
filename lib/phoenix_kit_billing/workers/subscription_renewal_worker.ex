@@ -3,6 +3,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
   Oban worker for processing subscription renewals.
 
   This worker runs daily and handles:
+  - Marking sent invoices past their due date as overdue
+    (`PhoenixKitBilling.mark_overdue_invoices/0`)
   - Finding subscriptions due for renewal (within 24 hours of period end, and a trial
     once it is over)
   - Creating invoices for the renewal
@@ -81,7 +83,20 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
   def perform(%Oban.Job{args: _args}) do
     # The cron entry (`PhoenixKitBilling.oban_crons/0`) is in a host's crontab
     # whether or not billing is enabled; a disabled module renews nothing.
-    if PhoenixKitBilling.enabled?(), do: renew_all_due(), else: :ok
+    if PhoenixKitBilling.enabled?() do
+      mark_overdue()
+      renew_all_due()
+    else
+      :ok
+    end
+  end
+
+  # Nothing else moves an invoice past its due date to overdue. On its own: a failure
+  # here must not keep the renewals from being queued.
+  defp mark_overdue do
+    PhoenixKitBilling.mark_overdue_invoices()
+  rescue
+    e -> Logger.error("[Billing] marking overdue invoices failed: #{Exception.message(e)}")
   end
 
   defp renew_all_due do
@@ -156,6 +171,19 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
     else
       {:ok, :period_not_over}
     end
+  end
+
+  # The charge may have gone through (a provider without idempotency keys): no
+  # dunning, which would charge again. An admin checks the provider first.
+  defp handle_payment_failure(%Subscription{} = subscription, {:payment_uncertain, _} = reason) do
+    {:ok, past_due} = SubscriptionCharge.mark_past_due(subscription)
+
+    Logger.warning(
+      "Subscription #{subscription.uuid} renewal may have been charged: #{inspect(reason)}. " <>
+        "Left past due for an admin, with no dunning."
+    )
+
+    {:ok, past_due}
   end
 
   defp handle_payment_failure(%Subscription{} = subscription, reason) do

@@ -281,6 +281,13 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
               error_msg = format_changeset_errors(changeset)
               {:noreply, assign(socket, :error, error_msg)}
 
+            # Created, past due: dunning retries the payment.
+            {:error, {:first_charge_retrying, _reason} = reason} ->
+              {:noreply,
+               socket
+               |> put_flash(:warning, Errors.message(reason))
+               |> push_navigate(to: Routes.path("/admin/billing/subscriptions"))}
+
             {:error, reason} ->
               {:noreply,
                assign(
