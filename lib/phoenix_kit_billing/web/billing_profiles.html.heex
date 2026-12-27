@@ -37,6 +37,15 @@
                   {gettext("Billing profiles are created by users")}
                 <% end %>
               </p>
+              <button
+                :if={@search != "" or @type_filter != "all"}
+                type="button"
+                id="billing-profiles-empty-clear-filters"
+                phx-click="clear_filters"
+                class="btn btn-ghost"
+              >
+                {gettext("Clear Filters")}
+              </button>
             </div>
           <% else %>
             <.table_default

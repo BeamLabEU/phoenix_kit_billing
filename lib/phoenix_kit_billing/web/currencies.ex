@@ -462,4 +462,13 @@ defmodule PhoenixKitBilling.Web.Currencies do
      |> assign(:selected_imports, MapSet.new())
      |> put_flash(:info, message)}
   end
+
+  # A new base currency recalculates every rate and converts no stored price: a
+  # plan with no currency of its own then charges the same number in the new one.
+  def set_default_confirm(currency) do
+    gettext(
+      "Make %{code} the base currency? Every exchange rate is recalculated against it; stored prices are not converted.",
+      code: currency.code
+    )
+  end
 end
