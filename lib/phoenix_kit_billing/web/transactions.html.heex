@@ -27,6 +27,15 @@
                   {gettext("Transactions will appear here when payments or refunds are recorded")}
                 <% end %>
               </p>
+              <button
+                :if={@search != "" or @type_filter != "all" or @payment_method_filter != "all"}
+                type="button"
+                id="transactions-empty-clear-filters"
+                phx-click="clear_filters"
+                class="btn btn-ghost"
+              >
+                {gettext("Clear Filters")}
+              </button>
             </div>
           <% else %>
             <.table_default

@@ -78,7 +78,8 @@ defmodule PhoenixKitBilling.Web.Subscriptions do
       |> add_search_filter(socket.assigns.search)
 
     subscriptions = Billing.list_subscriptions(opts)
-    stats = calculate_stats(subscriptions)
+    # The cards count every subscription; the list is what the filter leaves.
+    stats = calculate_stats(Billing.count_subscriptions_by_status())
 
     socket
     |> assign(:subscriptions, subscriptions)
@@ -91,19 +92,24 @@ defmodule PhoenixKitBilling.Web.Subscriptions do
   defp add_search_filter(opts, ""), do: opts
   defp add_search_filter(opts, search), do: Keyword.put(opts, :search, search)
 
-  defp calculate_stats(subscriptions) do
+  defp calculate_stats(counts) do
     %{
-      total: length(subscriptions),
-      active: Enum.count(subscriptions, &(&1.status == "active")),
-      trialing: Enum.count(subscriptions, &(&1.status == "trialing")),
-      past_due: Enum.count(subscriptions, &(&1.status == "past_due")),
-      cancelled: Enum.count(subscriptions, &(&1.status == "cancelled"))
+      total: counts |> Map.values() |> Enum.sum(),
+      active: Map.get(counts, "active", 0),
+      trialing: Map.get(counts, "trialing", 0),
+      past_due: Map.get(counts, "past_due", 0),
+      cancelled: Map.get(counts, "cancelled", 0)
     }
   end
 
   @impl true
   def handle_event("view_subscription", %{"uuid" => uuid}, socket) do
     {:noreply, push_navigate(socket, to: Routes.path("/admin/billing/subscriptions/#{uuid}"))}
+  end
+
+  @impl true
+  def handle_event("clear_filters", _params, socket) do
+    {:noreply, push_patch(socket, to: Routes.path("/admin/billing/subscriptions"))}
   end
 
   @impl true

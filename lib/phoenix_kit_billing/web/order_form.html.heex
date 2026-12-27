@@ -26,6 +26,7 @@
                 name="user_uuid"
                 class="select"
                 phx-change="select_user"
+                required={is_nil(@order)}
               >
                 <option value="">{gettext("Select a customer...")}</option>
                 <%= for user <- @users do %>

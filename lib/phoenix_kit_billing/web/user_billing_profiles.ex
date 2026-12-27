@@ -30,7 +30,7 @@ defmodule PhoenixKitBilling.Web.UserBillingProfiles do
         {:ok,
          socket
          |> put_flash(:error, gettext("Please log in to view your billing profiles"))
-         |> push_navigate(to: Routes.path("/phoenix_kit/users/log-in"))}
+         |> push_navigate(to: Routes.path("/users/log-in"))}
 
       true ->
         # Subscribe to billing profile events for real-time updates

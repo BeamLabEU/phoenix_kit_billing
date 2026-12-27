@@ -598,16 +598,34 @@ defmodule PhoenixKitBilling do
       # §3.3: base = is_default row (billing_default_currency is no longer read)
       default_currency: base_currency_code(),
       tax_enabled: tax_enabled?(),
-      default_tax_rate: Settings.get_setting_cached("billing_default_tax_rate", "0"),
-      invoice_prefix: Settings.get_setting_cached("billing_invoice_prefix", "INV"),
-      order_prefix: Settings.get_setting_cached("billing_order_prefix", "ORD"),
-      receipt_prefix: Settings.get_setting_cached("billing_receipt_prefix", "RCP"),
-      invoice_due_days:
-        String.to_integer(Settings.get_setting_cached("billing_invoice_due_days", "14")),
+      default_tax_rate: setting_or_default("billing_default_tax_rate", "0"),
+      invoice_prefix: setting_or_default("billing_invoice_prefix", "INV"),
+      order_prefix: setting_or_default("billing_order_prefix", "ORD"),
+      receipt_prefix: setting_or_default("billing_receipt_prefix", "RCP"),
+      invoice_due_days: invoice_due_days(),
       orders_count: count_orders(),
       invoices_count: count_invoices(),
       currencies_count: count_currencies()
     }
+  end
+
+  # A setting row that exists with an empty value is read back as that empty
+  # value (the cache holds it too), so the default has to be applied here.
+  defp setting_or_default(key, default) do
+    case Settings.get_setting_cached(key, default) do
+      value when is_binary(value) ->
+        if String.trim(value) == "", do: default, else: value
+
+      _ ->
+        default
+    end
+  end
+
+  defp invoice_due_days do
+    case Integer.parse(setting_or_default("billing_invoice_due_days", "14")) do
+      {days, _} when days > 0 -> days
+      _ -> 14
+    end
   end
 
   @doc """
@@ -680,6 +698,13 @@ defmodule PhoenixKitBilling do
 
   @doc """
   Returns dashboard statistics.
+
+  Revenue is per currency, never summed across currencies:
+  `:paid_revenue_by_currency` (money received on paid invoices, `paid_amount`) and
+  `:pending_revenue_by_currency` (what is still owed on sent and overdue invoices,
+  `total - paid_amount`) are `[{currency_code, Decimal}]` lists, the base currency
+  first. `:total_paid_revenue` and `:pending_revenue` are the base currency's figures
+  (zero when it has none).
   """
   def get_dashboard_stats do
     today = Date.utc_today()
@@ -687,13 +712,20 @@ defmodule PhoenixKitBilling do
     # §3.3: base = is_default row (billing_default_currency is no longer read)
     default_currency = dashboard_default_currency_code()
 
+    paid_by_currency = calculate_paid_revenue() |> base_first(default_currency)
+    pending_by_currency = calculate_pending_revenue() |> base_first(default_currency)
+
     %{
       total_orders: count_orders(),
       orders_this_month: count_orders_since(start_of_month),
       total_invoices: count_invoices(),
       invoices_this_month: count_invoices_since(start_of_month),
-      total_paid_revenue: calculate_paid_revenue(),
-      pending_revenue: calculate_pending_revenue(),
+      # In the base currency only: amounts in different currencies do not add up.
+      # The other currencies' figures are in the `*_by_currency` lists.
+      total_paid_revenue: amount_in(paid_by_currency, default_currency),
+      pending_revenue: amount_in(pending_by_currency, default_currency),
+      paid_revenue_by_currency: paid_by_currency,
+      pending_revenue_by_currency: pending_by_currency,
       paid_invoices_count: count_invoices_by_status("paid"),
       pending_invoices_count:
         count_invoices_by_status("sent") + count_invoices_by_status("overdue"),
@@ -784,29 +816,40 @@ defmodule PhoenixKitBilling do
   end
 
   defp calculate_paid_revenue do
-    result =
-      Invoice
-      |> not_trashed()
-      |> where([i], i.status == "paid")
-      |> select([i], sum(i.total))
-      |> repo().one()
-
-    result || Decimal.new(0)
+    Invoice
+    |> not_trashed()
+    |> where([i], i.status == "paid")
+    |> group_by([i], i.currency)
+    |> select([i], {i.currency, sum(i.paid_amount)})
+    |> repo().all()
   rescue
-    e -> dashboard_stat_fallback("calculate_paid_revenue", Decimal.new(0), e)
+    e -> dashboard_stat_fallback("calculate_paid_revenue", [], e)
   end
 
+  # What is still owed, not the invoices' totals: a part-paid invoice counts its rest.
   defp calculate_pending_revenue do
-    result =
-      Invoice
-      |> not_trashed()
-      |> where([i], i.status in ["sent", "overdue"])
-      |> select([i], sum(i.total))
-      |> repo().one()
-
-    result || Decimal.new(0)
+    Invoice
+    |> not_trashed()
+    |> where([i], i.status in ["sent", "overdue"])
+    |> group_by([i], i.currency)
+    |> select([i], {i.currency, sum(i.total - coalesce(i.paid_amount, 0))})
+    |> repo().all()
   rescue
-    e -> dashboard_stat_fallback("calculate_pending_revenue", Decimal.new(0), e)
+    e -> dashboard_stat_fallback("calculate_pending_revenue", [], e)
+  end
+
+  defp base_first(rows, base) do
+    rows
+    |> Enum.map(fn {code, amount} -> {code, amount || Decimal.new(0)} end)
+    |> Enum.reject(fn {_code, amount} -> Decimal.equal?(amount, 0) end)
+    |> Enum.sort_by(fn {code, _amount} -> {code != base, code} end)
+  end
+
+  defp amount_in(rows, code) do
+    case List.keyfind(rows, code, 0) do
+      {_code, amount} -> amount
+      nil -> Decimal.new(0)
+    end
   end
 
   # ============================================
@@ -2140,7 +2183,10 @@ defmodule PhoenixKitBilling do
     result =
       %BillingProfile{}
       |> BillingProfile.changeset(
+        # Atom keys (as the moduledoc shows) and the string key added here would
+        # be a mixed-key map, which `cast/3` refuses.
         attrs
+        |> stringify_keys()
         |> Map.put("user_uuid", user_uuid)
       )
       |> save_keeping_one_default(&repo().insert(&1))
@@ -2408,9 +2454,11 @@ defmodule PhoenixKitBilling do
     user_uuid = extract_user_uuid(user_or_uuid)
     config = get_config()
 
-    # Use string key to match other attrs (avoid mixed keys error)
+    # String keys throughout: the caller's atom keys and the string ones added
+    # here would be a mixed-key map, which `cast/3` refuses.
     attrs =
       attrs
+      |> stringify_keys()
       |> Map.put("user_uuid", user_uuid)
       |> maybe_set_default_currency()
       |> maybe_set_billing_snapshot()
@@ -2458,6 +2506,7 @@ defmodule PhoenixKitBilling do
 
     attrs =
       attrs
+      |> stringify_keys()
       |> Map.put("user_uuid", user_uuid)
       |> maybe_set_default_currency()
       |> maybe_set_billing_snapshot()
@@ -6189,9 +6238,9 @@ defmodule PhoenixKitBilling do
         do: {scope, number}
   end
 
-  defp number_prefix("order"), do: Settings.get_setting_cached("billing_order_prefix", "ORD")
-  defp number_prefix("invoice"), do: Settings.get_setting_cached("billing_invoice_prefix", "INV")
-  defp number_prefix("receipt"), do: Settings.get_setting_cached("billing_receipt_prefix", "RCP")
+  defp number_prefix("order"), do: setting_or_default("billing_order_prefix", "ORD")
+  defp number_prefix("invoice"), do: setting_or_default("billing_invoice_prefix", "INV")
+  defp number_prefix("receipt"), do: setting_or_default("billing_receipt_prefix", "RCP")
 
   defp next_sequence(scope, year) do
     bump =
@@ -7262,6 +7311,18 @@ defmodule PhoenixKitBilling do
   alias PhoenixKitBilling.{PaymentMethod, Subscription, SubscriptionType}
 
   @doc """
+  Counts every subscription by status, whatever a list page filters by.
+
+  Returns a map of status to count; a status no subscription has is absent.
+  """
+  @spec count_subscriptions_by_status() :: %{String.t() => non_neg_integer()}
+  def count_subscriptions_by_status do
+    from(s in Subscription, group_by: s.status, select: {s.status, count(s.uuid)})
+    |> repo().all()
+    |> Map.new()
+  end
+
+  @doc """
   Lists all subscriptions for a user.
 
   ## Options
@@ -7807,14 +7868,15 @@ defmodule PhoenixKitBilling do
   @doc """
   Deletes a subscription type.
 
-  Types with active subscriptions cannot be deleted.
+  Types with subscriptions that are not cancelled (paused ones included: a
+  resumed subscription without its plan cannot be charged) cannot be deleted.
   """
   def delete_subscription_type(%SubscriptionType{} = type) do
     active_count =
       from(s in Subscription,
         where:
           s.subscription_type_uuid == ^type.uuid and
-            s.status in ["active", "trialing", "past_due"],
+            s.status != "cancelled",
         select: count(s.uuid)
       )
       |> repo().one()

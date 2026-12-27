@@ -165,7 +165,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypes do
            |> load_subscription_types()
            |> put_flash(:info, gettext("Subscription type deleted"))}
 
-        {:error, :has_subscriptions} ->
+        {:error, reason} when reason in [:has_active_subscriptions, :has_subscriptions] ->
           {:noreply,
            put_flash(
              socket,

@@ -531,7 +531,7 @@
                 <div class="payment-detail">
                   <span class="label">{gettext("Original Amount Paid")}</span>
                   <span class="value">
-                    {Decimal.to_string(@invoice.paid_amount || @invoice.total, :normal)} {@invoice.currency}
+                    {Decimal.to_string(@original_paid, :normal)} {@invoice.currency}
                   </span>
                 </div>
                 <div class="payment-detail">
