@@ -198,6 +198,18 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
     end
   end
 
+  # The retry may have gone through (a provider without idempotency keys): counted,
+  # and no next retry, which would charge again. An admin checks the provider first.
+  defp handle_decline(%Subscription{} = subscription, {:payment_uncertain, _} = reason) do
+    Logger.warning(
+      "Dunning retry for subscription #{subscription.uuid} may have been charged: " <>
+        "#{inspect(reason)}. No further retry until an admin checked the provider."
+    )
+
+    update_retry_count(subscription)
+    {:ok, {:payment_uncertain, reason}}
+  end
+
   defp handle_decline(%Subscription{} = subscription, reason) do
     Logger.warning(
       "Dunning payment failed for subscription #{subscription.uuid}: #{inspect(reason)}"

@@ -216,6 +216,8 @@
                     <button
                       type="button"
                       phx-click="resume_subscription"
+                      id="subscription-form-resume"
+                      data-confirm={resume_confirmation(@subscription)}
                       class="btn btn-success btn-sm"
                     >
                       <.icon name="hero-play" class="w-4 h-4" /> {gettext("Resume")}
