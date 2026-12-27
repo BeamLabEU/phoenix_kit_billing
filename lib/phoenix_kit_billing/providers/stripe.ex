@@ -965,13 +965,6 @@ defmodule PhoenixKitBilling.Providers.Stripe do
     end
   end
 
-  # `amount_total` / `amount` / `amount_refunded_total` below are Stripe's OWN
-  # raw minor-unit integers, passed through unconverted — Stripe already
-  # reports these at ITS OWN currency-correct scale (a JPY charge comes
-  # back as "1000", not "100000"), so no conversion belongs here. The
-  # `currency` carried alongside each one is what lets
-  # `utils/webhook_processor.ex` convert them back to a shop-side Decimal
-  # correctly for any currency, not just two-decimal ones (§7/E5).
   # A delayed payment method (SEPA Debit, ACH, Bacs) completes the session with
   # `payment_status: "unpaid"`; the money arrives, or does not, in one of the two
   # async events, which carry the same session object.
@@ -995,6 +988,13 @@ defmodule PhoenixKitBilling.Providers.Stripe do
      }}
   end
 
+  # `amount_total` / `amount` / `amount_refunded_total` below are Stripe's OWN
+  # raw minor-unit integers, passed through unconverted — Stripe already
+  # reports these at ITS OWN currency-correct scale (a JPY charge comes
+  # back as "1000", not "100000"), so no conversion belongs here. The
+  # `currency` carried alongside each one is what lets
+  # `utils/webhook_processor.ex` convert them back to a shop-side Decimal
+  # correctly for any currency, not just two-decimal ones (§7/E5).
   defp normalize_event("checkout.session.completed", object) do
     {:ok,
      %{

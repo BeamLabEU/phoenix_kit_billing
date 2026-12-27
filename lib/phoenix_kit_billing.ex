@@ -5845,20 +5845,34 @@ defmodule PhoenixKitBilling do
   checked at the provider that the last charge took no money, so the invoice can be
   charged or paid again. Takes the invoice row lock.
 
-  Returns `{:ok, invoice}` or `{:error, :not_found}`.
+  The check is about the charge `invoice` shows: when another one became uncertain
+  since it was read, nothing is cleared and `{:error, :payment_uncertain}` is
+  returned. A flag that is already gone is no error.
+
+  Returns `{:ok, invoice}`, `{:error, :payment_uncertain}` or `{:error, :not_found}`.
   """
   def clear_payment_uncertain(%Invoice{} = invoice) do
-    unwrap_transaction(fn ->
-      case fetch_locked_invoice(invoice) do
-        nil ->
-          {:error, :not_found}
+    with {:ok, {_cleared?, stored}} <- take_payment_uncertain(invoice), do: {:ok, stored}
+  end
 
-        locked ->
-          locked
-          |> Ecto.Changeset.change(
-            metadata: Map.delete(locked.metadata || %{}, "payment_uncertain")
-          )
-          |> repo().update()
+  # Also says whether there was a flag to clear.
+  defp take_payment_uncertain(%Invoice{} = invoice) do
+    checked = Invoice.payment_uncertain(invoice)
+
+    unwrap_transaction(fn ->
+      with %Invoice{} = locked <- fetch_locked_invoice(invoice),
+           {:flag, %{} = flag} when flag == checked <-
+             {:flag, Invoice.payment_uncertain(locked)},
+           {:ok, cleared} <-
+             locked
+             |> Ecto.Changeset.change(metadata: Map.delete(locked.metadata, "payment_uncertain"))
+             |> repo().update() do
+        {:ok, {true, cleared}}
+      else
+        nil -> {:error, :not_found}
+        {:flag, nil} -> {:ok, {false, repo().reload!(invoice)}}
+        {:flag, _newer} -> {:error, :payment_uncertain}
+        {:error, _changeset} = error -> error
       end
     end)
   end
@@ -5868,14 +5882,15 @@ defmodule PhoenixKitBilling do
   `payment_uncertain` took no money: clears the flag (`clear_payment_uncertain/1`)
   and, when the invoice is the current period's of a past-due subscription, queues a
   dunning retry now. That retry follows the usual rules (attempts, grace period).
-  When the money WAS taken, record the payment on the invoice instead.
+  When the money WAS taken, record the payment on the invoice instead. A flag that was
+  already cleared queues nothing.
 
-  Returns `{:ok, invoice}` or `{:error, :not_found}`.
+  Returns what `clear_payment_uncertain/1` does.
   """
   def confirm_no_payment_taken(%Invoice{} = invoice) do
-    with {:ok, cleared} <- clear_payment_uncertain(invoice) do
-      _ = queue_retry_after_check(cleared)
-      {:ok, cleared}
+    with {:ok, {cleared?, stored}} <- take_payment_uncertain(invoice) do
+      _ = if cleared?, do: queue_retry_after_check(stored)
+      {:ok, stored}
     end
   end
 
@@ -5900,6 +5915,8 @@ defmodule PhoenixKitBilling do
   # through, so nothing charges or offers to pay this invoice until an admin checked.
   def put_payment_uncertain(%Invoice{} = locked, provider, reason) do
     flag = %{
+      # Which charge this is: an admin clears the one they checked, not a later one.
+      "id" => UUIDv7.generate(),
       "provider" => to_string(provider),
       "reason" => reason |> inspect() |> String.slice(0, 200),
       "at" => now_iso()
@@ -5924,7 +5941,8 @@ defmodule PhoenixKitBilling do
 
   # A charge that was booked on the invoice (and then refunded in full, which
   # voids it) is not "money received after the void". The ledger row carries
-  # the id it was booked under, and the webhook payload it came from.
+  # the id it was booked under, and the webhook payload or the `ChargeResult` it
+  # came from (whose `id` was Razorpay's only trace before the row had one).
   defp charge_in_ledger?(%Invoice{uuid: uuid}, charge) do
     case charge_ids(charge) do
       [] ->
@@ -5938,6 +5956,7 @@ defmodule PhoenixKitBilling do
                 (t.provider_transaction_id in ^ids or
                    fragment("?->>'payment_intent_id'", t.provider_data) in ^ids or
                    fragment("?->>'charge_id'", t.provider_data) in ^ids or
+                   fragment("?->>'id'", t.provider_data) in ^ids or
                    fragment("?->'metadata'->>'payment_intent_id'", t.provider_data) in ^ids)
           )
         )

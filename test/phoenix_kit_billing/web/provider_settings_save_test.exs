@@ -77,4 +77,15 @@ defmodule PhoenixKitBilling.Web.ProviderSettingsSaveTest do
     assert Settings.get_setting("billing_stripe_webhook_secret", "") == ""
     assert Settings.get_setting("billing_paypal_client_id") == "paypal_kept"
   end
+
+  # Left behind, it would refuse the invoices of the next account entered.
+  test "clearing EveryPay forgets its account currency", %{conn: conn} do
+    Settings.update_setting("billing_everypay_account_currency", "USD")
+    on_exit(fn -> Settings.delete_setting("billing_everypay_account_currency") end)
+
+    {:ok, view, _html} = live(conn, @path)
+    view |> element("#clear-everypay-credentials") |> render_click()
+
+    assert Settings.get_setting("billing_everypay_account_currency", "") == ""
+  end
 end

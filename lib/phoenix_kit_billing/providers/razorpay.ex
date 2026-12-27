@@ -110,9 +110,15 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
 
     with {:ok, order} <- create_order_for_recurring(amount, opts),
          {:ok, payment} <- create_recurring_payment(order, token_id, customer_id, opts) do
+      # The recurring endpoint answers `razorpay_payment_id`, a payment entity `id`.
+      # On the ledger row it is what tells this charge's own webhook from a second
+      # payment on the invoice.
+      payment_id = payment["razorpay_payment_id"] || payment["id"]
+
       {:ok,
        %ChargeResult{
-         id: payment["id"],
+         id: payment_id,
+         provider_transaction_id: payment_id,
          status: payment["status"],
          amount: amount
        }}

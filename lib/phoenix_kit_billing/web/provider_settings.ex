@@ -29,7 +29,8 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
     "razorpay" =>
       ~w(billing_razorpay_key_id billing_razorpay_key_secret billing_razorpay_webhook_secret),
     "everypay" =>
-      ~w(billing_everypay_api_username billing_everypay_api_secret billing_everypay_account_name)
+      ~w(billing_everypay_api_username billing_everypay_api_secret billing_everypay_account_name
+         billing_everypay_account_currency)
   }
 
   @impl true

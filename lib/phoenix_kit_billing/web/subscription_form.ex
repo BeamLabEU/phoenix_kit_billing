@@ -288,6 +288,15 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
                |> put_flash(:warning, Errors.message(reason))
                |> push_navigate(to: Routes.path("/admin/billing/subscriptions"))}
 
+            # Created, past due, and the card may have been (or was) charged: left on
+            # this form, another click on Create would charge it again.
+            {:error, {outcome, _reason} = reason}
+            when outcome in [:payment_uncertain, :charged_not_recorded] ->
+              {:noreply,
+               socket
+               |> put_flash(:error, Errors.message(reason))
+               |> push_navigate(to: charged_subscription_path(user.uuid))}
+
             {:error, reason} ->
               {:noreply,
                assign(
@@ -417,6 +426,14 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
   end
 
   # Private helpers
+
+  # The error carries no subscription: it is the user's newest.
+  defp charged_subscription_path(user_uuid) do
+    case Billing.list_user_subscriptions(user_uuid) do
+      [%{uuid: uuid} | _] -> Routes.path("/admin/billing/subscriptions/#{uuid}")
+      [] -> Routes.path("/admin/billing/subscriptions")
+    end
+  end
 
   # Blank, zero or not a whole number is no trial, as `first_charge_note/4` reads it.
   defp parse_trial_days(days) when is_binary(days) do

@@ -50,7 +50,10 @@ defmodule PhoenixKitBilling.OrderPayment do
   trash; an invoice of it in the trash is skipped, and a new one made),
   `:already_paid`, `:invoice_out_of_date` (the open invoice no longer matches
   the order: void it, and the next start makes a new one),
-  `:provider_not_available`, `:lock_timeout` (another start for the same order
+  `:provider_not_available` (not configured, or no hosted checkout: PayPal),
+  `:currency_not_supported` (EveryPay on an account in another currency),
+  `:payment_under_review` (a payment for the invoice waits for an admin),
+  `:lock_timeout` (another start for the same order
   held the lock for too long), `:in_transaction` (see below), or whatever
   billing's own functions return.
 
@@ -109,7 +112,9 @@ defmodule PhoenixKitBilling.OrderPayment do
     with {:ok, order} <- load_order(uuid),
          :ok <- ensure_payable(order),
          {:ok, provider} <- resolve_provider(order, opts),
+         :ok <- ensure_currency(provider, order),
          {:ok, invoice} <- find_or_create_invoice(order),
+         :ok <- ensure_not_under_review(invoice),
          {:ok, invoice} <- make_payable(invoice, opts),
          {:ok, url} <- session_url(invoice, provider, opts) do
       {:ok, %{invoice: repo().get!(Invoice, invoice.uuid), url: url}}
@@ -159,13 +164,26 @@ defmodule PhoenixKitBilling.OrderPayment do
   end
 
   # A name that is not one of the providers billing knows must not create an
-  # atom, and one that is not configured must not open an invoice.
+  # atom, and one that is not configured, or has no hosted checkout (PayPal), must
+  # not open an invoice.
   defp known_provider(name) do
     provider = Enum.find(Providers.all_providers(), &(to_string(&1) == to_string(name)))
 
-    if provider && Providers.provider_enabled?(provider),
+    if provider && Providers.provider_enabled?(provider) && Providers.hosted_checkout?(provider),
       do: {:ok, provider},
       else: {:error, :provider_not_available}
+  end
+
+  defp ensure_currency(provider, %Order{currency: currency}) do
+    if Providers.supports_currency?(provider, currency),
+      do: :ok,
+      else: {:error, :currency_not_supported}
+  end
+
+  # `create_checkout_session/3` refuses this too, but an open session is reused
+  # without asking it.
+  defp ensure_not_under_review(%Invoice{} = invoice) do
+    if Invoice.payment_under_review?(invoice), do: {:error, :payment_under_review}, else: :ok
   end
 
   # The lock is polled with `pg_try_advisory_lock`, one short checkout per

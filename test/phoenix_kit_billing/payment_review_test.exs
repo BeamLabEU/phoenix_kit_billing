@@ -461,6 +461,38 @@ defmodule PhoenixKitBilling.PaymentReviewTest do
                DateTime.to_iso8601(reload(subscription).current_period_end)
     end
 
+    test "a check made before a newer uncertain charge does not clear it" do
+      subscription = subscription!("everypay")
+      stub(&Req.Test.transport_error(&1, :timeout))
+      capture_log(fn -> renew(subscription) end)
+
+      # Two tabs show the first attempt; one confirms, and the retry times out too.
+      stale = period_invoice(subscription)
+      assert {:ok, _} = Billing.confirm_no_payment_taken(stale)
+      Repo.delete_all(Oban.Job)
+      capture_log(fn -> assert {:ok, {:payment_uncertain, _}} = dun(subscription) end)
+      second = Invoice.payment_uncertain(period_invoice(subscription))
+
+      # The other tab's word is about the first attempt, not about this one.
+      assert {:error, :payment_uncertain} = Billing.confirm_no_payment_taken(stale)
+      assert Invoice.payment_uncertain(period_invoice(subscription)) == second
+      assert dunning_jobs() == []
+    end
+
+    test "confirming twice queues one retry" do
+      subscription = subscription!("everypay")
+      stub(&Req.Test.transport_error(&1, :timeout))
+      capture_log(fn -> renew(subscription) end)
+      invoice = period_invoice(subscription)
+
+      assert {:ok, _} = Billing.confirm_no_payment_taken(invoice)
+      assert [_job] = dunning_jobs()
+      Repo.delete_all(Oban.Job)
+
+      assert {:ok, _} = Billing.confirm_no_payment_taken(invoice)
+      assert dunning_jobs() == []
+    end
+
     test "a state that is not final is flagged the same way" do
       subscription = subscription!("everypay")
       stub(mit_answer(%{"payment_state" => "sent_for_processing"}))
@@ -540,6 +572,95 @@ defmodule PhoenixKitBilling.PaymentReviewTest do
       assert subscription.status == "past_due"
       assert dunning_jobs() == []
       assert Invoice.payment_uncertain(period_invoice(subscription))
+    end
+  end
+
+  describe "a renewal on Razorpay" do
+    setup do
+      for {key, value} <- [{"enabled", "true"}, {"key_id", "rzp"}, {"key_secret", "s"}],
+          do: Settings.update_setting("billing_razorpay_" <> key, value)
+
+      Application.put_env(:phoenix_kit_billing, :razorpay_req_options,
+        plug: {Req.Test, __MODULE__}
+      )
+
+      on_exit(fn ->
+        Application.delete_env(:phoenix_kit_billing, :razorpay_req_options)
+        Settings.update_setting("billing_razorpay_enabled", "false")
+      end)
+    end
+
+    # The recurring endpoint answers `razorpay_payment_id`; a payment entity has `id`.
+    for key <- ["razorpay_payment_id", "id"] do
+      test "is not reported as a second payment by its own webhook (#{key})", %{admin: admin} do
+        subscription = subscription!("razorpay")
+
+        stub(fn
+          %{request_path: "/v1/orders"} = conn ->
+            Req.Test.json(conn, %{"id" => "order_1", "amount" => 500, "currency" => "EUR"})
+
+          conn ->
+            Req.Test.json(conn, %{unquote(key) => "pay_1"})
+        end)
+
+        capture_log(fn -> assert {:ok, %Subscription{}} = renew(subscription) end)
+        invoice = period_invoice(subscription)
+        assert invoice.status == "paid"
+        assert [%{provider_transaction_id: "pay_1"}] = ledger(invoice)
+
+        {:ok, event} =
+          Providers.handle_webhook_event(:razorpay, %{
+            "event" => "order.paid",
+            "payload" => %{
+              "order" => %{
+                "entity" => %{
+                  "id" => "order_1",
+                  "amount_paid" => 500,
+                  "currency" => "EUR",
+                  "notes" => %{"invoice_uuid" => invoice.uuid}
+                }
+              },
+              "payment" => %{"entity" => %{"id" => "pay_1"}}
+            }
+          })
+
+        capture_log(fn ->
+          assert {:ok, :already_paid} = WebhookProcessor.process(event)
+        end)
+
+        assert Invoice.unbooked_payments(Repo.reload!(invoice)) == []
+        refute Enum.any?(texts(admin), &(&1 =~ "Second payment"))
+      end
+    end
+
+    test "booked before its row held the payment id is recognised too" do
+      invoice = sent_invoice!()
+
+      {:ok, _} =
+        Billing.record_payment(
+          invoice,
+          %{
+            amount: Decimal.new("100.00"),
+            payment_method: "razorpay",
+            provider_data: %{"id" => "pay_old"}
+          },
+          nil
+        )
+
+      event = %{
+        event_id: "evt_old",
+        provider: :razorpay,
+        type: "payment.succeeded",
+        data: %{
+          invoice_uuid: invoice.uuid,
+          charge_id: "pay_old",
+          amount: 10_000,
+          currency: "EUR"
+        }
+      }
+
+      capture_log(fn -> assert {:ok, :already_paid} = WebhookProcessor.process(event) end)
+      assert Invoice.unbooked_payments(Repo.reload!(invoice)) == []
     end
   end
 

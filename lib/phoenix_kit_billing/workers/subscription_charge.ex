@@ -331,8 +331,6 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     end
   end
 
-  # A void or trashed invoice is no longer the period's: dunning goes on, and makes
-  # another.
   @doc """
   The invoice of the subscription's current period (by `metadata["period_end"]`),
   leaving void and trashed ones out, or nil.
@@ -341,6 +339,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   def current_period_invoice(%Subscription{} = subscription),
     do: find_period_invoice(subscription)
 
+  # A void or trashed invoice is no longer the period's: dunning goes on, and makes
+  # another.
   defp find_period_invoice(%Subscription{uuid: uuid} = subscription) do
     period_end = period_key(subscription)
 

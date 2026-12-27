@@ -195,19 +195,6 @@ defmodule PhoenixKitBilling.Web.Settings do
   defp parse_tax_rate(rate) when is_number(rate), do: rate
   defp parse_tax_rate(_), do: 0
 
-  # Stored as a plain setting string, later read back by `Billing.get_tax_rate/0`
-  # (`Decimal.parse/1`, dot only). Normalize a comma-typed rate to canonical
-  # dot form here so it round-trips; leave blank/garbage untouched — the
-  # reader already falls back to 0 with a warning for those.
-  #
-  # A rate outside 0-100 is rejected here rather than stored: before the
-  # `<.decimal_input>` migration this field was a real `<input type="number"
-  # min="0" max="100">`, and the browser's native constraint validation blocked
-  # an out-of-range submit before it ever reached the server. `decimal_input`
-  # renders `type="text"`, so that guard is gone and nothing downstream
-  # (`Billing.get_tax_rate/0`, invoice tax calculation) checks the range —
-  # without this, a typo like "500" would save silently and multiply invoice
-  # tax by 5x.
   @prefix_params [
     {"billing_invoice_prefix", "invoice_prefix"},
     {"billing_order_prefix", "order_prefix"},
@@ -246,6 +233,19 @@ defmodule PhoenixKitBilling.Web.Settings do
   defp general_error(:invalid_due_days),
     do: gettext("Invoice due days must be a whole number from 1 to 90")
 
+  # Stored as a plain setting string, later read back by `Billing.get_tax_rate/0`
+  # (`Decimal.parse/1`, dot only). Normalize a comma-typed rate to canonical
+  # dot form here so it round-trips; leave blank/garbage untouched — the
+  # reader already falls back to 0 with a warning for those.
+  #
+  # A rate outside 0-100 is rejected here rather than stored: before the
+  # `<.decimal_input>` migration this field was a real `<input type="number"
+  # min="0" max="100">`, and the browser's native constraint validation blocked
+  # an out-of-range submit before it ever reached the server. `decimal_input`
+  # renders `type="text"`, so that guard is gone and nothing downstream
+  # (`Billing.get_tax_rate/0`, invoice tax calculation) checks the range —
+  # without this, a typo like "500" would save silently and multiply invoice
+  # tax by 5x.
   defp normalize_tax_rate(rate) when is_binary(rate) do
     case Number.parse_decimal(rate, min: 0, max: 100) do
       {:ok, decimal} -> {:ok, Decimal.to_string(decimal)}

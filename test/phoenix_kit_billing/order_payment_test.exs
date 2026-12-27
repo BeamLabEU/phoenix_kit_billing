@@ -337,6 +337,56 @@ defmodule PhoenixKitBilling.OrderPaymentTest do
              Billing.start_order_payment(order!(stripe), @urls)
   end
 
+  test "PayPal, which has no hosted checkout, opens no invoice", %{stripe: stripe} do
+    for {key, value} <- [{"enabled", "true"}, {"client_id", "c"}, {"client_secret", "s"}],
+        do: Settings.update_setting("billing_paypal_" <> key, value)
+
+    on_exit(fn -> Settings.update_setting("billing_paypal_enabled", "false") end)
+    order = order!(stripe)
+
+    assert {:error, :provider_not_available} =
+             Billing.start_order_payment(order, [provider: :paypal] ++ @urls)
+
+    assert Billing.list_invoices_for_order(order.uuid) == []
+  end
+
+  test "EveryPay on an account in another currency opens no invoice", %{stripe: stripe} do
+    for {key, value} <- [
+          {"enabled", "true"},
+          {"api_username", "u"},
+          {"api_secret", "s"},
+          {"account_name", "a"},
+          {"account_currency", "USD"}
+        ],
+        do: Settings.update_setting("billing_everypay_" <> key, value)
+
+    on_exit(fn ->
+      Settings.update_setting("billing_everypay_enabled", "false")
+      Settings.delete_setting("billing_everypay_account_currency")
+    end)
+
+    order = order!(stripe)
+
+    assert {:error, :currency_not_supported} =
+             Billing.start_order_payment(order, [provider: :everypay] ++ @urls)
+
+    assert Billing.list_invoices_for_order(order.uuid) == []
+  end
+
+  test "a payment under review is not sent back to the open session", %{stripe: stripe} do
+    order = order!(stripe)
+    {:ok, %{invoice: invoice}} = Billing.start_order_payment(order, @urls)
+
+    {:ok, _held} =
+      Billing.record_unbooked_payment(
+        invoice,
+        %{provider: "stripe", charge_id: "ch_1", amount: Decimal.new("25.00"), currency: "USD"},
+        "currency_mismatch"
+      )
+
+    assert {:error, :payment_under_review} = Billing.start_order_payment(order, @urls)
+  end
+
   test "a provider failure keeps the order and its sent invoice, and a retry works", %{
     stripe: stripe
   } do

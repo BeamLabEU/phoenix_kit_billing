@@ -236,8 +236,12 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
                gettext("Cleared: the charge is retried now, under the usual dunning rules.")
              )}
 
+          # Another charge became uncertain since the page was read: show that one.
           {:error, reason} ->
-            {:noreply, put_flash(socket, :error, Errors.message(reason))}
+            {:noreply,
+             socket
+             |> assign_subscription(reload_subscription(socket.assigns.subscription.uuid))
+             |> put_flash(:error, Errors.message(reason))}
         end
 
       nil ->
