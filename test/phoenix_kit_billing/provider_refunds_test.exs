@@ -25,6 +25,9 @@ defmodule PhoenixKitBilling.ProviderRefundsTest do
       Application.delete_env(:phoenix_kit_billing, :stripe_req_options)
       Settings.update_setting("billing_stripe_enabled", "false")
       Settings.update_setting("billing_stripe_secret_key", "")
+      # A test below makes EUR three-decimal; the sandbox rolls the row back,
+      # but the node-wide currency cache would keep serving it to later tests.
+      PhoenixKit.Cache.clear(:billing_currencies)
     end)
 
     Repo.delete_all(Currency)
