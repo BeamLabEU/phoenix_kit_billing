@@ -6,6 +6,9 @@ defmodule PhoenixKitBilling.Web.InvoiceDetailPaymentLinkTest do
   `.../invoices/:id/payment/:txn_uuid`, a path no route serves, so both
   404'd. The route is `.../invoices/:invoice_uuid/payment-confirmation/:transaction_uuid`.
 
+  That page is an admin page, so the e-mail, which goes to the customer, carries no
+  link at all now (the template drops the button): the customer would be refused.
+
   Each test resolves the link it got against the router, instead of comparing
   strings, so it fails for any link that does not reach the print page.
 
@@ -68,7 +71,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetailPaymentLinkTest do
              resolved_route(href).phoenix_live_view
   end
 
-  test "the link in the payment confirmation e-mail reaches the payment confirmation page", %{
+  test "the payment confirmation e-mail does not link the customer to the admin page", %{
     conn: conn,
     invoice: invoice,
     payment: payment
@@ -110,14 +113,6 @@ defmodule PhoenixKitBilling.Web.InvoiceDetailPaymentLinkTest do
     assert_received {:send_email, "billing_payment_confirmation", _email,
                      %{"payment_url" => payment_url}, _opts}
 
-    assert %URI{scheme: scheme, host: host, path: path} = URI.parse(payment_url)
-    assert scheme in ["http", "https"]
-    assert is_binary(host)
-
-    assert %{path_params: %{"invoice_uuid" => invoice_uuid, "transaction_uuid" => payment_uuid}} =
-             resolved_route(path)
-
-    assert invoice_uuid == invoice.uuid
-    assert payment_uuid == payment.uuid
+    assert payment_url == ""
   end
 end

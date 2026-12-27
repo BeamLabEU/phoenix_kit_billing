@@ -743,7 +743,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
 
   # A cumulative total can include earlier refunds missing from the ledger,
   # even when its latest refund id is already recorded. Reconcile the total.
-  # The admin's "Already refunded at the provider - only record it" books a refund
+  # The admin's "Already refunded at the provider — only record it" books a refund
   # without the provider's id (`"recorded_as_provider_refund"`). A provider that
   # reports one refund at a time (PayPal, Razorpay) then sends that refund: the
   # booked row, of the same method and amount and not claimed yet, is it. It takes

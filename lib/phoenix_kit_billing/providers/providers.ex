@@ -331,6 +331,23 @@ defmodule PhoenixKitBilling.Providers do
   end
 
   @doc """
+  Whether `expire_checkout_session/2` can close `provider`'s hosted checkout
+  sessions now: the provider is available (enabled and configured) and
+  implements the optional `expire_checkout_session/1`.
+  """
+  @spec closes_checkout?(atom() | String.t()) :: boolean()
+  def closes_checkout?(provider) when is_atom(provider) or is_binary(provider) do
+    with true <- provider_exists?(provider),
+         {:ok, module} <- get_available_provider(provider) do
+      function_exported?(module, :expire_checkout_session, 1)
+    else
+      _ -> false
+    end
+  end
+
+  def closes_checkout?(_), do: false
+
+  @doc """
   Closes a hosted checkout session at its provider, so it can no longer be paid.
 
   Returns `:ok`, `{:error, :checkout_completed}` when the customer already paid
