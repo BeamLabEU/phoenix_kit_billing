@@ -6105,3 +6105,6 @@ msgstr ""
 
 msgid "Enter a whole number of days from 0 to %{max}"
 msgstr ""
+
+msgid "Tax rate takes at most two decimal places"
+msgstr ""

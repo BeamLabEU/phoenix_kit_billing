@@ -450,36 +450,36 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
     max(SubscriptionType.max_trial_days(), (type && type.trial_days) || 0)
   end
 
-  # Blank is no trial. Anything else must be a whole number of days the form takes,
-  # or it would be read as no trial and the card charged at once.
-  defp trial_days_error(types, type_uuid, days) do
-    max = max_trial_days(types, type_uuid)
-    text = String.trim(days)
-
-    case Integer.parse(text) do
-      {n, ""} when n >= 0 and n <= max ->
-        nil
-
-      _ when text == "" ->
-        nil
-
-      _ ->
-        gettext("Enter a whole number of days from 0 to %{max}", max: max)
+  # The days as typed, spaces around them aside; `:error` for blank or anything else.
+  defp typed_days(text) do
+    case Integer.parse(String.trim(text)) do
+      {days, ""} -> {:ok, days}
+      _ -> :error
     end
   end
 
-  # Blank or zero is no trial, as `first_charge_note/4` reads it.
-  defp parse_trial_days(days) when is_binary(days) do
-    case Integer.parse(String.trim(days)) do
-      {n, ""} when n > 0 -> n
+  # With the trial ticked the field needs a number the form takes. Blank is not "no
+  # trial": a browser sends it for text a number input cannot read, and the card would
+  # be charged at once.
+  defp trial_days_error(types, type_uuid, text) do
+    max = max_trial_days(types, type_uuid)
+
+    case typed_days(text) do
+      {:ok, days} when days >= 0 and days <= max -> nil
+      _ -> gettext("Enter a whole number of days from 0 to %{max}", max: max)
+    end
+  end
+
+  # Zero is no trial, as `first_charge_note/4` reads it.
+  defp parse_trial_days(text) do
+    case typed_days(text) do
+      {:ok, days} when days > 0 -> days
       _ -> 0
     end
   end
 
-  defp parse_trial_days(_), do: 0
-
-  # When the card is first charged, for the plan picked. A free plan never is. Blank or
-  # zero days are no trial, so the save would charge now.
+  # When the card is first charged, for the plan picked. A free plan never is, and
+  # nothing is said while the trial days would refuse the save.
   defp first_charge_note(types, type_uuid, enable_trial, trial_days) do
     type = Enum.find(types, &(to_string(&1.uuid) == to_string(type_uuid)))
 
@@ -487,7 +487,10 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
       is_nil(type) or not Decimal.positive?(type.price) ->
         nil
 
-      enable_trial and match?({days, ""} when days > 0, Integer.parse(trial_days)) ->
+      enable_trial && trial_days_error(types, type_uuid, trial_days) ->
+        nil
+
+      enable_trial and match?({:ok, days} when days > 0, typed_days(trial_days)) ->
         gettext("The first charge comes when the trial ends.")
 
       true ->

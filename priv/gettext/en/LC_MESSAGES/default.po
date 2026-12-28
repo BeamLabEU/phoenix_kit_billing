@@ -6246,3 +6246,6 @@ msgstr "Open billing settings"
 
 msgid "Enter a whole number of days from 0 to %{max}"
 msgstr "Enter a whole number of days from 0 to %{max}"
+
+msgid "Tax rate takes at most two decimal places"
+msgstr "Tax rate takes at most two decimal places"

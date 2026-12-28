@@ -76,6 +76,43 @@ defmodule PhoenixKitBilling.Web.TaxRateSettingLvsTest do
       end
     end
 
+    # The rate column holds four places of the fraction: two of the percentage.
+    test "refuses a new rate with more than two decimal places", %{conn: conn} do
+      for typed <- ["24.555", "0,001", "0.0000001"] do
+        html = submit_rate(conn, typed)
+
+        assert html =~ "Tax rate takes at most two decimal places"
+        assert html =~ ~s(value="#{typed}")
+        assert Settings.get_setting(@rate) == "0"
+      end
+
+      assert submit_rate(conn, "24.500") =~ "General settings saved"
+      assert Settings.get_setting(@rate) == "24.5"
+    end
+
+    test "leaves a rate already stored with three decimals in force", %{conn: conn} do
+      Settings.update_setting(@rate, "24.555")
+
+      {:ok, _view, html} = live(conn, @settings_path)
+
+      refute html =~ @unreadable_on_settings
+      assert html =~ ~s(value="24.555")
+      assert Decimal.equal?(Billing.get_tax_rate(), "0.24555")
+    end
+
+    test "keeps the field's error when another field refuses the save", %{conn: conn} do
+      Settings.update_setting(@rate, "abc")
+      {:ok, view, _html} = live(conn, @settings_path)
+
+      html =
+        view
+        |> form("form[phx-submit=save_general]", %{"invoice_prefix" => " "})
+        |> render_submit()
+
+      assert html =~ "Number prefixes cannot be blank"
+      assert html =~ "Tax rate must be a number from 0 to 100"
+    end
+
     test "still takes a blank rate and a comma", %{conn: conn} do
       assert submit_rate(conn, "") =~ "General settings saved"
       assert Settings.get_setting(@rate) in ["", nil]

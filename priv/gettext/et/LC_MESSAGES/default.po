@@ -6247,3 +6247,6 @@ msgstr "Ava arvelduse seaded"
 
 msgid "Enter a whole number of days from 0 to %{max}"
 msgstr "Sisestage täisarv päevi vahemikus 0 kuni %{max}"
+
+msgid "Tax rate takes at most two decimal places"
+msgstr "Maksumääral võib olla kuni kaks komakohta"

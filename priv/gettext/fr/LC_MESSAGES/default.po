@@ -6105,3 +6105,6 @@ msgstr "Ouvrir les paramètres de facturation"
 
 msgid "Enter a whole number of days from 0 to %{max}"
 msgstr "Saisissez un nombre entier de jours de 0 à %{max}"
+
+msgid "Tax rate takes at most two decimal places"
+msgstr "Le taux de taxe accepte au plus deux décimales"

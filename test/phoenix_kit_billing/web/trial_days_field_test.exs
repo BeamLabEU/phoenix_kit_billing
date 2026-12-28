@@ -76,6 +76,31 @@ defmodule PhoenixKitBilling.Web.TrialDaysFieldTest do
       end
     end
 
+    # A browser sends "" for text a number input cannot read: with the trial ticked
+    # that must not become "no trial", which charges the card at once.
+    test "takes no empty field while the trial is ticked", %{conn: conn, user: user} do
+      view = form_with_trial(conn, user, type!())
+
+      assert render(view) =~ "Enter a whole number of days from 0 to 365"
+      render_hook(view, "save", %{})
+      assert subscriptions() == []
+
+      type_days(view, "14")
+      assert type_days(view, "") =~ "Enter a whole number of days from 0 to 365"
+      render_hook(view, "save", %{})
+      assert subscriptions() == []
+    end
+
+    test "reads days with spaces around them as it saves them", %{conn: conn, user: user} do
+      view = form_with_trial(conn, user, type!())
+
+      assert type_days(view, " 7 ") =~ "The first charge comes when the trial ends."
+      assert has_element?(view, ~s|#{@input}[min="0"]|)
+      render_hook(view, "save", %{})
+
+      assert [%{status: "trialing"}] = subscriptions()
+    end
+
     test "creates with days inside the limit", %{conn: conn, user: user} do
       view = form_with_trial(conn, user, type!())
 

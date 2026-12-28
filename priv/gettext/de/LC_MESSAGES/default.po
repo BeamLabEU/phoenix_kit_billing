@@ -6105,3 +6105,6 @@ msgstr "Abrechnungseinstellungen öffnen"
 
 msgid "Enter a whole number of days from 0 to %{max}"
 msgstr "Geben Sie eine ganze Zahl von Tagen von 0 bis %{max} ein"
+
+msgid "Tax rate takes at most two decimal places"
+msgstr "Der Steuersatz darf höchstens zwei Nachkommastellen haben"
