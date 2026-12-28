@@ -380,26 +380,29 @@
           <label class="label">
             <span class="fieldset-legend">{gettext("Select New Subscription Type")}</span>
           </label>
-          <select
-            name="subscription_type_uuid"
-            phx-change="select_new_subscription_type"
-            class="select w-full"
-          >
-            <option value="">{gettext("Choose a subscription type...")}</option>
-            <%= for type <- @subscription_types do %>
-              <%= if type.uuid != @subscription.subscription_type_uuid do %>
-                <option
-                  value={type.uuid}
-                  selected={
-                    to_string(@selected_new_subscription_type_uuid) == to_string(type.uuid)
-                  }
-                >
-                  {type.name} - <.currency_compact amount={type.price} currency={type.currency} />
-                  / {format_interval(type.interval, type.interval_count)}
-                </option>
+          <%!-- The client refuses a change event from a field outside a form. --%>
+          <form id="change-subscription-type-form" class="contents">
+            <select
+              name="subscription_type_uuid"
+              phx-change="select_new_subscription_type"
+              class="select w-full"
+            >
+              <option value="">{gettext("Choose a subscription type...")}</option>
+              <%= for type <- @subscription_types do %>
+                <%= if type.uuid != @subscription.subscription_type_uuid do %>
+                  <option
+                    value={type.uuid}
+                    selected={
+                      to_string(@selected_new_subscription_type_uuid) == to_string(type.uuid)
+                    }
+                  >
+                    {type.name} - <.currency_compact amount={type.price} currency={type.currency} />
+                    / {format_interval(type.interval, type.interval_count)}
+                  </option>
+                <% end %>
               <% end %>
-            <% end %>
-          </select>
+            </select>
+          </form>
         </div>
 
         <%!-- Warning --%>
