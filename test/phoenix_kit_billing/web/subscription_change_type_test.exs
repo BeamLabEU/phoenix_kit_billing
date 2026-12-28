@@ -43,7 +43,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionChangeTypeTest do
     |> element(~s(button[phx-click="open_change_subscription_type_modal"]))
     |> render_click()
 
-    %{view: view, subscription: subscription, other: other, chosen: chosen}
+    %{conn: conn, view: view, subscription: subscription, other: other, chosen: chosen}
   end
 
   defp choose_and_confirm(view, type) do
