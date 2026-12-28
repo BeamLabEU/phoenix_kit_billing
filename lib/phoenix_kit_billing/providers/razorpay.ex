@@ -108,7 +108,7 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
     token_id = payment_method.provider_payment_method_id
     customer_id = payment_method.provider_customer_id
 
-    with {:ok, order} <- create_order_for_recurring(amount, opts),
+    with {:ok, order} <- amount |> create_order_for_recurring(opts) |> before_charge(),
          {:ok, payment} <- create_recurring_payment(order, token_id, customer_id, opts) do
       # The recurring endpoint answers `razorpay_payment_id`, a payment entity `id`.
       # On the ledger row it is what tells this charge's own webhook from a second
@@ -284,8 +284,33 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
       description: description
     }
 
-    request(:post, "/v1/payments/create/recurring", body)
+    :post
+    |> raw_request("/v1/payments/create/recurring", body)
+    |> charge_error()
   end
+
+  # An order is only a request to be paid: whatever made it fail, no card was
+  # charged, and the card was never asked. Not a refusal - a transient failure here
+  # must not end a first charge - and not uncertain either.
+  defp before_charge({:error, reason}) when is_binary(reason) or reason == :request_failed,
+    do: {:error, {:charge_not_attempted, reason}}
+
+  defp before_charge(result), do: result
+
+  # Razorpay answers a refused request, a refused card included, with a 400 and
+  # BAD_REQUEST_ERROR: no money moved, and the refusal counts as one (a first charge
+  # ends the subscription, as with the other providers). A 5xx, GATEWAY_ERROR, or a
+  # payment that timed out or is pending at the bank may still go through, and is
+  # left unclear.
+  defp charge_error(
+         {:error, {:api_error, 400, %{"code" => "BAD_REQUEST_ERROR"} = error, message}}
+       ) do
+    if to_string(error["reason"]) =~ ~r/timed_out|timeout|pending/,
+      do: {:error, message},
+      else: {:error, {:not_charged, message}}
+  end
+
+  defp charge_error(result), do: flatten_error(result)
 
   # :currency is only required for a partial refund (amount: nil sends no
   # amount at all, so Razorpay refunds the full payment in whatever
@@ -454,7 +479,12 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
   # HTTP Helpers
   # ============================================
 
-  defp request(method, path, body) do
+  defp request(method, path, body), do: method |> raw_request(path, body) |> flatten_error()
+
+  defp flatten_error({:error, {:api_error, _status, _error, message}}), do: {:error, message}
+  defp flatten_error(result), do: result
+
+  defp raw_request(method, path, body) do
     with {:ok, credentials} <- get_credentials() do
       execute_request(method, path, body, credentials)
     end
@@ -500,8 +530,9 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
 
   defp handle_response({:ok, %{status: status, body: body}}) do
     Logger.error("Razorpay API error: #{status} - #{inspect(body)}")
-    error_message = body["error"]["description"] || "API error"
-    {:error, error_message}
+    # A gateway in front of the API can answer with a page that is not JSON.
+    error = if is_map(body) and is_map(body["error"]), do: body["error"], else: %{}
+    {:error, {:api_error, status, error, error["description"] || "API error"}}
   end
 
   defp handle_response({:error, reason}) do

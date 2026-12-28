@@ -166,6 +166,12 @@ defmodule PhoenixKitBilling.Notifications do
       "provider: check the provider before charging again"
   end
 
+  defp payment_failed_text(invoice, {:not_charged, reason}),
+    do: payment_failed_text(invoice, reason)
+
+  defp payment_failed_text(invoice, {:charge_not_attempted, reason}),
+    do: payment_failed_text(invoice, reason)
+
   defp payment_failed_text(invoice, reason) when not is_atom(reason) and not is_binary(reason) do
     "Payment failed for #{number(invoice)}: #{truncate(inspect(reason), 100)}"
   end

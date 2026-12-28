@@ -480,6 +480,11 @@ defmodule PhoenixKitBilling.WebhookProcessor do
       "Payment failed for invoice #{invoice_uuid}: #{data[:error_code]} - #{data[:error_message]}"
     )
 
+    # A Checkout session whose delayed payment failed is over: left open on the
+    # invoice, it would be offered to the customer again, and would keep the invoice
+    # from being voided until it expires. Only that event names its session.
+    Billing.mark_checkout_session_closed(invoice_uuid, data[:session_id], "payment_failed")
+
     # If this invoice is tied to a subscription, update subscription status
     # This will be handled by the subscription renewal worker
 

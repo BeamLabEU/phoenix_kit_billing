@@ -30,7 +30,8 @@ defmodule PhoenixKitBilling.Errors do
   use Gettext, backend: PhoenixKitBilling.Gettext
 
   @type error ::
-          :already_paid
+          :already_assigned
+          | :already_paid
           | :already_refunded
           | :already_trashed
           | :authentication_failed
@@ -122,6 +123,8 @@ defmodule PhoenixKitBilling.Errors do
           | {:charged_not_recorded, term()}
           | {:first_charge_retrying, term()}
           | {:payment_uncertain, term()}
+          | {:not_charged, term()}
+          | {:charge_not_attempted, term()}
           | :currency_not_supported
           | :payment_uncertain
           | :payment_under_review
@@ -335,6 +338,8 @@ defmodule PhoenixKitBilling.Errors do
   end
 
   def message({:payment_uncertain, _reason}), do: message(:payment_uncertain)
+  def message({:not_charged, reason}), do: message(reason)
+  def message({:charge_not_attempted, reason}), do: message(reason)
 
   def message(:payment_uncertain) do
     gettext(

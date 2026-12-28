@@ -187,6 +187,42 @@ defmodule PhoenixKitBilling.PaymentReviewTest do
 
   defp dunning_jobs, do: all_enqueued(worker: SubscriptionDunningWorker)
 
+  defp razorpay_error(status, error) do
+    stub(fn
+      %{request_path: "/v1/orders"} = conn ->
+        Req.Test.json(conn, %{"id" => "order_1", "amount" => 500, "currency" => "EUR"})
+
+      conn ->
+        conn |> Plug.Conn.put_status(status) |> Req.Test.json(%{"error" => error})
+    end)
+  end
+
+  # A subscription at its first charge: no trial, so create_subscription/2 charges now.
+  defp signup_params!(provider) do
+    user = fixture_user()
+
+    {:ok, type} =
+      Billing.create_subscription_type(%{
+        name: "Plan",
+        slug: "plan-#{System.unique_integer([:positive])}",
+        price: Decimal.new("5.00"),
+        currency: "EUR"
+      })
+
+    {:ok, method} =
+      %PaymentMethod{}
+      |> PaymentMethod.changeset(%{
+        provider: provider,
+        provider_payment_method_id: "tok_#{System.unique_integer([:positive])}",
+        provider_customer_id: "cus_1",
+        user_uuid: user.uuid,
+        status: "active"
+      })
+      |> Repo.insert()
+
+    {user, type, method}
+  end
+
   # -- BI2: currency ------------------------------------------------------------
 
   describe "a payment in another currency than the invoice's" do
@@ -526,6 +562,34 @@ defmodule PhoenixKitBilling.PaymentReviewTest do
       assert Invoice.payment_uncertain(period_invoice(subscription))
     end
 
+    test "a dunning run neither charges nor ends the subscription while the charge is uncertain" do
+      subscription = subscription!("everypay")
+      stub(&Req.Test.transport_error(&1, :timeout))
+      capture_log(fn -> renew(subscription) end)
+
+      assert Invoice.payment_uncertain(period_invoice(subscription))
+
+      # Grace ran out and the attempts are exhausted; a job fired by hand all the
+      # same (the moduledoc's manual trigger). The flag, not the calendar, decides.
+      subscription =
+        subscription
+        |> Ecto.Changeset.change(%{
+          grace_period_end:
+            DateTime.utc_now() |> DateTime.add(-1, :day) |> DateTime.truncate(:second),
+          renewal_attempts: 99
+        })
+        |> Repo.update!()
+
+      requests()
+
+      capture_log(fn -> assert {:ok, :payment_uncertain} = dun(subscription) end)
+
+      assert requests() == []
+      assert reload(subscription).status == "past_due"
+      assert period_invoice(subscription).status == "sent"
+      assert dunning_jobs() == []
+    end
+
     test "on Stripe, a timeout goes to dunning as before: its webhook books a charge that went through" do
       subscription = subscription!("stripe")
       stub(&Req.Test.transport_error(&1, :timeout))
@@ -572,6 +636,54 @@ defmodule PhoenixKitBilling.PaymentReviewTest do
       assert subscription.status == "past_due"
       assert dunning_jobs() == []
       assert Invoice.payment_uncertain(period_invoice(subscription))
+    end
+  end
+
+  describe "a past-due invoice with a held payment" do
+    # Declined, then the customer pays it on its page, in another currency.
+    setup do
+      subscription = subscription!("everypay")
+      stub(mit_answer(%{"payment_state" => "failed"}))
+      capture_log(fn -> renew(subscription) end)
+      Repo.delete_all(Oban.Job)
+
+      invoice = period_invoice(subscription)
+      charge = %{provider: :everypay, charge_id: "ep_page", amount: Decimal.new("5.00")}
+
+      {:ok, _} =
+        Billing.record_unbooked_payment(
+          invoice,
+          Map.merge(charge, %{currency: "USD", event_id: "evt_page"}),
+          "currency_mismatch"
+        )
+
+      stub(mit_answer(%{}))
+      requests()
+      %{subscription: reload(subscription)}
+    end
+
+    test "is not charged by dunning until an admin dealt with it", %{subscription: subscription} do
+      assert {:ok, :payment_under_review} = dun(subscription)
+      assert requests() == []
+      assert reload(subscription).status == "past_due"
+      assert [_tomorrow] = dunning_jobs()
+
+      {:ok, _} = Billing.resolve_unbooked_payment(period_invoice(subscription), 0)
+      assert {:ok, %Subscription{status: "active"}} = dun(subscription)
+      assert ["/api/v4/payments/mit"] = requests()
+    end
+
+    test "does not end the subscription when the grace period runs out", ctx do
+      yesterday = DateTime.utc_now() |> DateTime.add(-1, :day) |> DateTime.truncate(:second)
+
+      subscription =
+        ctx.subscription
+        |> Ecto.Changeset.change(grace_period_end: yesterday)
+        |> Repo.update!()
+
+      assert {:ok, :payment_under_review} = dun(subscription)
+      assert reload(subscription).status == "past_due"
+      assert period_invoice(subscription).status == "sent"
     end
   end
 
@@ -633,6 +745,55 @@ defmodule PhoenixKitBilling.PaymentReviewTest do
       end
     end
 
+    test "a refused card goes to dunning: no money moved", %{admin: admin} do
+      subscription = subscription!("razorpay")
+
+      razorpay_error(400, %{
+        "code" => "BAD_REQUEST_ERROR",
+        "reason" => "payment_failed",
+        "description" => "Your payment was declined by the bank"
+      })
+
+      capture_log(fn -> assert {:ok, %Subscription{status: "past_due"}} = renew(subscription) end)
+
+      assert [_job] = dunning_jobs()
+      assert Invoice.payment_uncertain(period_invoice(subscription)) == nil
+      assert Enum.any?(texts(admin), &(&1 =~ "Your payment was declined by the bank"))
+    end
+
+    for {status, code, reason} <- [
+          {502, "GATEWAY_ERROR", "gateway_technical_error"},
+          {400, "GATEWAY_ERROR", "payment_failed"},
+          {400, "BAD_REQUEST_ERROR", "payment_timed_out"}
+        ] do
+      test "#{status} #{code} #{reason} may have gone through" do
+        subscription = subscription!("razorpay")
+
+        razorpay_error(unquote(status), %{
+          "code" => unquote(code),
+          "reason" => unquote(reason),
+          "description" => "No answer from the bank"
+        })
+
+        capture_log(fn -> renew(subscription) end)
+
+        assert dunning_jobs() == []
+
+        assert %{"reason" => flagged} = Invoice.payment_uncertain(period_invoice(subscription))
+        assert flagged =~ "No answer from the bank"
+      end
+    end
+
+    test "an order that could not be created charged nothing" do
+      subscription = subscription!("razorpay")
+      stub(&Req.Test.transport_error(&1, :timeout))
+
+      capture_log(fn -> renew(subscription) end)
+
+      assert [_job] = dunning_jobs()
+      assert Invoice.payment_uncertain(period_invoice(subscription)) == nil
+    end
+
     test "booked before its row held the payment id is recognised too" do
       invoice = sent_invoice!()
 
@@ -664,6 +825,67 @@ defmodule PhoenixKitBilling.PaymentReviewTest do
     end
   end
 
+  describe "a first charge on Razorpay" do
+    setup do
+      for {key, value} <- [{"enabled", "true"}, {"key_id", "rzp"}, {"key_secret", "s"}],
+          do: Settings.update_setting("billing_razorpay_" <> key, value)
+
+      Application.put_env(:phoenix_kit_billing, :razorpay_req_options,
+        plug: {Req.Test, __MODULE__}
+      )
+
+      on_exit(fn ->
+        Application.delete_env(:phoenix_kit_billing, :razorpay_req_options)
+        Settings.update_setting("billing_razorpay_enabled", "false")
+      end)
+    end
+
+    test "a refused card ends the subscription, as a refusal does on every other provider" do
+      {user, type, method} = signup_params!("razorpay")
+
+      razorpay_error(400, %{
+        "code" => "BAD_REQUEST_ERROR",
+        "reason" => "payment_failed",
+        "description" => "Your payment was declined by the bank"
+      })
+
+      capture_log(fn ->
+        assert {:error, {:not_charged, message}} =
+                 Billing.create_subscription(user.uuid, %{
+                   subscription_type_uuid: type.uuid,
+                   payment_method_uuid: method.uuid,
+                   trial_days: 0
+                 })
+
+        assert message =~ "declined by the bank"
+      end)
+
+      subscription = Repo.one!(from(s in Subscription, where: s.user_uuid == ^user.uuid))
+      assert subscription.status == "cancelled"
+      assert period_invoice(subscription).status == "void"
+      assert dunning_jobs() == []
+    end
+
+    test "an order that could not be created leaves the subscription past due for dunning" do
+      {user, type, method} = signup_params!("razorpay")
+      stub(&Req.Test.transport_error(&1, :timeout))
+
+      capture_log(fn ->
+        assert {:error, {:first_charge_retrying, {:charge_not_attempted, _reason}}} =
+                 Billing.create_subscription(user.uuid, %{
+                   subscription_type_uuid: type.uuid,
+                   payment_method_uuid: method.uuid,
+                   trial_days: 0
+                 })
+      end)
+
+      subscription = Repo.one!(from(s in Subscription, where: s.user_uuid == ^user.uuid))
+      assert subscription.status == "past_due"
+      assert [_job] = dunning_jobs()
+      assert Invoice.payment_uncertain(period_invoice(subscription)) == nil
+    end
+  end
+
   describe "SubscriptionCharge.uncertain?/2" do
     test "only on providers without idempotency keys, and never for a refusal" do
       assert SubscriptionCharge.uncertain?("everypay", %Req.TransportError{reason: :timeout})
@@ -671,6 +893,18 @@ defmodule PhoenixKitBilling.PaymentReviewTest do
       refute SubscriptionCharge.uncertain?("stripe", %Req.TransportError{reason: :timeout})
       refute SubscriptionCharge.uncertain?("everypay", :card_declined)
       refute SubscriptionCharge.uncertain?("everypay", :not_configured)
+      refute SubscriptionCharge.uncertain?("paypal", :authentication_failed)
+      refute SubscriptionCharge.uncertain?("razorpay", {:not_charged, "Declined"})
+      refute SubscriptionCharge.uncertain?("razorpay", {:charge_not_attempted, :request_failed})
+    end
+  end
+
+  describe "SubscriptionCharge.refusal?/1" do
+    test "a provider's not-charged answer is a refusal; a charge never attempted is not" do
+      assert SubscriptionCharge.refusal?({:not_charged, "Declined"})
+      assert SubscriptionCharge.refusal?(:card_declined)
+      refute SubscriptionCharge.refusal?({:charge_not_attempted, :request_failed})
+      refute SubscriptionCharge.refusal?(:request_failed)
     end
   end
 end

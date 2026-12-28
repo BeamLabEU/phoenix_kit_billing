@@ -104,6 +104,19 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
       SubscriptionCharge.period_paid?(subscription) ->
         settle_paid_period(subscription)
 
+      # The last charge may have gone through: an admin checks the provider before
+      # anything charges or ends this subscription - the attempts cap and the grace
+      # period do not overrule the flag. No retry is queued here;
+      # `confirm_no_payment_taken/1` queues one when the admin clears the flag.
+      SubscriptionCharge.period_payment_uncertain?(subscription) ->
+        wait_for_provider_check(subscription)
+
+      # The customer paid something that waits for an admin (another currency, more than
+      # was left): neither charge the card nor end the subscription over it. Asked again
+      # tomorrow, when the admin may have dealt with it.
+      SubscriptionCharge.period_payment_held?(subscription) ->
+        wait_for_review(subscription)
+
       # Cancel BEFORE attempting if this attempt would push us past the
       # configured cap. `renewal_attempts` is the number of completed
       # failed attempts so far; the next try would be attempt N+1.
@@ -159,6 +172,24 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
     end
   end
 
+  defp wait_for_review(%Subscription{} = subscription) do
+    Logger.info(
+      "Subscription #{subscription.uuid} has a payment waiting for an admin: no retry today"
+    )
+
+    schedule_next_retry(subscription)
+    {:ok, :payment_under_review}
+  end
+
+  defp wait_for_provider_check(%Subscription{} = subscription) do
+    Logger.info(
+      "Subscription #{subscription.uuid} has a charge that may have gone through: " <>
+        "no dunning until an admin checked the provider"
+    )
+
+    {:ok, :payment_uncertain}
+  end
+
   # Paid when looked at, so under the locks `SubscriptionCharge` finds it paid and moves
   # the period on without a charge. Refunded in between, it is a retry like any other,
   # except that a decline is not counted: the attempts cap is for a card that keeps
@@ -192,6 +223,10 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
       # either would charge it again.
       {:error, {:charged_not_recorded, _reason} = outcome} ->
         {:ok, outcome}
+
+      # Held since it was looked at.
+      {:ok, :payment_under_review} ->
+        wait_for_review(subscription)
 
       other ->
         other

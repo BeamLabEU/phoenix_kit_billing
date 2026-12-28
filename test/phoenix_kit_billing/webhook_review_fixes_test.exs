@@ -11,6 +11,7 @@ defmodule PhoenixKitBilling.WebhookReviewFixesTest do
 
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.{Invoice, Providers, Transaction, WebhookProcessor}
+  alias PhoenixKitBilling.Test.Repo
   alias PhoenixKitBilling.Web.WebhookController
 
   @guest %{email: "ann@example.com", name: "Ann Guest"}
@@ -73,15 +74,27 @@ defmodule PhoenixKitBilling.WebhookReviewFixesTest do
                process(session_event("checkout.session.async_payment_succeeded", invoice, "paid"))
     end
 
-    test "the async failure books nothing" do
+    test "the async failure books nothing and closes the session" do
       invoice = sent_invoice!()
+      %{"data" => %{"object" => %{"id" => session_id}}} = session_event("x", invoice, "unpaid")
+
+      invoice
+      |> Ecto.Changeset.change(
+        metadata: %{"checkout" => %{"provider" => "stripe", "provider_session_id" => session_id}}
+      )
+      |> Repo.update!()
 
       process(session_event("checkout.session.completed", invoice, "unpaid"))
 
       assert {:ok, _} =
                process(session_event("checkout.session.async_payment_failed", invoice, "unpaid"))
 
-      assert Billing.get_invoice!(invoice.uuid).status == "sent"
+      stored = Billing.get_invoice!(invoice.uuid)
+      assert stored.status == "sent"
+
+      # The dead session is not offered again, and does not block a void.
+      assert Billing.open_checkout(stored.metadata) == nil
+      assert {:ok, %Invoice{status: "void"}} = Billing.void_invoice(stored, "Not paid")
     end
   end
 

@@ -58,8 +58,12 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   leave the subscription past due with no dunning. Nothing charges that invoice, and
   its pay page offers no payment, until an admin checked the provider and cleared
   the flag (`PhoenixKitBilling.clear_payment_uncertain/1`). A refusal (`refusal?/1`)
-  moved no money and goes to dunning as before; so does every failure on Stripe,
-  whose webhook books a first charge that did go through.
+  moved no money and goes to dunning as before. A provider module that knows no money
+  moved says so too: `{:not_charged, reason}` when the payment call itself was refused
+  (a refusal, so a first charge ends the subscription as with any other provider), and
+  `{:charge_not_attempted, reason}` when the charge never reached the card, which is
+  neither a refusal nor uncertain and goes to dunning as usual; so does every failure
+  on Stripe, whose webhook books a first charge that did go through.
 
   ## A charge in another currency
 
@@ -106,7 +110,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   Charges the subscription for its current period.
 
   Returns `{:ok, subscription}` for a paid period, `{:ok, :skipped}` when it is not
-  due, what `:declined` returns, or `{:error, {:charged_not_recorded, reason}}` when
+  due, `{:ok, :payment_uncertain}` or `{:ok, :payment_under_review}` when the invoice
+  waits for an admin (nothing is charged and nothing changes), what `:declined`
+  returns, or `{:error, {:charged_not_recorded, reason}}` when
   the money was taken and the ledger refused it. **That last one must not be retried:**
   an operator has to reconcile it, and has been told to.
   """
@@ -135,6 +141,36 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   @spec period_paid?(Subscription.t()) :: boolean()
   def period_paid?(%Subscription{} = subscription) do
     match?(%Invoice{status: "paid"}, find_period_invoice(subscription))
+  end
+
+  @doc """
+  Whether a payment held on the current period's invoice waits for an admin
+  (`Invoice.payment_under_review?/1`), other than a charge that may have gone
+  through: the customer has paid something, and `run/2` charges nothing meanwhile.
+  """
+  @spec period_payment_held?(Subscription.t()) :: boolean()
+  def period_payment_held?(%Subscription{} = subscription) do
+    case find_period_invoice(subscription) do
+      %Invoice{} = invoice -> payment_held?(invoice)
+      nil -> false
+    end
+  end
+
+  @doc """
+  Whether the current period's invoice carries a charge that may have gone through
+  (`Invoice.payment_uncertain/1`): `run/2` charges nothing, and dunning neither
+  charges nor ends the subscription until an admin checked the provider.
+  """
+  @spec period_payment_uncertain?(Subscription.t()) :: boolean()
+  def period_payment_uncertain?(%Subscription{} = subscription) do
+    case find_period_invoice(subscription) do
+      %Invoice{} = invoice -> Invoice.payment_uncertain(invoice) != nil
+      nil -> false
+    end
+  end
+
+  defp payment_held?(%Invoice{} = invoice) do
+    Invoice.payment_uncertain(invoice) == nil and Invoice.payment_under_review?(invoice)
   end
 
   @doc """
@@ -181,9 +217,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         error
 
       # A brand-new invoice carries no flag; kept for the shape's sake.
-      {:ok, :payment_uncertain} ->
+      {:ok, waiting} when waiting in [:payment_uncertain, :payment_under_review] ->
         {:ok, _past_due} = mark_past_due(subscription)
-        {:error, :payment_uncertain}
+        {:error, waiting}
     end
   end
 
@@ -234,20 +270,35 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   @doc false
   # Whether a failed charge is the provider or the card saying no, as opposed to the
   # charge not getting through. Stripe passes its other card errors on as its own map.
+  # `{:not_charged, reason}` is a provider module saying the payment call itself was
+  # refused and no money moved: a refusal, so a first charge ends the subscription.
   @spec refusal?(term()) :: boolean()
+  def refusal?({:not_charged, _reason}), do: true
   def refusal?(reason) when reason in @refusals, do: true
   def refusal?(%{"type" => "card_error"}), do: true
   def refusal?(_reason), do: false
 
-  # Failures that come before any request reaches the provider: no money can have
-  # moved.
-  @no_request [:provider_not_found, :provider_not_available, :not_configured]
+  # Failures that come before the charge is asked for: no money can have moved.
+  @no_request [
+    :provider_not_found,
+    :provider_not_available,
+    :not_configured,
+    :authentication_failed,
+    :unknown_currency,
+    :fractional_amount
+  ]
 
   @doc false
   # Whether a failed charge may still have taken the money: a provider that honours
   # no idempotency key (everything but Stripe), and an answer that is neither a
-  # refusal nor a failure before the request.
+  # refusal nor a failure before the request. `{:not_charged, reason}` is a provider
+  # module saying the payment call was refused; `{:charge_not_attempted, reason}` says
+  # the charge never reached the card (the order could not be created). Neither may
+  # have taken money.
   @spec uncertain?(String.t() | atom() | nil, term()) :: boolean()
+  def uncertain?(_provider, {:not_charged, _reason}), do: false
+  def uncertain?(_provider, {:charge_not_attempted, _reason}), do: false
+
   def uncertain?(provider, reason) do
     to_string(provider) != "stripe" and not refusal?(reason) and reason not in @no_request
   end
@@ -460,30 +511,32 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   end
 
   defp pay(%Subscription{} = locked, %Invoice{} = invoice, opts, repo) do
+    cond do
+      # The last charge may have gone through: nothing charges it again until an admin
+      # checked the provider.
+      Invoice.payment_uncertain(invoice) != nil -> {:ok, :payment_uncertain}
+      # The customer paid something for it that was not booked: a charge now would take
+      # the money twice.
+      payment_held?(invoice) -> {:ok, :payment_under_review}
+      true -> charge_and_record(locked, invoice, opts, repo)
+    end
+  end
+
+  defp charge_and_record(locked, invoice, opts, repo) do
     amount = Invoice.remaining_amount(invoice)
 
-    # The last charge may have gone through: nothing charges it again until an admin
-    # checked the provider.
-    if Invoice.payment_uncertain(invoice) != nil do
-      {:ok, :payment_uncertain}
-    else
-      case charge(locked, invoice, amount, opts[:description]) do
-        {:ok, charge_result} ->
-          record(locked, invoice, amount, charge_result, opts[:description], repo)
+    case charge(locked, invoice, amount, opts[:description]) do
+      {:ok, charge_result} ->
+        record(locked, invoice, amount, charge_result, opts[:description], repo)
 
-        {:error, {:payment_uncertain, provider_reason} = reason} ->
-          {:ok, _flagged} =
-            Billing.put_payment_uncertain(
-              invoice,
-              locked.payment_method.provider,
-              provider_reason
-            )
+      {:error, {:payment_uncertain, provider_reason} = reason} ->
+        {:ok, _flagged} =
+          Billing.put_payment_uncertain(invoice, locked.payment_method.provider, provider_reason)
 
-          {:uncertain, opts[:declined].(locked, reason)}
+        {:uncertain, opts[:declined].(locked, reason)}
 
-        {:error, reason} ->
-          opts[:declined].(locked, reason)
-      end
+      {:error, reason} ->
+        opts[:declined].(locked, reason)
     end
   end
 

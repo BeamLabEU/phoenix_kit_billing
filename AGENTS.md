@@ -336,9 +336,18 @@ webhook answers handled; an admin marks one dealt with
 (`resolve_unbooked_payment/3`). A charge on a provider without idempotency keys
 (everything but Stripe) that is neither a success nor a refusal sets
 `metadata["payment_uncertain"]` and stops dunning for it; `confirm_no_payment_taken/1`
-clears it. While either holds (`Invoice.payment_under_review?/1`, second payments
-excepted), `create_checkout_session/3` refuses `:payment_under_review` and the pay
-pages show no pay button.
+clears it and queues a retry. A provider module that knows no money moved says so:
+`{:error, {:not_charged, reason}}` when the payment call itself was refused
+(Razorpay's 400 `BAD_REQUEST_ERROR`) — a refusal, so a first charge ends the
+subscription as with any other provider — and
+`{:error, {:charge_not_attempted, reason}}` when the charge never reached the card
+(Razorpay's order creation failed), which is neither a refusal nor uncertain and goes
+to dunning as usual. Dunning neither charges nor ends a subscription whose period
+invoice carries an uncertain charge (no retry is queued; the admin's check queues
+one) or a held payment (looked at again the next day). While a payment is held or a
+charge is uncertain (`Invoice.payment_under_review?/1`, second payments excepted),
+`create_checkout_session/3` refuses `:payment_under_review` and the pay pages show no
+pay button.
 
 **Guest invoices.** `create_guest_invoice/2` (no `user_uuid`, details in
 `billing_details`); `InvoiceLinks` signs `Phoenix.Token`s over the invoice uuid with
