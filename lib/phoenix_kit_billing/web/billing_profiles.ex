@@ -20,6 +20,7 @@ defmodule PhoenixKitBilling.Web.BillingProfiles do
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.Events
   alias PhoenixKitBilling.Web.Components.BillingProfileFields
+  alias PhoenixKitBilling.Web.ListParams
   alias PhoenixKitBilling.Web.Trail
 
   @default_per_page 25
@@ -65,7 +66,7 @@ defmodule PhoenixKitBilling.Web.BillingProfiles do
   end
 
   defp apply_params(socket, params) do
-    page = max(1, String.to_integer(params["page"] || "1"))
+    page = ListParams.page(params["page"])
     search = params["search"] || ""
     type = params["type"] || "all"
 

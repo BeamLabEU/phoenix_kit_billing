@@ -39,4 +39,34 @@ defmodule PhoenixKitBilling.Web.FormLvsTest do
       assert rendered =~ "can&#39;t be blank"
     end
   end
+
+  describe "SubscriptionTypeForm trial badge" do
+    test "shows the number of days typed", %{conn: conn} do
+      assert preview(conn, "14") =~ "14 day trial"
+    end
+
+    test "shows no badge on a new plan, which has no trial", %{conn: conn} do
+      {:ok, _view, html} = live(conn, "/en/admin/billing/subscription-types/new")
+
+      refute html =~ "day trial"
+    end
+
+    # The field keeps what was rejected, so the preview sees any string.
+    for typed <- ["", "0", "-3", "abc", "1.5", "14abc", " 7"] do
+      test "shows no badge for #{inspect(typed)}", %{conn: conn} do
+        refute preview(conn, unquote(typed)) =~ "day trial"
+      end
+    end
+
+    test "survives a number too long for a day count", %{conn: conn} do
+      assert preview(conn, "99999999999999999999999999") =~ "day trial"
+    end
+  end
+
+  # What a socket can carry, whatever the number input would let a browser type.
+  defp preview(conn, trial_days) do
+    {:ok, view, _html} = live(conn, "/en/admin/billing/subscription-types/new")
+
+    render_change(view, "validate", %{"subscription_type" => %{"trial_days" => trial_days}})
+  end
 end

@@ -497,6 +497,25 @@ defmodule PhoenixKitBilling.PaymentReviewTest do
                DateTime.to_iso8601(reload(subscription).current_period_end)
     end
 
+    test "with a grace period that cannot be read: past due, flagged, and asked once" do
+      Settings.update_setting("billing_subscription_grace_days", "abc")
+      subscription = subscription!("everypay")
+      stub(&Req.Test.transport_error(&1, :timeout))
+
+      capture_log(fn -> assert {:ok, %Subscription{status: "past_due"}} = renew(subscription) end)
+
+      assert [_charge] = requests()
+      past_due = reload(subscription)
+      assert past_due.status == "past_due"
+      assert_in_delta DateTime.diff(past_due.grace_period_end, DateTime.utc_now()), 3 * 86_400, 60
+      assert Invoice.payment_uncertain(period_invoice(subscription))
+      assert dunning_jobs() == []
+
+      capture_log(fn -> dun(past_due) end)
+      assert requests() == []
+      assert Invoice.payment_uncertain(period_invoice(subscription))
+    end
+
     test "a check made before a newer uncertain charge does not clear it" do
       subscription = subscription!("everypay")
       stub(&Req.Test.transport_error(&1, :timeout))
