@@ -340,7 +340,7 @@ defmodule PhoenixKitBilling.Errors do
 
   def message(:subscription_type_price_changed) do
     gettext(
-      "The price of this subscription type has changed since the page was opened. Check the new price and confirm again."
+      "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
     )
   end
 

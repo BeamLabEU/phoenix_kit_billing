@@ -642,7 +642,9 @@ defmodule PhoenixKitBilling.SubscriptionPricingTest do
 
     for {what, edit} <- [
           {"price", quote(do: %{price: Decimal.new("12.00")})},
-          {"currency", quote(do: %{currency: "USD"})}
+          {"currency", quote(do: %{currency: "USD"})},
+          {"billing interval", quote(do: %{interval: "year"})},
+          {"interval count", quote(do: %{interval_count: 3})}
         ] do
       test "writes nothing when the type's #{what} changed since", context do
         offered = plan(%{name: "Shown", price: Decimal.new("10.00")})
@@ -697,7 +699,11 @@ defmodule PhoenixKitBilling.SubscriptionPricingTest do
 
     # A charge holds the subscription's row for as long as the provider takes, and
     # the type can be edited or withdrawn meanwhile.
-    test "reads the type once it has the subscription's row", %{subscription: subscription} do
+    test "reads the type and the payment method once it has the subscription's row", %{
+      subscription: subscription,
+      user: user
+    } do
+      second = payment_method!(user)
       bigger = plan(%{price: Decimal.new("20.00")})
       test_pid = self()
       ref = make_ref()
@@ -709,13 +715,18 @@ defmodule PhoenixKitBilling.SubscriptionPricingTest do
           cond do
             query =~ "FOR UPDATE" -> send(test_pid, {ref, :lock})
             query =~ ~s(FROM "phoenix_kit_subscription_types") -> send(test_pid, {ref, :type})
+            query =~ ~s(FROM "phoenix_kit_payment_methods") -> send(test_pid, {ref, :method})
             true -> :ok
           end
         end,
         nil
       )
 
-      {:ok, _} = Billing.change_subscription_type(subscription, bigger.uuid)
+      {:ok, _} =
+        Billing.change_subscription_type(subscription, bigger.uuid,
+          payment_method_uuid: second.uuid
+        )
+
       :telemetry.detach(ref)
 
       assert_received {^ref, first}

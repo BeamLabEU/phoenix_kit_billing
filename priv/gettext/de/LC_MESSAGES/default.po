@@ -6085,5 +6085,5 @@ msgstr "Die Rechnung des laufenden Zeitraums enthält keine Abrechnungsdauer, da
 msgid "The billing interval cannot change while subscriptions use this type. Create a new subscription type for another interval."
 msgstr "Das Abrechnungsintervall kann nicht geändert werden, solange Abonnements diesen Typ verwenden. Legen Sie für ein anderes Intervall einen neuen Abonnementtyp an."
 
-msgid "The price of this subscription type has changed since the page was opened. Check the new price and confirm again."
-msgstr "Der Preis dieses Abonnementtyps hat sich seit dem Öffnen der Seite geändert. Prüfen Sie den neuen Preis und bestätigen Sie erneut."
+msgid "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
+msgstr "Die Konditionen dieses Abonnementtyps haben sich seit dem Öffnen der Seite geändert. Prüfen Sie Preis und Abrechnungsintervall und bestätigen Sie erneut."
