@@ -15,6 +15,7 @@ defmodule PhoenixKitBilling.SubscriptionBillingTest do
   import ExUnit.CaptureLog
 
   alias PhoenixKit.Settings
+  alias PhoenixKit.Settings.Setting
   alias PhoenixKitBilling, as: Billing
 
   alias PhoenixKitBilling.{
@@ -922,6 +923,166 @@ defmodule PhoenixKitBilling.SubscriptionBillingTest do
       assert {:declined, :invoice_not_payable} = run(subscription, due?)
       assert flush_charges() == []
     end
+  end
+
+  # What readable settings buy the subscriber. None of this may move when the way the
+  # settings are read changes: same charges, same grace period, same number of tries.
+  describe "with readable dunning settings" do
+    for {grace, days} <- [{nil, 3}, {"0", 0}, {"7", 7}, {"365", 365}] do
+      test "a declined renewal gives #{days} days of grace for #{inspect(grace)}" do
+        put_setting("billing_subscription_grace_days", unquote(grace))
+        subscription = subscription!()
+        decline()
+
+        assert {:ok, _} = renew(subscription)
+
+        assert charges() == [{"500", "eur"}]
+        assert [%Invoice{status: "sent"} = invoice] = invoices(subscription)
+        assert Decimal.equal?(invoice.total, "5.00")
+
+        assert %Subscription{status: "past_due", renewal_attempts: 1} =
+                 past_due = reload(subscription)
+
+        assert_days_from_now(past_due.grace_period_end, unquote(days))
+      end
+    end
+
+    # The renewal is the first attempt, and dunning takes the rest up to the cap.
+    for {cap, attempts} <- [{nil, 3}, {"0", 1}, {"1", 1}, {"5", 5}] do
+      test "dunning charges #{attempts} times in all for a cap of #{inspect(cap)}" do
+        put_setting("billing_dunning_max_attempts", unquote(cap))
+        put_setting("billing_subscription_grace_days", "30")
+
+        assert charges_until_cancelled(past_due_subscription!()) ==
+                 List.duplicate({"500", "eur"}, unquote(attempts) - 1)
+      end
+    end
+
+    test "an approved renewal takes the price and no more" do
+      put_setting("billing_subscription_grace_days", "7")
+      put_setting("billing_dunning_max_attempts", "5")
+      subscription = subscription!()
+      approve()
+
+      assert {:ok, _} = renew(subscription)
+
+      assert charges() == [{"500", "eur"}]
+      assert [%Invoice{status: "paid"} = invoice] = invoices(subscription)
+      assert [%Transaction{} = row] = ledger(invoice)
+      assert Decimal.equal?(row.amount, "5.00")
+      assert %Subscription{status: "active", grace_period_end: nil} = reload(subscription)
+    end
+  end
+
+  # Typed by hand into a settings row. These run after the card was asked, so a raise
+  # there fails the job with the charge already made, and Oban runs it again.
+  describe "with a dunning setting that is not a usable number" do
+    for {grace, days} <- [
+          {"", 3},
+          {"abc", 3},
+          {" 5", 3},
+          {"-5", 0},
+          {"-99999999999999999999", 0},
+          {"99999999999999999999", 36_500}
+        ] do
+      test "a declined renewal still goes past due for grace #{inspect(grace)}" do
+        put_setting("billing_subscription_grace_days", unquote(grace))
+        subscription = subscription!()
+        decline()
+
+        assert {:ok, _} = renew(subscription)
+
+        assert charges() == [{"500", "eur"}]
+
+        assert %Subscription{status: "past_due", renewal_attempts: 1} =
+                 past_due = reload(subscription)
+
+        assert_days_from_now(past_due.grace_period_end, unquote(days))
+        assert [_job] = dunning_jobs()
+      end
+    end
+
+    test "an unrecorded charge is left past due and not asked for again" do
+      put_setting("billing_subscription_grace_days", "abc")
+      subscription = subscription!()
+
+      approve(fn ->
+        Repo.update_all(from(i in Invoice, where: i.user_uuid == ^subscription.user_uuid),
+          set: [status: "void"]
+        )
+      end)
+
+      capture_log(fn -> renew(subscription) end)
+
+      assert charges() == [{"500", "eur"}]
+      assert %Subscription{status: "past_due"} = past_due = reload(subscription)
+      assert_days_from_now(past_due.grace_period_end, 3)
+      assert dunning_jobs() == []
+
+      capture_log(fn -> renew(past_due) end)
+      assert charges() == []
+    end
+
+    for cap <- ["", "abc"] do
+      test "dunning keeps to three attempts for a cap of #{inspect(cap)}" do
+        put_setting("billing_dunning_max_attempts", unquote(cap))
+
+        assert charges_until_cancelled(past_due_subscription!()) ==
+                 List.duplicate({"500", "eur"}, 2)
+      end
+    end
+
+    # As before: nothing to retry with, so dunning ends it without touching the card.
+    test "a negative cap charges no retry" do
+      put_setting("billing_dunning_max_attempts", "-1")
+
+      assert charges_until_cancelled(past_due_subscription!()) == []
+    end
+
+    test "a huge cap leaves the end to the grace period" do
+      put_setting("billing_dunning_max_attempts", "99999999999999999999")
+      subscription = past_due_subscription!()
+      decline()
+
+      assert {:ok, _} = dun(subscription)
+
+      assert charges() == [{"500", "eur"}]
+      assert %Subscription{status: "past_due", renewal_attempts: 2} = reload(subscription)
+    end
+  end
+
+  # Core seeds both dunning rows with "3", so unset means taking the row away.
+  defp put_setting(key, nil) do
+    Repo.delete_all(from(s in Setting, where: s.key == ^key))
+    assert Settings.get_setting(key) == nil
+  end
+
+  # Written into the row as a hand edit would leave it: `update_setting/2` turns a
+  # blank string into NULL, which reads as unset.
+  defp put_setting(key, value) do
+    {:ok, _} = Settings.update_setting(key, "unset")
+    {1, _} = Repo.update_all(from(s in Setting, where: s.key == ^key), set: [value: value])
+  end
+
+  # Amount (minor units) and currency of every charge request the provider got.
+  defp charges do
+    Enum.map(flush_charges(), fn {body, _key} -> {body["amount"], body["currency"]} end)
+  end
+
+  defp charges_until_cancelled(subscription, acc \\ [], runs_left \\ 10) do
+    Repo.delete_all(Oban.Job)
+    decline()
+    assert {:ok, _} = dun(reload(subscription))
+    acc = acc ++ charges()
+
+    case reload(subscription) do
+      %Subscription{status: "cancelled"} -> acc
+      _ when runs_left > 1 -> charges_until_cancelled(subscription, acc, runs_left - 1)
+    end
+  end
+
+  defp assert_days_from_now(%DateTime{} = at, days) do
+    assert_in_delta DateTime.diff(at, DateTime.utc_now()), days * 86_400, 60
   end
 
   describe "pause_subscription/1" do

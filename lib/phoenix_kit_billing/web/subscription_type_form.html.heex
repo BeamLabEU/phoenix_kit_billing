@@ -234,8 +234,7 @@
               </div>
             </div>
 
-            <%= if @form[:trial_days].value && @form[:trial_days].value != "" && @form[:trial_days].value != "0" do %>
-              <% trial_days = @form[:trial_days].value |> to_string() |> String.to_integer() %>
+            <%= if trial_days = preview_trial_days(@form[:trial_days].value) do %>
               <div class="badge badge-info badge-outline mt-2">
                 {ngettext("%{count} day trial", "%{count} day trial", trial_days, count: trial_days)}
               </div>

@@ -22,6 +22,7 @@ defmodule PhoenixKitBilling.Web.Transactions do
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.Events
   alias PhoenixKitBilling.Transaction
+  alias PhoenixKitBilling.Web.ListParams
   alias PhoenixKitBilling.Web.Trail
 
   @default_per_page 25
@@ -86,8 +87,8 @@ defmodule PhoenixKitBilling.Web.Transactions do
   end
 
   defp apply_params(socket, params) do
-    page = parse_page(params["page"])
-    per_page = parse_per_page(params["per_page"])
+    page = ListParams.page(params["page"])
+    per_page = ListParams.per_page(params["per_page"], @default_per_page)
     search = params["search"] || ""
     type = params["type"] || "all"
     payment_method = params["payment_method"] || "all"
@@ -99,17 +100,6 @@ defmodule PhoenixKitBilling.Web.Transactions do
     |> assign(:type_filter, type)
     |> assign(:payment_method_filter, payment_method)
   end
-
-  defp parse_page(nil), do: 1
-  defp parse_page(page) when is_binary(page), do: max(1, String.to_integer(page))
-  defp parse_page(page) when is_integer(page), do: max(1, page)
-
-  defp parse_per_page(nil), do: @default_per_page
-
-  defp parse_per_page(per_page) when is_binary(per_page),
-    do: min(100, max(10, String.to_integer(per_page)))
-
-  defp parse_per_page(per_page) when is_integer(per_page), do: min(100, max(10, per_page))
 
   defp load_transactions(socket) do
     %{

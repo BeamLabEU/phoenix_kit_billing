@@ -101,6 +101,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
   # Longer than any period sold, and short enough that a date can take it.
   @max_interval_count 3650
+  @default_grace_days 3
+  # A century.
+  @max_grace_days 36_500
 
   @typedoc """
   `:description` is sent to the provider and put on the ledger row. `:due?` is asked
@@ -335,12 +338,18 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   """
   @spec mark_past_due(Subscription.t()) :: {:ok, Subscription.t()} | {:error, Ecto.Changeset.t()}
   def mark_past_due(%Subscription{} = subscription) do
-    grace_days =
-      Settings.get_setting("billing_subscription_grace_days", "3") |> String.to_integer()
-
     subscription
-    |> Subscription.past_due_changeset(DateTime.add(UtilsDate.utc_now(), grace_days, :day))
+    |> Subscription.past_due_changeset(DateTime.add(UtilsDate.utc_now(), grace_days(), :day))
     |> RepoHelper.repo().update()
+  end
+
+  # Called after the provider was asked, so it must not raise. Kept between no grace
+  # and a century: `DateTime.add/3` cannot take an arbitrary number of days.
+  defp grace_days do
+    "billing_subscription_grace_days"
+    |> Settings.get_integer_setting(@default_grace_days)
+    |> max(0)
+    |> min(@max_grace_days)
   end
 
   defp void_open_invoices(%Subscription{uuid: uuid}, reason) do
