@@ -361,8 +361,10 @@ defmodule PhoenixKitBilling.Migrations do
 
   A subscription type's row comes after its subscription's: `change_subscription_type/3`
   takes it `FOR SHARE` while it holds the subscription, and `create_subscription/2`
-  before it inserts one. `update_subscription_type/2` takes it `FOR UPDATE` and only
-  reads subscriptions, without locking them.
+  before it inserts one. `update_subscription_type/2` and
+  `delete_subscription_type/1` take it `FOR UPDATE` and only read subscriptions,
+  without locking them. The delete's foreign key then clears the type on cancelled
+  subscriptions, which no path holds while it waits for a type.
 
   The exception: paying or refunding an invoice (`mark_invoice_paid/2`,
   `record_payment/3`, and `record_refund/3`, which reaches the order through
