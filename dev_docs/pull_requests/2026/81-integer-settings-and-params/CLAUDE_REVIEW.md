@@ -1,6 +1,6 @@
 # PR #81 review (Claude)
 
-**PR:** Fix crashes on a number that is not a number · **Author:** timujinne · **State:** open when reviewed · **Head:** `206deba6` · **Reviewed:** 2026-12-28
+**PR:** Fix crashes on a number that is not a number · **Author:** timujinne · **State:** open when reviewed, merged 2026-12-28 (`c52cb1b`) · **Head:** `206deba6` · **Reviewed:** 2026-12-28
 
 The two dunning settings, the `?page=` / `?per_page=` of the admin lists and the trial
 badge of the subscription type form no longer raise on a value that is not a number.

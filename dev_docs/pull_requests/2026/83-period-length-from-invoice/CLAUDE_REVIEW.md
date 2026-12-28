@@ -1,6 +1,6 @@
 # PR #83 review (Claude)
 
-**PR:** Move a subscription's period by the length its invoice was made for · **Author:** timujinne · **State:** open when reviewed · **Head:** `46e2a0d1` (contains #81 and #82) · **Reviewed:** 2026-12-28
+**PR:** Move a subscription's period by the length its invoice was made for · **Author:** timujinne · **State:** open when reviewed, merged 2026-12-28 (`3775e73`) · **Head:** `46e2a0d1` (contains #81 and #82) · **Reviewed:** 2026-12-28
 
 A period's invoice records the billing interval it was made for and the period moves by
 that. A type's interval cannot change while a subscription that is not cancelled is on
@@ -11,7 +11,7 @@ and does not block it.
 
 ## Findings
 
-### IMPROVEMENT - MEDIUM: deleting a type does not take the lock this PR adds (older; for a follow-up)
+### IMPROVEMENT - MEDIUM: deleting a type does not take the lock this PR adds (older; fixed after the merge in `26dff8c`)
 
 `delete_subscription_type/1` counts the subscriptions that are not cancelled and then
 deletes, without a lock or a transaction. A sign-up or a plan change that commits between
@@ -19,11 +19,11 @@ the two is not counted. The foreign key is `ON DELETE SET NULL`, so the delete g
 through and leaves a live subscription without a plan. Its next renewal ends in
 `:no_plan`: it is never charged, and dunning ends it.
 
-This PR makes the sign-up and the plan change hold the type's row `FOR SHARE`. What is
-left is to take it `FOR UPDATE` in `delete_subscription_type/1`, in a transaction, before
-counting: `lock_subscription_type/2` from this PR does that. The "Lock order" section of
-the `Migrations` moduledoc should name it too. Found by reading, not reproduced. Not
-fixed here, because the helper is not on `main` until this PR is.
+This PR makes the sign-up and the plan change hold the type's row `FOR SHARE`.
+`delete_subscription_type/1` now takes it `FOR UPDATE`, in a transaction, before it looks
+for subscribers. A type that is already gone is `:subscription_type_not_found` instead of
+an `Ecto.StaleEntryError`. `subscription_type_delete_race_test.exs` runs both races on
+separate connections; it fails on this PR's head.
 
 ## Checked, fine
 
@@ -52,3 +52,4 @@ Run on this head merged with `main` (`561d3b5`), so for #81 and #82 as well:
   `mix credo --strict`: clean.
 - `mix dialyzer`: passed; the 3 reported entries are the ones in the ignore file.
 - Not checked in a browser or in a host application.
+- After the merge, with the fix (`26dff8c`): 2168 tests, 0 failures; `mix precommit` clean.

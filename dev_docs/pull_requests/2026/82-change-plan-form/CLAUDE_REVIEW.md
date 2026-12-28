@@ -1,6 +1,6 @@
 # PR #82 review (Claude)
 
-**PR:** Fix a subscription's plan being impossible to change from its page · **Author:** timujinne · **State:** open when reviewed · **Head:** `1132f0fe` · **Reviewed:** 2026-12-28
+**PR:** Fix a subscription's plan being impossible to change from its page · **Author:** timujinne · **State:** open when reviewed, merged 2026-12-28 (`f4c3252`) · **Head:** `1132f0fe` · **Reviewed:** 2026-12-28
 
 The plan select on a subscription's page is inside a form, so its change event is sent.
 `change_subscription_type/3` decides on the locked row, refuses a cancelled subscription,
