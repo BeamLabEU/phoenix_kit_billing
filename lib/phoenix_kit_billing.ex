@@ -8351,22 +8351,21 @@ defmodule PhoenixKitBilling do
 
   Types with subscriptions that are not cancelled (paused ones included: a
   resumed subscription without its plan cannot be charged) cannot be deleted.
-  """
-  def delete_subscription_type(%SubscriptionType{} = type) do
-    active_count =
-      from(s in Subscription,
-        where:
-          s.subscription_type_uuid == ^type.uuid and
-            s.status != "cancelled",
-        select: count(s.uuid)
-      )
-      |> repo().one()
 
-    if active_count > 0 do
-      {:error, :has_active_subscriptions}
-    else
-      repo().delete(type)
-    end
+  Decides under the type's row lock, which waits for a sign-up or a plan change that
+  is taking the type.
+
+  Returns `{:ok, type}`, `{:error, :has_active_subscriptions}`,
+  `{:error, :subscription_type_not_found}` or `{:error, changeset}`.
+  """
+  def delete_subscription_type(%SubscriptionType{uuid: uuid}) do
+    unwrap_transaction(fn ->
+      with {:ok, stored} <- lock_subscription_type(uuid, "FOR UPDATE") do
+        if subscribed_to?(stored),
+          do: {:error, :has_active_subscriptions},
+          else: repo().delete(stored)
+      end
+    end)
   end
 
   # ============================================
