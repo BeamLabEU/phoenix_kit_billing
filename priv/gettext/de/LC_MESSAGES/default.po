@@ -6103,8 +6103,8 @@ msgstr "Der Standardsteuersatz in den Abrechnungseinstellungen ist nicht lesbar"
 msgid "Open billing settings"
 msgstr "Abrechnungseinstellungen öffnen"
 
-msgid "Enter a whole number of days from 0 to %{max}"
-msgstr "Geben Sie eine ganze Zahl von Tagen von 0 bis %{max} ein"
+msgid "Enter a whole number of days from 1 to %{max}"
+msgstr "Geben Sie eine ganze Zahl von Tagen von 1 bis %{max} ein"
 
 msgid "Tax rate takes at most two decimal places"
 msgstr "Der Steuersatz darf höchstens zwei Nachkommastellen haben"

@@ -190,7 +190,7 @@ defmodule PhoenixKitBilling.Web.Settings do
 
   # The error stays until what is typed could be saved.
   defp clear_tax_rate_error(socket, typed) do
-    case normalize_tax_rate(typed) do
+    case tax_rate_to_save(typed) do
       {:ok, _rate} -> assign(socket, :tax_rate_error, nil)
       {:error, _reason} -> socket
     end
@@ -290,13 +290,29 @@ defmodule PhoenixKitBilling.Web.Settings do
 
   defp normalize_tax_rate(rate), do: {:ok, rate}
 
+  # The rate goes with the whole general form, so one left as it is stored is neither
+  # judged nor written again: a stored third decimal place, which core's organization
+  # page can write too, must not stop a prefix from being saved.
+  defp tax_rate_to_save(typed) do
+    with {:ok, typed_percent} <- TaxRate.parse(typed),
+         {:ok, stored_percent} <- TaxRate.parse_stored(TaxRate.stored()),
+         true <- Decimal.equal?(typed_percent, stored_percent) do
+      {:ok, :unchanged}
+    else
+      _ -> normalize_tax_rate(typed)
+    end
+  end
+
   # What the field says of the rate typed, whatever else refused the save.
   defp tax_rate_field_error(typed) do
-    case normalize_tax_rate(typed) do
+    case tax_rate_to_save(typed) do
       {:ok, _rate} -> nil
       {:error, reason} -> general_error(reason)
     end
   end
+
+  defp tax_rate_setting(:unchanged), do: []
+  defp tax_rate_setting(rate), do: [{"billing_default_tax_rate", rate}]
 
   defp gated_event("save_general", params, socket) do
     # Convert checkbox value to "true"/"false" string
@@ -304,16 +320,15 @@ defmodule PhoenixKitBilling.Web.Settings do
 
     with {:ok, prefixes} <- validate_prefixes(params),
          {:ok, due_days} <- validate_due_days(params["invoice_due_days"]),
-         {:ok, tax_rate} <- normalize_tax_rate(params["tax_rate"]) do
+         {:ok, tax_rate} <- tax_rate_to_save(params["tax_rate"]) do
       # §3.3: no "default currency" setting is written here anymore — the
       # base currency is the currencies admin page's is_default row.
       settings =
         prefixes ++
           [
             {"billing_invoice_due_days", due_days},
-            {"billing_tax_enabled", tax_enabled},
-            {"billing_default_tax_rate", tax_rate}
-          ]
+            {"billing_tax_enabled", tax_enabled}
+          ] ++ tax_rate_setting(tax_rate)
 
       failed =
         Enum.reject(settings, fn {key, value} ->

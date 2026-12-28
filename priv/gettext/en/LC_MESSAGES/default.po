@@ -6244,8 +6244,8 @@ msgstr "The default tax rate in billing settings cannot be read"
 msgid "Open billing settings"
 msgstr "Open billing settings"
 
-msgid "Enter a whole number of days from 0 to %{max}"
-msgstr "Enter a whole number of days from 0 to %{max}"
+msgid "Enter a whole number of days from 1 to %{max}"
+msgstr "Enter a whole number of days from 1 to %{max}"
 
 msgid "Tax rate takes at most two decimal places"
 msgstr "Tax rate takes at most two decimal places"

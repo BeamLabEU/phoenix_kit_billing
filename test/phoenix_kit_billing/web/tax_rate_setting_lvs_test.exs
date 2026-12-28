@@ -100,6 +100,22 @@ defmodule PhoenixKitBilling.Web.TaxRateSettingLvsTest do
       assert Decimal.equal?(Billing.get_tax_rate(), "0.24555")
     end
 
+    # The rate is sent with the whole general form.
+    test "saves the other fields while a three-decimal rate is left as it is", %{conn: conn} do
+      Settings.update_setting(@rate, "24.555")
+
+      assert submit_rate(conn, "24.555") =~ "General settings saved"
+      assert Settings.get_setting("billing_invoice_prefix") == "NEW"
+      assert Settings.get_setting(@rate) == "24.555"
+
+      # The same number typed with a comma is not a new rate either.
+      assert submit_rate(conn, "24,555") =~ "General settings saved"
+      assert Settings.get_setting(@rate) == "24.555"
+
+      assert submit_rate(conn, "24.556") =~ "Tax rate takes at most two decimal places"
+      assert Settings.get_setting(@rate) == "24.555"
+    end
+
     test "keeps the field's error when another field refuses the save", %{conn: conn} do
       Settings.update_setting(@rate, "abc")
       {:ok, view, _html} = live(conn, @settings_path)

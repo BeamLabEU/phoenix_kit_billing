@@ -6116,8 +6116,8 @@ msgstr "Типову податкову ставку в налаштування
 msgid "Open billing settings"
 msgstr "Відкрити налаштування білінгу"
 
-msgid "Enter a whole number of days from 0 to %{max}"
-msgstr "Введіть цілу кількість днів від 0 до %{max}"
+msgid "Enter a whole number of days from 1 to %{max}"
+msgstr "Введіть цілу кількість днів від 1 до %{max}"
 
 msgid "Tax rate takes at most two decimal places"
 msgstr "У податковій ставці не більше двох знаків після коми"

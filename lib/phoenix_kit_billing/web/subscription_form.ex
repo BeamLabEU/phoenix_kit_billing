@@ -458,24 +458,22 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
     end
   end
 
-  # With the trial ticked the field needs a number the form takes. Blank is not "no
-  # trial": a browser sends it for text a number input cannot read, and the card would
-  # be charged at once.
+  # With the trial ticked the field needs a number of days, one at least. Neither zero
+  # nor blank, which a browser also sends for text a number input cannot read, is "no
+  # trial" there: the card would be charged at once, against the tick.
   defp trial_days_error(types, type_uuid, text) do
     max = max_trial_days(types, type_uuid)
 
     case typed_days(text) do
-      {:ok, days} when days >= 0 and days <= max -> nil
-      _ -> gettext("Enter a whole number of days from 0 to %{max}", max: max)
+      {:ok, days} when days >= 1 and days <= max -> nil
+      _ -> gettext("Enter a whole number of days from 1 to %{max}", max: max)
     end
   end
 
-  # Zero is no trial, as `first_charge_note/4` reads it.
+  # Only reached with days `trial_days_error/3` took.
   defp parse_trial_days(text) do
-    case typed_days(text) do
-      {:ok, days} when days > 0 -> days
-      _ -> 0
-    end
+    {:ok, days} = typed_days(text)
+    days
   end
 
   # When the card is first charged, for the plan picked. A free plan never is, and
@@ -490,7 +488,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
       enable_trial && trial_days_error(types, type_uuid, trial_days) ->
         nil
 
-      enable_trial and match?({:ok, days} when days > 0, typed_days(trial_days)) ->
+      enable_trial ->
         gettext("The first charge comes when the trial ends.")
 
       true ->

@@ -67,8 +67,8 @@ defmodule PhoenixKitBilling.Web.TrialDaysFieldTest do
          %{conn: conn, user: user} do
       view = form_with_trial(conn, user, type!())
 
-      for days <- ["366", "-5", "1.5"] do
-        assert type_days(view, days) =~ "Enter a whole number of days from 0 to 365"
+      for days <- ["366", "0", "-5", "1.5"] do
+        assert type_days(view, days) =~ "Enter a whole number of days from 1 to 365"
         render_hook(view, "save", %{})
 
         assert has_element?(view, ~s|#{@input}.input-error[value="#{days}"]|)
@@ -76,17 +76,27 @@ defmodule PhoenixKitBilling.Web.TrialDaysFieldTest do
       end
     end
 
+    test "creates and charges as before with the trial not ticked", %{conn: conn, user: user} do
+      view = form_with_trial(conn, user, type!())
+      type_days(view, "0")
+
+      html = render_hook(view, "toggle_trial", %{"enable" => "false"})
+
+      refute html =~ "Enter a whole number of days"
+      assert html =~ "The first period is charged when you create"
+    end
+
     # A browser sends "" for text a number input cannot read: with the trial ticked
     # that must not become "no trial", which charges the card at once.
     test "takes no empty field while the trial is ticked", %{conn: conn, user: user} do
       view = form_with_trial(conn, user, type!())
 
-      assert render(view) =~ "Enter a whole number of days from 0 to 365"
+      assert render(view) =~ "Enter a whole number of days from 1 to 365"
       render_hook(view, "save", %{})
       assert subscriptions() == []
 
       type_days(view, "14")
-      assert type_days(view, "") =~ "Enter a whole number of days from 0 to 365"
+      assert type_days(view, "") =~ "Enter a whole number of days from 1 to 365"
       render_hook(view, "save", %{})
       assert subscriptions() == []
     end
@@ -95,7 +105,7 @@ defmodule PhoenixKitBilling.Web.TrialDaysFieldTest do
       view = form_with_trial(conn, user, type!())
 
       assert type_days(view, " 7 ") =~ "The first charge comes when the trial ends."
-      assert has_element?(view, ~s|#{@input}[min="0"]|)
+      assert has_element?(view, ~s|#{@input}[min="1"]|)
       render_hook(view, "save", %{})
 
       assert [%{status: "trialing"}] = subscriptions()
@@ -114,7 +124,7 @@ defmodule PhoenixKitBilling.Web.TrialDaysFieldTest do
       view = form_with_trial(conn, user, type!(730))
 
       refute render(view) =~ "Enter a whole number of days"
-      assert type_days(view, "731") =~ "Enter a whole number of days from 0 to 730"
+      assert type_days(view, "731") =~ "Enter a whole number of days from 1 to 730"
 
       type_days(view, "730")
       render_hook(view, "save", %{})
@@ -128,7 +138,7 @@ defmodule PhoenixKitBilling.Web.TrialDaysFieldTest do
 
       assert view
              |> element(~s|#{@input}[phx-blur="update_trial_days"]|)
-             |> render_blur(%{"value" => "400"}) =~ "Enter a whole number of days from 0 to 365"
+             |> render_blur(%{"value" => "400"}) =~ "Enter a whole number of days from 1 to 365"
     end
   end
 end

@@ -6259,8 +6259,8 @@ msgstr "Налоговую ставку по умолчанию в настро�
 msgid "Open billing settings"
 msgstr "Открыть настройки биллинга"
 
-msgid "Enter a whole number of days from 0 to %{max}"
-msgstr "Введите целое число дней от 0 до %{max}"
+msgid "Enter a whole number of days from 1 to %{max}"
+msgstr "Введите целое число дней от 1 до %{max}"
 
 msgid "Tax rate takes at most two decimal places"
 msgstr "В налоговой ставке не больше двух знаков после запятой"
