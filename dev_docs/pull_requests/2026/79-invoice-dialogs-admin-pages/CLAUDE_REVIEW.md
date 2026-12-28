@@ -18,7 +18,7 @@ open invoice is in neither. The `@doc` describes exactly that, so it is a decisi
 a slip. Counting `paid_amount` whatever the status would close it, but the tile also says
 "N paid invoices", so the wording has to change with it. Left to the author.
 
-### NITPICK: comments separated from what they describe (fix prepared, lands after the merge)
+### NITPICK: comments separated from what they describe (fixed in `4c0adaf`)
 
 - `web/settings.ex`: the note on why the tax rate is range-checked now heads
   `@prefix_params`, not `normalize_tax_rate/1`.
