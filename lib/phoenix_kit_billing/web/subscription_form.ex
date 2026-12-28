@@ -17,6 +17,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
   import PhoenixKitWeb.Components.Core.Checkbox
   import PhoenixKitWeb.Components.Core.UserInfo
   import PhoenixKitWeb.Components.Core.Icon
+  import PhoenixKitWeb.Components.Core.Input
   import PhoenixKitBilling.Web.Components.CurrencyDisplay
   import PhoenixKitBilling.Web.Components.SubscriptionHelpers
   import PhoenixKitWeb.Components.Core.TimeDisplay
@@ -243,12 +244,19 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
 
       pm_uuid = normalize_uuid(pm_uuid)
 
+      days_error =
+        enable_trial &&
+          trial_days_error(socket.assigns.subscription_types, type_uuid, trial_days)
+
       cond do
         is_nil(user) ->
           {:noreply, assign(socket, :error, gettext("Please select a customer"))}
 
         is_nil(type_uuid) ->
           {:noreply, assign(socket, :error, gettext("Please select a subscription type"))}
+
+        days_error ->
+          {:noreply, assign(socket, :error, days_error)}
 
         # Fast UX pre-check (create_subscription/2 enforces this too): the
         # selector only renders the user's own active methods, but
@@ -435,7 +443,32 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
     end
   end
 
-  # Blank, zero or not a whole number is no trial, as `first_charge_note/4` reads it.
+  # The longest trial the form takes: the limit, or what the picked type already gives.
+  defp max_trial_days(types, type_uuid) do
+    type = Enum.find(types, &(to_string(&1.uuid) == to_string(type_uuid)))
+
+    max(SubscriptionType.max_trial_days(), (type && type.trial_days) || 0)
+  end
+
+  # Blank is no trial. Anything else must be a whole number of days the form takes,
+  # or it would be read as no trial and the card charged at once.
+  defp trial_days_error(types, type_uuid, days) do
+    max = max_trial_days(types, type_uuid)
+    text = String.trim(days)
+
+    case Integer.parse(text) do
+      {n, ""} when n >= 0 and n <= max ->
+        nil
+
+      _ when text == "" ->
+        nil
+
+      _ ->
+        gettext("Enter a whole number of days from 0 to %{max}", max: max)
+    end
+  end
+
+  # Blank or zero is no trial, as `first_charge_note/4` reads it.
   defp parse_trial_days(days) when is_binary(days) do
     case Integer.parse(String.trim(days)) do
       {n, ""} when n > 0 -> n

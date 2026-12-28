@@ -160,18 +160,26 @@
 
               <%= if @enable_trial do %>
                 <div class="fieldset mt-2">
-                  <label class="label">
-                    <span class="fieldset-legend">{gettext("Trial days")}</span>
-                  </label>
-                  <input
+                  <.input
                     type="number"
                     name="days"
+                    label={gettext("Trial days")}
                     value={@trial_days}
+                    errors={
+                      List.wrap(
+                        trial_days_error(
+                          @subscription_types,
+                          @selected_subscription_type_uuid,
+                          @trial_days
+                        )
+                      )
+                    }
                     phx-keyup="update_trial_days"
+                    phx-blur="update_trial_days"
                     phx-debounce="300"
-                    class="input w-32"
+                    class="w-32"
                     min="1"
-                    max="365"
+                    max={max_trial_days(@subscription_types, @selected_subscription_type_uuid)}
                     placeholder="14"
                   />
                 </div>
