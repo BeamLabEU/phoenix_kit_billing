@@ -65,6 +65,14 @@ defmodule PhoenixKitBilling.Web.ListFiltersAddressTest do
     end
   end
 
+  test "the first page of the profiles leaves no page in the address", %{conn: conn} do
+    {:ok, view, _html} = live(conn, "/admin/billing/profiles")
+
+    render_hook(view, "page_change", %{"page" => "1"})
+
+    assert_patch(view, "/admin/billing/profiles")
+  end
+
   defp times(count, make), do: Enum.each(1..count, fn _ -> make.() end)
 
   defp seed("orders", count, user) do
