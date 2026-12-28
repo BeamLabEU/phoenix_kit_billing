@@ -8121,10 +8121,11 @@ defmodule PhoenixKitBilling do
       |> Ecto.Changeset.change(changes)
       |> repo().update()
 
-    # A method the caller had preloaded is the old one once it has been replaced.
+    # Ecto drops a preloaded method that no longer matches the new uuid, so whether to
+    # load the new one is read from what the caller had.
     with {:ok, updated} <- result do
       if Map.has_key?(payment, :payment_method_uuid) and
-           Ecto.assoc_loaded?(updated.payment_method),
+           Ecto.assoc_loaded?(caller.payment_method),
          do: {:ok, repo().preload(updated, :payment_method, force: true)},
          else: {:ok, updated}
     end
