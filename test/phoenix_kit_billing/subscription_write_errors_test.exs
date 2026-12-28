@@ -1,8 +1,8 @@
 defmodule PhoenixKitBilling.SubscriptionWriteErrorsTest do
   @moduledoc """
   A write the database refuses inside a transaction comes back as the changeset
-  that says why, not as `{:error, :rollback}`; and the bound on a type's interval
-  count.
+  that says why, not as `{:error, :rollback}`; and the bounds on a type's interval
+  count and on a trial's length.
   """
 
   use PhoenixKitBilling.DataCase, async: false
@@ -74,6 +74,62 @@ defmodule PhoenixKitBilling.SubscriptionWriteErrorsTest do
                payment_method_uuid: UUIDv7.generate(),
                trial_days: 14
              })
+  end
+
+  describe "a trial's length" do
+    defp sign_up(type, days) do
+      Billing.create_subscription(fixture_user().uuid, %{
+        subscription_type_uuid: type.uuid,
+        trial_days: days
+      })
+    end
+
+    # Twenty digits of days take the date arithmetic minutes, which was spent
+    # holding the type's row.
+    @tag timeout: 10_000
+    test "is refused past the bound, before any date is worked out" do
+      type = type!()
+
+      for days <- [366, 99_999_999_999_999_999_999] do
+        assert {:error, %Ecto.Changeset{} = changeset} = sign_up(type, days)
+        assert errors_on(changeset).trial_days == ["must be less than or equal to 365"]
+      end
+
+      assert Billing.list_subscriptions() == []
+    end
+
+    test "can be as long as the bound" do
+      assert {:ok, %{status: "trialing"}} = sign_up(type!(), 365)
+    end
+
+    test "can be as long as a type stored over the bound already gives" do
+      type = type!() |> Ecto.Changeset.change(trial_days: 730) |> Repo.update!()
+
+      assert {:ok, %{status: "trialing"}} = sign_up(type, 730)
+      assert {:error, %Ecto.Changeset{}} = sign_up(type, 731)
+    end
+
+    test "is bounded on a type, and a longer one stored does not stop other edits" do
+      for days <- [365, 366] do
+        changeset =
+          SubscriptionType.changeset(%SubscriptionType{}, %{
+            name: "Plan",
+            slug: "plan",
+            price: Decimal.new("5.00"),
+            trial_days: days
+          })
+
+        assert changeset.valid? == (days == 365)
+      end
+
+      type = type!() |> Ecto.Changeset.change(trial_days: 730) |> Repo.update!()
+
+      assert {:ok, %{name: "Renamed", trial_days: 730}} =
+               Billing.update_subscription_type(type, %{
+                 "name" => "Renamed",
+                 "trial_days" => "730"
+               })
+    end
   end
 
   describe "a type's interval count" do

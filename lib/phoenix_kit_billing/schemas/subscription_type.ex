@@ -68,6 +68,11 @@ defmodule PhoenixKitBilling.SubscriptionType do
   # A date can take it: longer than any period sold, ten years of days.
   @max_interval_count 3650
 
+  @max_trial_days 365
+
+  @doc "The largest `trial_days` a type or a sign-up can be given."
+  def max_trial_days, do: @max_trial_days
+
   @doc "The largest `interval_count` a type can be given."
   def max_interval_count, do: @max_interval_count
 
@@ -109,7 +114,10 @@ defmodule PhoenixKitBilling.SubscriptionType do
       greater_than: 0,
       less_than_or_equal_to: @max_interval_count
     )
-    |> validate_number(:trial_days, greater_than_or_equal_to: 0)
+    |> validate_number(:trial_days,
+      greater_than_or_equal_to: 0,
+      less_than_or_equal_to: @max_trial_days
+    )
     |> validate_length(:slug, min: 1, max: 50)
     |> validate_length(:currency, is: 3)
     |> unique_constraint(:slug, name: :phoenix_kit_subscription_types_slug_uidx)

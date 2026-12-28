@@ -7660,7 +7660,8 @@ defmodule PhoenixKitBilling do
     - `:subscription_type_uuid` - Required: subscription type UUID
     - `:billing_profile_uuid` - Optional: billing profile UUID to use
     - `:payment_method_uuid` - The saved payment method to charge
-    - `:trial_days` - Optional: override type's trial days
+    - `:trial_days` - Optional: override type's trial days. Over 365, and over
+      what the type itself gives, is a changeset error
     - `:plan_uuid` - Alternative: can use `:plan_uuid` instead of `:subscription_type_uuid`
 
   ## Returns
@@ -7699,11 +7700,42 @@ defmodule PhoenixKitBilling do
     in_transaction? = repo().in_transaction?()
 
     with :ok <- ensure_payment_method_usable(user_uuid, attrs),
+         :ok <- ensure_trial_length(type_uuid, attrs),
          {:ok, {subscription, charge_now?}} <-
            insert_on_type(user_uuid, type_uuid, attrs, in_transaction?),
          {:ok, started} <- take_first_charge(subscription, charge_now?) do
       Events.broadcast_subscription_created(started)
       {:ok, started}
+    end
+  end
+
+  # Asked before the transaction: working out a date that many days ahead can take
+  # minutes, and the type's row is held meanwhile. A type stored with a longer trial
+  # than the bound still gives it.
+  defp ensure_trial_length(type_uuid, attrs) do
+    days = attrs[:trial_days]
+    max = SubscriptionType.max_trial_days()
+
+    if is_integer(days) and days > max and days > stored_trial_days(type_uuid) do
+      changeset =
+        %Subscription{}
+        |> Ecto.Changeset.change()
+        |> Ecto.Changeset.add_error(:trial_days, "must be less than or equal to %{number}",
+          validation: :number,
+          kind: :less_than_or_equal_to,
+          number: max
+        )
+
+      {:error, %{changeset | action: :insert}}
+    else
+      :ok
+    end
+  end
+
+  defp stored_trial_days(type_uuid) do
+    case get_subscription_type(type_uuid) do
+      {:ok, %{trial_days: days}} when is_integer(days) -> days
+      _ -> 0
     end
   end
 
