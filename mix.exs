@@ -111,11 +111,11 @@ defmodule PhoenixKitBilling.MixProject do
       # transitively via ex_aws/stripity_stripe - so scoping it to the environments
       # that actually resolve it costs consumers nothing.
       {:hackney, "~> 4.0", override: true, only: [:dev, :test]},
-      # Floor 3.14.0, the core this module is built and tested against:
+      # Floor 3.14.1, the core this module is built and tested against:
       # `PhoenixKitWeb.CSP` (the print pages' style nonce and the
       # public payment page's live_session) is called unguarded. The ceiling is
       # open through core 3.x (see test/core_pin_conformance_test.exs).
-      pk_dep(:phoenix_kit, ">= 3.14.0 and < 4.0.0"),
+      pk_dep(:phoenix_kit, ">= 3.14.1 and < 4.0.0"),
       # mdex_native (pulled in transitively through phoenix_kit's mdex dep)
       # builds from source when MDEX_NATIVE_BUILD=1 is set in the
       # environment; that path requires rustler itself, not just
@@ -145,9 +145,6 @@ defmodule PhoenixKitBilling.MixProject do
 
       # HTTP client for PayPal/Razorpay APIs.
       {:req, "~> 0.5"},
-
-      # JSON encoding/decoding.
-      {:jason, "~> 1.4", optional: true},
 
       # Documentation generation.
       {:ex_doc, "~> 0.39", only: :dev, runtime: false},

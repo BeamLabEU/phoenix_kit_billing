@@ -3,8 +3,8 @@ defmodule PhoenixKitBilling.CoreCompat do
   The PhoenixKit core surface this package calls, in one list, checked against
   whichever core actually resolved.
 
-  `mix.exs` requires `phoenix_kit >= 3.14.0 and < 4.0.0` — every core from
-  3.14.0 through 3.x, and nothing else (see `core_pin_conformance_test.exs`).
+  `mix.exs` requires `phoenix_kit >= 3.14.1 and < 4.0.0` — every core from
+  3.14.1 through 3.x, and nothing else (see `core_pin_conformance_test.exs`).
   Admitting a minor is not the same as working on one: 3.14 may move or drop
   anything. What this module buys is a legible failure — the surface is declared
   here, so a core that moved something reports a named list at boot and in the
