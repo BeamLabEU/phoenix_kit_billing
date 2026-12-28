@@ -8031,18 +8031,21 @@ defmodule PhoenixKitBilling do
     offers the change in fewer states.
   - `:with_previous` - `true` returns `{:ok, subscription, previous}`, `previous`
     being the row as it was before the change, for an audit trail.
+  - `:offered` - the type as the caller showed it. If its price or currency has
+    changed since, nothing is written.
+  - `:payment_method_uuid` - the payment method to set in the same write, so that
+    the two never change one without the other. `nil` clears it.
 
   Returns `{:ok, subscription}`, `{:error, :subscription_type_not_found}`,
-  `{:error, :subscription_type_inactive}`, `{:error, :subscription_not_changeable}`,
+  `{:error, :subscription_type_inactive}`, `{:error, :subscription_type_price_changed}`,
+  `{:error, :subscription_not_changeable}`, `{:error, :payment_method_not_usable}`,
   `{:error, :period_invoice_open}`, `{:error, :not_found}` or `{:error, changeset}`.
   """
   def change_subscription_type(%Subscription{} = subscription, new_type_uuid, opts \\ []) do
-    only_if = Keyword.get(opts, :only_if, fn _stored -> true end)
+    payment = opts |> Keyword.take([:payment_method_uuid]) |> Map.new()
 
-    with {:ok, type} <-
-           new_type_uuid |> resolve_subscription_type_uuid() |> get_subscription_type(),
-         :ok <- ensure_plan_offered(type),
-         {:ok, {updated, previous}} <- write_plan(subscription, type, only_if) do
+    with :ok <- ensure_payment_method_usable(subscription.user_uuid, payment),
+         {:ok, {updated, previous}} <- write_plan(subscription, new_type_uuid, payment, opts) do
       Events.broadcast_subscription_type_changed(
         updated,
         previous.subscription_type_uuid,
@@ -8053,13 +8056,11 @@ defmodule PhoenixKitBilling do
     end
   end
 
-  defp ensure_plan_offered(%SubscriptionType{active: false}),
-    do: {:error, :subscription_type_inactive}
+  # The lock also waits out a renewal that is charging this subscription. The type is
+  # read after it: it may have been edited or withdrawn during the wait.
+  defp write_plan(%Subscription{uuid: uuid} = subscription, new_type_uuid, payment, opts) do
+    only_if = Keyword.get(opts, :only_if, fn _stored -> true end)
 
-  defp ensure_plan_offered(%SubscriptionType{}), do: :ok
-
-  # The lock also waits out a renewal that is charging this subscription.
-  defp write_plan(%Subscription{uuid: uuid} = subscription, type, only_if) do
     unwrap_transaction(fn ->
       stored = Subscription |> where([s], s.uuid == ^uuid) |> lock("FOR UPDATE") |> repo().one()
 
@@ -8071,35 +8072,68 @@ defmodule PhoenixKitBilling do
           {:error, :subscription_not_changeable}
 
         true ->
-          with {:ok, type} <- lock_subscription_type(type.uuid, "FOR SHARE"),
+          with {:ok, type} <-
+                 new_type_uuid
+                 |> resolve_subscription_type_uuid()
+                 |> lock_subscription_type("FOR SHARE"),
                :ok <- ensure_plan_offered(type),
-               false <- billed_length_at_risk?(stored, type),
-               changes = type |> plan_snapshot() |> Map.put(:subscription_type_uuid, type.uuid),
-               {:ok, updated} <-
-                 stored
-                 |> with_loaded_associations(subscription, type)
-                 |> Ecto.Changeset.change(changes)
-                 |> repo().update() do
+               :ok <- ensure_price_as_offered(type, opts[:offered]),
+               :ok <- ensure_billed_length_kept(stored, type),
+               {:ok, updated} <- put_plan(stored, subscription, type, payment) do
             {:ok, {updated, stored}}
-          else
-            true -> {:error, :period_invoice_open}
-            {:error, _reason} = error -> error
           end
       end
     end)
   end
 
+  defp ensure_plan_offered(%SubscriptionType{active: false}),
+    do: {:error, :subscription_type_inactive}
+
+  defp ensure_plan_offered(%SubscriptionType{}), do: :ok
+
+  defp ensure_price_as_offered(_type, nil), do: :ok
+
+  defp ensure_price_as_offered(%SubscriptionType{} = type, %SubscriptionType{} = offered) do
+    if Decimal.equal?(type.price, offered.price) and type.currency == offered.currency,
+      do: :ok,
+      else: {:error, :subscription_type_price_changed}
+  end
+
+  defp put_plan(stored, caller, type, payment) do
+    changes =
+      type
+      |> plan_snapshot()
+      |> Map.put(:subscription_type_uuid, type.uuid)
+      |> Map.merge(payment)
+
+    result =
+      stored
+      |> with_loaded_associations(caller, type)
+      |> Ecto.Changeset.change(changes)
+      |> repo().update()
+
+    # A method the caller had preloaded is the old one once it has been replaced.
+    with {:ok, updated} <- result do
+      if Map.has_key?(payment, :payment_method_uuid) and
+           Ecto.assoc_loaded?(updated.payment_method),
+         do: {:ok, repo().preload(updated, :payment_method, force: true)},
+         else: {:ok, updated}
+    end
+  end
+
   # Whether taking `type` would change the length an open period is paid for: its
   # invoice does not say the length, so the period would move by the new plan's.
-  defp billed_length_at_risk?(%Subscription{} = stored, %SubscriptionType{} = type) do
+  defp ensure_billed_length_kept(%Subscription{} = stored, %SubscriptionType{} = type) do
     with %Invoice{} = invoice <- SubscriptionCharge.current_period_invoice(stored),
          false <- match?({:ok, _, _}, SubscriptionCharge.billed_length(invoice)),
          %SubscriptionType{} = current <-
            stored.subscription_type_uuid &&
-             repo().get(SubscriptionType, stored.subscription_type_uuid) do
-      {current.interval, current.interval_count} != {type.interval, type.interval_count}
+             repo().get(SubscriptionType, stored.subscription_type_uuid),
+         false <-
+           {current.interval, current.interval_count} == {type.interval, type.interval_count} do
+      {:error, :period_invoice_open}
     else
-      _ -> false
+      _ -> :ok
     end
   end
 

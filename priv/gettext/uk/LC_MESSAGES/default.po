@@ -6097,3 +6097,6 @@ msgstr "У рахунку поточного періоду не записан�
 
 msgid "The billing interval cannot change while subscriptions use this type. Create a new subscription type for another interval."
 msgstr "Розрахунковий інтервал не можна змінити, доки підписки використовують цей тип. Для іншого інтервалу створіть новий тип підписки."
+
+msgid "The price of this subscription type has changed since the page was opened. Check the new price and confirm again."
+msgstr "Ціна цього типу підписки змінилася після відкриття сторінки. Перевірте нову ціну та підтвердьте ще раз."

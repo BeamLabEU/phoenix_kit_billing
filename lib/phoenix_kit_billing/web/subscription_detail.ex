@@ -155,6 +155,35 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
     )
   end
 
+  # The type as the modal shows it: the list was read when the page was opened.
+  defp offered_type(socket, type_uuid) do
+    Enum.find(socket.assigns.subscription_types, &(to_string(&1.uuid) == to_string(type_uuid)))
+  end
+
+  # A refusal means the page is behind: read the subscription and the types again. The
+  # modal stays for another choice or another confirmation, unless this subscription
+  # takes none.
+  defp after_refused_change(socket, reason) do
+    case reload_subscription(socket.assigns.subscription.uuid) do
+      nil ->
+        push_navigate(socket, to: Routes.path("/admin/billing/subscriptions"))
+
+      subscription ->
+        types = Billing.list_subscription_types(active_only: true)
+        selected = socket.assigns.selected_new_subscription_type_uuid
+        listed? = Enum.any?(types, &(to_string(&1.uuid) == to_string(selected)))
+
+        socket
+        |> assign_subscription(subscription)
+        |> assign(:subscription_types, types)
+        |> assign(:selected_new_subscription_type_uuid, if(listed?, do: selected))
+        |> assign(
+          :show_change_subscription_type_modal,
+          reason != :subscription_not_changeable
+        )
+    end
+  end
+
   # Helper functions for template
 
   @doc false
@@ -308,7 +337,11 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
       socket.assigns
 
     if new_type_uuid && to_string(new_type_uuid) != to_string(subscription.subscription_type_uuid) do
-      opts = [only_if: &plan_changeable?/1, with_previous: true]
+      opts = [
+        only_if: &plan_changeable?/1,
+        with_previous: true,
+        offered: offered_type(socket, new_type_uuid)
+      ]
 
       case Billing.change_subscription_type(subscription, new_type_uuid, opts) do
         {:ok, updated_subscription, previous} ->
@@ -327,8 +360,9 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
         {:error, reason} ->
           {:noreply,
-           put_flash(
-             socket,
+           socket
+           |> after_refused_change(reason)
+           |> put_flash(
              :error,
              gettext("Failed to change subscription type: %{reason}",
                reason: plan_change_error(reason)

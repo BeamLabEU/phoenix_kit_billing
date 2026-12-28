@@ -474,8 +474,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
     # /stale client event could submit any UUID) and keeps the type change
     # from committing when the payment-method change would fail.
     with :ok <- validate_payment_method_change(subscription, changes),
-         {:ok, sub, previous} <- maybe_change_type(subscription, changes),
-         {:ok, sub} <- maybe_change_payment_method(sub, changes) do
+         {:ok, sub, previous} <- write_edits(socket, subscription, changes) do
       plan_change = if previous, do: plan_change_metadata(previous, sub), else: %{}
 
       log_subscription(
@@ -495,25 +494,65 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
     else
       {:error, reason} ->
         {:noreply,
-         assign(
-           socket,
+         socket
+         |> after_refused_save(subscription)
+         |> assign(
            :error,
            gettext("Failed to update subscription: %{reason}", reason: plan_change_error(reason))
          )}
     end
   end
 
-  defp maybe_change_type(subscription, %{type_changed?: true, new_type_uuid: new_type_uuid}) do
-    Billing.change_subscription_type(subscription, new_type_uuid, with_previous: true)
+  # A change of type takes the payment method with it, in one write: neither is
+  # saved without the other. `previous` is the row before a change of type, or nil.
+  defp write_edits(socket, subscription, %{type_changed?: true} = changes) do
+    offered =
+      Enum.find(
+        socket.assigns.subscription_types,
+        &(to_string(&1.uuid) == to_string(changes.new_type_uuid))
+      )
+
+    payment =
+      if changes.pm_changed?,
+        do: [payment_method_uuid: normalize_uuid(changes.new_pm_uuid)],
+        else: []
+
+    Billing.change_subscription_type(
+      subscription,
+      changes.new_type_uuid,
+      [with_previous: true, offered: offered] ++ payment
+    )
   end
 
-  defp maybe_change_type(subscription, _changes), do: {:ok, subscription, nil}
+  defp write_edits(_socket, subscription, %{new_pm_uuid: new_pm_uuid}) do
+    attrs = %{payment_method_uuid: normalize_uuid(new_pm_uuid)}
 
-  defp maybe_change_payment_method(subscription, %{pm_changed?: true, new_pm_uuid: new_pm_uuid}) do
-    Billing.update_subscription(subscription, %{payment_method_uuid: normalize_uuid(new_pm_uuid)})
+    with {:ok, updated} <- Billing.update_subscription(subscription, attrs) do
+      {:ok, updated, nil}
+    end
   end
 
-  defp maybe_change_payment_method(subscription, _changes), do: {:ok, subscription}
+  # The page is behind after a refusal: read the subscription and the types again,
+  # so that the new price is on screen for the next Save.
+  defp after_refused_save(socket, subscription) do
+    types = Billing.list_subscription_types(active_only: true)
+
+    stored =
+      Billing.get_subscription(subscription.uuid,
+        preload: [:subscription_type, :payment_method, :user]
+      ) || subscription
+
+    selected = socket.assigns.selected_subscription_type_uuid
+    listed? = Enum.any?(types, &(to_string(&1.uuid) == to_string(selected)))
+
+    socket
+    |> assign(:subscription, stored)
+    |> assign(:subscription_types, types)
+    |> assign(
+      :selected_subscription_type_uuid,
+      if(listed?, do: selected, else: to_string(stored.subscription_type_uuid))
+    )
+  end
 
   # Guard the payment-method change: the selector only renders the
   # subscription user's own active methods, but the submitted UUID comes

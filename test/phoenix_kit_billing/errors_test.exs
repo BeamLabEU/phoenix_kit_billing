@@ -471,6 +471,13 @@ defmodule PhoenixKitBilling.ErrorsTest do
             "Create a new subscription type"
         )
 
+    test ":subscription_type_price_changed",
+      do:
+        assert(
+          Errors.message(:subscription_type_price_changed) =~
+            "has changed since the page was opened"
+        )
+
     test ":subscription_type_inactive",
       do:
         assert(

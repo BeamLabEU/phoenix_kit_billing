@@ -6226,3 +6226,6 @@ msgstr "Jooksva perioodi arvel ei ole arveldusperioodi pikkust kirjas, seega saa
 
 msgid "The billing interval cannot change while subscriptions use this type. Create a new subscription type for another interval."
 msgstr "Arveldusintervalli ei saa muuta, kuni tellimused kasutavad seda tüüpi. Teise intervalli jaoks looge uus tellimuse tüüp."
+
+msgid "The price of this subscription type has changed since the page was opened. Check the new price and confirm again."
+msgstr "Selle tellimuse tüübi hind on pärast lehe avamist muutunud. Kontrollige uut hinda ja kinnitage uuesti."

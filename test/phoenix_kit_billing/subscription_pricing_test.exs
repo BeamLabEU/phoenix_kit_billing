@@ -108,7 +108,10 @@ defmodule PhoenixKitBilling.SubscriptionPricingTest do
 
   defp customer do
     user = fixture_user()
+    {user, payment_method!(user)}
+  end
 
+  defp payment_method!(user) do
     {:ok, method} =
       %PaymentMethod{}
       |> PaymentMethod.changeset(%{
@@ -120,7 +123,7 @@ defmodule PhoenixKitBilling.SubscriptionPricingTest do
       })
       |> Repo.insert()
 
-    {user, method}
+    method
   end
 
   defp signup(user, method, type, attrs \\ %{}) do
@@ -625,6 +628,98 @@ defmodule PhoenixKitBilling.SubscriptionPricingTest do
                Billing.change_subscription_type(stale, plan().uuid,
                  only_if: &(&1.status == "active")
                )
+    end
+  end
+
+  describe "change_subscription_type/3 against what the caller showed" do
+    setup do
+      {user, method} = customer()
+      current = plan()
+      subscription = running!(user, method, current)
+
+      %{user: user, method: method, subscription: subscription, current: current}
+    end
+
+    for {what, edit} <- [
+          {"price", quote(do: %{price: Decimal.new("12.00")})},
+          {"currency", quote(do: %{currency: "USD"})}
+        ] do
+      test "writes nothing when the type's #{what} changed since", context do
+        offered = plan(%{name: "Shown", price: Decimal.new("10.00")})
+        {:ok, _} = Billing.update_subscription_type(offered, unquote(edit))
+
+        assert {:error, :subscription_type_price_changed} =
+                 Billing.change_subscription_type(context.subscription, offered.uuid,
+                   offered: offered
+                 )
+
+        assert reload(context.subscription).subscription_type_uuid == context.current.uuid
+      end
+    end
+
+    test "takes a type whose price is as shown", %{subscription: subscription} do
+      offered = plan(%{price: Decimal.new("10.00")})
+
+      assert {:ok, moved} =
+               Billing.change_subscription_type(subscription, offered.uuid, offered: offered)
+
+      assert Decimal.equal?(moved.price, "10.00")
+    end
+
+    test "sets the payment method with the type, in one write", context do
+      second = payment_method!(context.user)
+      bigger = plan(%{price: Decimal.new("20.00")})
+      subscription = Repo.preload(context.subscription, :payment_method)
+
+      assert {:ok, moved} =
+               Billing.change_subscription_type(subscription, bigger.uuid,
+                 payment_method_uuid: second.uuid
+               )
+
+      assert moved.payment_method_uuid == second.uuid
+      assert moved.payment_method.uuid == second.uuid
+      assert reload(subscription).subscription_type_uuid == bigger.uuid
+    end
+
+    test "changes nothing when the payment method cannot be used", context do
+      {other_user, _} = customer()
+      foreign = payment_method!(other_user)
+
+      assert {:error, :payment_method_not_usable} =
+               Billing.change_subscription_type(context.subscription, plan().uuid,
+                 payment_method_uuid: foreign.uuid
+               )
+
+      stored = reload(context.subscription)
+      assert stored.subscription_type_uuid == context.current.uuid
+      assert stored.payment_method_uuid == context.method.uuid
+    end
+
+    # A charge holds the subscription's row for as long as the provider takes, and
+    # the type can be edited or withdrawn meanwhile.
+    test "reads the type once it has the subscription's row", %{subscription: subscription} do
+      bigger = plan(%{price: Decimal.new("20.00")})
+      test_pid = self()
+      ref = make_ref()
+
+      :telemetry.attach(
+        ref,
+        [:phoenix_kit_billing, :test, :repo, :query],
+        fn _event, _measurements, %{query: query}, _config ->
+          cond do
+            query =~ "FOR UPDATE" -> send(test_pid, {ref, :lock})
+            query =~ ~s(FROM "phoenix_kit_subscription_types") -> send(test_pid, {ref, :type})
+            true -> :ok
+          end
+        end,
+        nil
+      )
+
+      {:ok, _} = Billing.change_subscription_type(subscription, bigger.uuid)
+      :telemetry.detach(ref)
+
+      assert_received {^ref, first}
+      assert first == :lock
     end
   end
 

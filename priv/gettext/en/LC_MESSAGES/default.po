@@ -6225,3 +6225,6 @@ msgstr ""
 
 msgid "The billing interval cannot change while subscriptions use this type. Create a new subscription type for another interval."
 msgstr ""
+
+msgid "The price of this subscription type has changed since the page was opened. Check the new price and confirm again."
+msgstr ""
