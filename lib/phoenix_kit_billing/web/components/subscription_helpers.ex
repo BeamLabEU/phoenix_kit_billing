@@ -31,6 +31,18 @@ defmodule PhoenixKitBilling.Web.Components.SubscriptionHelpers do
   end
 
   @doc """
+  The text for a refused plan change. `:period_invoice_open` means something else
+  here than on Resume, and says what to do with the invoice.
+  """
+  def plan_change_error(:period_invoice_open) do
+    gettext(
+      "The invoice of the current period does not record its billing length, so only a type with the same billing interval can be chosen. To choose another, void that invoice, or record its payment and wait for the next period to start."
+    )
+  end
+
+  def plan_change_error(reason), do: PhoenixKitBilling.Errors.message(reason)
+
+  @doc """
   Returns the daisyUI badge class for a subscription status.
   """
   def status_badge_class(status) do

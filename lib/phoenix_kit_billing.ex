@@ -7989,6 +7989,12 @@ defmodule PhoenixKitBilling do
   cannot leave a part of the old plan behind. A cancelled subscription and a plan
   that is not active are refused.
 
+  The period is moved by the length its invoice was made for. An invoice of the
+  current period that does not record one (made before lengths were stored) would be
+  moved by the plan's, so while there is one, only a plan of the same billing
+  interval is taken: any other is `{:error, :period_invoice_open}`. Void the
+  invoice, or record its payment and wait for the next period, first.
+
   ## Options
 
   - `:only_if` - a further condition on the stored subscription, for a caller that
@@ -7998,7 +8004,7 @@ defmodule PhoenixKitBilling do
 
   Returns `{:ok, subscription}`, `{:error, :subscription_type_not_found}`,
   `{:error, :subscription_type_inactive}`, `{:error, :subscription_not_changeable}`,
-  `{:error, :not_found}` or `{:error, changeset}`.
+  `{:error, :period_invoice_open}`, `{:error, :not_found}` or `{:error, changeset}`.
   """
   def change_subscription_type(%Subscription{} = subscription, new_type_uuid, opts \\ []) do
     only_if = Keyword.get(opts, :only_if, fn _stored -> true end)
@@ -8031,7 +8037,13 @@ defmodule PhoenixKitBilling do
         is_nil(stored) ->
           {:error, :not_found}
 
-        not Subscription.cancelled?(stored) and only_if.(stored) ->
+        Subscription.cancelled?(stored) or not only_if.(stored) ->
+          {:error, :subscription_not_changeable}
+
+        billed_length_at_risk?(stored, type) ->
+          {:error, :period_invoice_open}
+
+        true ->
           changes = type |> plan_snapshot() |> Map.put(:subscription_type_uuid, type.uuid)
 
           stored
@@ -8042,11 +8054,22 @@ defmodule PhoenixKitBilling do
             {:ok, updated} -> {:ok, {updated, stored}}
             {:error, _changeset} = error -> error
           end
-
-        true ->
-          {:error, :subscription_not_changeable}
       end
     end)
+  end
+
+  # Whether taking `type` would change the length an open period is paid for: its
+  # invoice does not say the length, so the period would move by the new plan's.
+  defp billed_length_at_risk?(%Subscription{} = stored, %SubscriptionType{} = type) do
+    with %Invoice{} = invoice <- SubscriptionCharge.current_period_invoice(stored),
+         false <- match?({:ok, _, _}, SubscriptionCharge.billed_length(invoice)),
+         %SubscriptionType{} = current <-
+           stored.subscription_type_uuid &&
+             repo().get(SubscriptionType, stored.subscription_type_uuid) do
+      {current.interval, current.interval_count} != {type.interval, type.interval_count}
+    else
+      _ -> false
+    end
   end
 
   # What the caller had preloaded stays preloaded, with the new plan in place of the

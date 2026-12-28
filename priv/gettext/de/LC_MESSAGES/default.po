@@ -6078,3 +6078,6 @@ msgstr "Im aktuellen Zustand kann der Tarif dieses Abonnements nicht geändert w
 
 msgid "This subscription type is no longer offered."
 msgstr "Dieser Abonnementtyp wird nicht mehr angeboten."
+
+msgid "The invoice of the current period does not record its billing length, so only a type with the same billing interval can be chosen. To choose another, void that invoice, or record its payment and wait for the next period to start."
+msgstr "Die Rechnung des laufenden Zeitraums enthält keine Abrechnungsdauer, daher kann nur ein Typ mit demselben Abrechnungsintervall gewählt werden. Um einen anderen zu wählen, stornieren Sie die Rechnung oder erfassen Sie die Zahlung und warten Sie, bis der nächste Zeitraum beginnt."

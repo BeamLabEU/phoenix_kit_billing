@@ -445,7 +445,8 @@ and skips an invoice of it that is in the trash, making a new one.
   and status updates.
 - **`Workers.SubscriptionCharge`** — what signup and the renewal and dunning workers
   share. A period has one invoice, found by `subscription_uuid` and
-  `metadata["period_end"]`, committed before the provider call so no counter waits on
+  `metadata["period_end"]`, which also records the billing length the period moves
+  by (`metadata["interval"]`, `["interval_count"]`), committed before the provider call so no counter waits on
   a charge and a retry finds it. A period paid some other way is not charged again. A
   decline is a handled outcome, never `{:error, _}` from `perform/1`: Oban would
   retry it within seconds and use up the dunning attempts. A charge the ledger refused

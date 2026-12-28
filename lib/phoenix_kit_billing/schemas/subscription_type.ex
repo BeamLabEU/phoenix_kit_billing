@@ -65,6 +65,9 @@ defmodule PhoenixKitBilling.SubscriptionType do
     timestamps(type: :utc_datetime)
   end
 
+  @doc "The billing intervals a type can have."
+  def intervals, do: @intervals
+
   @doc """
   Creates a changeset for a subscription type.
 

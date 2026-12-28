@@ -6220,3 +6220,6 @@ msgstr "Selle tellimuse paketti ei saa praeguses olekus muuta."
 
 msgid "This subscription type is no longer offered."
 msgstr "Seda tellimuse tüüpi enam ei pakuta."
+
+msgid "The invoice of the current period does not record its billing length, so only a type with the same billing interval can be chosen. To choose another, void that invoice, or record its payment and wait for the next period to start."
+msgstr "Jooksva perioodi arvel ei ole arveldusperioodi pikkust kirjas, seega saab valida ainult sama arveldusintervalliga tüübi. Muu valimiseks tühistage see arve või märkige selle makse ja oodake järgmise perioodi algust."

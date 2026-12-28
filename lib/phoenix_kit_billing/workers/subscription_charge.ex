@@ -20,6 +20,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   What the locks hold off: a second worker, which finds the period moved on, and a
   void or a payment of the invoice, which wait for the charge to be recorded.
 
+  The invoice also records the billing length it was made for
+  (`metadata["interval"]`, `["interval_count"]`), and the period moves by that, so a
+  plan changed or edited while the invoice is open buys no other length. An invoice
+  that does not record one moves by the plan's.
+
   A subscription with nothing to pay (a free plan) moves to its next period with no
   invoice and no call to a provider, which would refuse the amount.
 
@@ -93,6 +98,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   alias PhoenixKitBilling.Workers.SubscriptionDunningWorker
 
   require Logger
+
+  # Longer than any period sold, and short enough that a date can take it.
+  @max_interval_count 3650
 
   @typedoc """
   `:description` is sent to the provider and put on the ledger row. `:due?` is asked
@@ -413,7 +421,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   defp bill_period(%Subscription{price: price} = subscription) do
     if Decimal.positive?(price),
       do: create_period_invoice(subscription),
-      else: next_period(subscription, RepoHelper.repo())
+      else: next_period(subscription, nil, RepoHelper.repo())
   end
 
   defp create_period_invoice(%Subscription{billing_profile: profile} = subscription) do
@@ -443,7 +451,13 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       tax_rate: tax_rate,
       tax_amount: tax,
       total: subscription.price,
-      metadata: %{"period_end" => period_key(subscription)}
+      # The length the price was billed for: the plan may be changed or edited before
+      # the money comes in.
+      metadata: %{
+        "period_end" => period_key(subscription),
+        "interval" => subscription.subscription_type.interval,
+        "interval_count" => subscription.subscription_type.interval_count
+      }
     })
   end
 
@@ -506,8 +520,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   end
 
   # Paid since the invoice was found, or before: the money is in, nothing is charged.
-  defp pay(%Subscription{} = locked, %Invoice{status: "paid"}, _opts, repo) do
-    next_period(locked, repo)
+  defp pay(%Subscription{} = locked, %Invoice{status: "paid"} = invoice, _opts, repo) do
+    next_period(locked, invoice, repo)
   end
 
   defp pay(%Subscription{} = locked, %Invoice{} = invoice, opts, repo) do
@@ -637,7 +651,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
     case Billing.record_payment(invoice, attrs, nil) do
       {:ok, _transaction} ->
-        with {:ok, renewed} <- next_period(locked, repo) do
+        with {:ok, renewed} <- next_period(locked, invoice, repo) do
           {:paid, renewed, amount}
         end
 
@@ -654,12 +668,61 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     end
   end
 
+  @doc """
+  The billing length an invoice was made for: `{:ok, interval, count}`,
+  `:unrecorded` for an invoice that does not say (made before the length was
+  stored), or `:unusable` when what it says is not a length.
+  """
+  @spec billed_length(Invoice.t()) ::
+          {:ok, String.t(), pos_integer()} | :unrecorded | :unusable
+  def billed_length(%Invoice{metadata: metadata}) do
+    case Map.take(metadata || %{}, ["interval", "interval_count"]) do
+      %{"interval" => interval, "interval_count" => count}
+      when is_integer(count) and count > 0 and count <= @max_interval_count ->
+        if interval in SubscriptionType.intervals(),
+          do: {:ok, interval, count},
+          else: :unusable
+
+      recorded when map_size(recorded) == 0 ->
+        :unrecorded
+
+      _ ->
+        :unusable
+    end
+  end
+
+  # What the period moves by: the length its invoice was made for. Without one, the
+  # plan's, as it is now. Never raises: the money may already be taken.
+  defp billed_plan(nil, plan), do: plan
+
+  defp billed_plan(%Invoice{} = invoice, plan) do
+    case billed_length(invoice) do
+      {:ok, interval, count} ->
+        %SubscriptionType{interval: interval, interval_count: count}
+
+      :unrecorded ->
+        plan
+
+      :unusable ->
+        Logger.warning(
+          "Invoice #{invoice.uuid} records no usable billing length " <>
+            "(#{inspect(Map.take(invoice.metadata, ["interval", "interval_count"]))}); " <>
+            "the period moves by the subscription type's."
+        )
+
+        plan
+    end
+  end
+
   # The next period starts where this one ended, but never ends in the past: a
   # subscription paused past its period end and resumed (or one the renewal run missed
   # for a while) is charged once and moves to the first end still ahead, on the same
   # billing day. Paused time is not billed afterwards: no charge per missed interval.
-  defp next_period(%Subscription{subscription_type: plan} = subscription, repo) do
-    next = next_end_ahead(plan, DateTime.to_date(subscription.current_period_end))
+  defp next_period(%Subscription{subscription_type: plan} = subscription, invoice, repo) do
+    next =
+      invoice
+      |> billed_plan(plan)
+      |> next_end_ahead(DateTime.to_date(subscription.current_period_end))
 
     subscription
     |> Subscription.activate_changeset(DateTime.new!(next, ~T[00:00:00], "Etc/UTC"))
