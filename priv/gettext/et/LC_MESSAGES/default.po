@@ -6220,3 +6220,6 @@ msgstr "Selle tellimuse paketti ei saa praeguses olekus muuta."
 
 msgid "This subscription type is no longer offered."
 msgstr "Seda tellimuse tüüpi enam ei pakuta."
+
+msgid "The price of this subscription type has changed since the page was opened. Check the new price and confirm again."
+msgstr "Selle tellimuse tüübi hind on pärast lehe avamist muutunud. Kontrollige uut hinda ja kinnitage uuesti."

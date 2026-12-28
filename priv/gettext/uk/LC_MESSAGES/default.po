@@ -6091,3 +6091,6 @@ msgstr "У поточному стані підписки змінити тар�
 
 msgid "This subscription type is no longer offered."
 msgstr "Цей тип підписки більше не пропонується."
+
+msgid "The price of this subscription type has changed since the page was opened. Check the new price and confirm again."
+msgstr "Ціна цього типу підписки змінилася після відкриття сторінки. Перевірте нову ціну та підтвердьте ще раз."

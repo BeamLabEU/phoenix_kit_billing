@@ -120,6 +120,7 @@ defmodule PhoenixKitBilling.Errors do
           | :subscription_not_resumable
           | :subscription_type_inactive
           | :subscription_type_not_found
+          | :subscription_type_price_changed
           | :timestamp_too_old
           | :transaction_not_found
           | {:charged_not_recorded, term()}
@@ -329,6 +330,13 @@ defmodule PhoenixKitBilling.Errors do
     do: gettext("This subscription type is no longer offered.")
 
   def message(:subscription_type_not_found), do: gettext("Subscription type not found.")
+
+  def message(:subscription_type_price_changed) do
+    gettext(
+      "The price of this subscription type has changed since the page was opened. Check the new price and confirm again."
+    )
+  end
+
   def message(:timestamp_too_old), do: gettext("The webhook timestamp is too old.")
   def message(:transaction_not_found), do: gettext("Transaction not found.")
   def message(:unknown_event), do: gettext("The webhook event type is not recognized.")

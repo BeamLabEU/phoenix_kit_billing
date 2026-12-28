@@ -6078,3 +6078,6 @@ msgstr "Im aktuellen Zustand kann der Tarif dieses Abonnements nicht geändert w
 
 msgid "This subscription type is no longer offered."
 msgstr "Dieser Abonnementtyp wird nicht mehr angeboten."
+
+msgid "The price of this subscription type has changed since the page was opened. Check the new price and confirm again."
+msgstr "Der Preis dieses Abonnementtyps hat sich seit dem Öffnen der Seite geändert. Prüfen Sie den neuen Preis und bestätigen Sie erneut."

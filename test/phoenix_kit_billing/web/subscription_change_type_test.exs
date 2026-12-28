@@ -98,6 +98,93 @@ defmodule PhoenixKitBilling.Web.SubscriptionChangeTypeTest do
                subscription.subscription_type_uuid
 
       refute_activity_logged("billing.subscription_type_changed")
+
+      # The page shows the subscription as it is now.
+      refute has_element?(view, ~s(button[phx-click="open_change_subscription_type_modal"]))
+    end
+  end
+
+  test "a price changed since the page was opened is shown, and confirmed again", %{
+    view: view,
+    subscription: subscription,
+    chosen: chosen
+  } do
+    {:ok, _} = Billing.update_subscription_type(chosen, %{price: Decimal.new("11.50")})
+
+    html = choose_and_confirm(view, chosen)
+
+    assert html =~ "has changed since the page was opened"
+    assert view |> element(~s(#{@select} option[value="#{chosen.uuid}"])) |> render() =~ "11.50"
+
+    assert Repo.get!(Subscription, subscription.uuid).subscription_type_uuid ==
+             subscription.subscription_type_uuid
+
+    refute_activity_logged("billing.subscription_type_changed")
+
+    view |> element(@confirm) |> render_click()
+
+    changed = Repo.get!(Subscription, subscription.uuid)
+    assert changed.subscription_type_uuid == chosen.uuid
+    assert Decimal.equal?(changed.price, "11.50")
+  end
+
+  describe "from the edit form" do
+    setup %{conn: conn, subscription: subscription, chosen: chosen} do
+      {:ok, view, _html} =
+        live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}/edit")
+
+      view
+      |> element("form[phx-change=select_subscription_type]")
+      |> render_change(%{"subscription_type_uuid" => chosen.uuid})
+
+      %{form: view}
+    end
+
+    defp save(view), do: view |> element("button[phx-click=save]") |> render_click()
+
+    test "the plan changes, and the log says from what to what", %{
+      form: form,
+      subscription: subscription,
+      chosen: chosen
+    } do
+      save(form)
+
+      changed = Repo.get!(Subscription, subscription.uuid)
+      assert changed.subscription_type_uuid == chosen.uuid
+      assert Decimal.equal?(changed.price, "9.00")
+
+      assert_activity_logged("billing.subscription_updated",
+        resource_uuid: subscription.uuid,
+        metadata_has: %{
+          "previous_subscription_type_uuid" => subscription.subscription_type_uuid,
+          "previous_price" => "5.00",
+          "previous_currency" => "EUR",
+          "subscription_type_uuid" => chosen.uuid,
+          "price" => "9.00",
+          "currency" => "EUR"
+        }
+      )
+    end
+
+    test "a price changed since it was opened is shown, and saved again", %{
+      form: form,
+      subscription: subscription,
+      chosen: chosen
+    } do
+      {:ok, _} = Billing.update_subscription_type(chosen, %{price: Decimal.new("11.50")})
+
+      html = save(form)
+
+      assert html =~ "has changed since the page was opened"
+      assert html =~ "11.50"
+      refute_activity_logged("billing.subscription_updated")
+
+      assert Repo.get!(Subscription, subscription.uuid).subscription_type_uuid ==
+               subscription.subscription_type_uuid
+
+      save(form)
+
+      assert Decimal.equal?(Repo.get!(Subscription, subscription.uuid).price, "11.50")
     end
   end
 
