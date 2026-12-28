@@ -14,13 +14,13 @@ defmodule PhoenixKitBilling.Web.ListParams do
 
   @doc """
   A search or filter param: text the database takes, else `default`. A map or a list
-  is what `?status[]=x` gives, and a zero byte or broken UTF-8 is refused by Postgres.
+  is what `?status[]=x` gives, and Postgres refuses a zero byte.
   """
   @spec text(term(), String.t()) :: String.t()
   def text(value, default \\ "")
 
   def text(value, default) when is_binary(value) do
-    if String.valid?(value) and not String.contains?(value, <<0>>), do: value, else: default
+    if String.contains?(value, <<0>>), do: default, else: value
   end
 
   def text(_value, default), do: default

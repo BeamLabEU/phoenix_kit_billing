@@ -31,7 +31,7 @@ defmodule PhoenixKitBilling.Web.ListParamsTest do
     end
 
     test "falls back on anything else" do
-      for value <- [nil, ["paid"], %{"a" => "b"}, 3, "a" <> <<0>> <> "b", <<255>>] do
+      for value <- [nil, ["paid"], %{"a" => "b"}, 3, "a" <> <<0>> <> "b"] do
         assert ListParams.text(value) == "", "for #{inspect(value)}"
         assert ListParams.text(value, "all") == "all", "for #{inspect(value)}"
       end

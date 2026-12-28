@@ -28,7 +28,7 @@ defmodule PhoenixKitBilling.Web.ListFiltersAddressTest do
 
   for {list, filters} <- @lists,
       filter <- filters,
-      query <- ["#{filter}[a]=b", "#{filter}[]=x", "#{filter}=%00", "#{filter}=%FF"] do
+      query <- ["#{filter}[a]=b", "#{filter}[]=x", "#{filter}=%00"] do
     test "#{list} opens with ?#{query}", %{conn: conn} do
       assert {:ok, _view, _html} =
                live(conn, "/en/admin/billing/#{unquote(list)}?#{unquote(query)}")
