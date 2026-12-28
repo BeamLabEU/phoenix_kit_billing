@@ -59,6 +59,7 @@ defmodule PhoenixKitBilling do
   alias PhoenixKitBilling.Currency
   alias PhoenixKitBilling.DocumentBranding
   alias PhoenixKitBilling.EmailDefaults
+  alias PhoenixKitBilling.Errors
   alias PhoenixKitBilling.Events
   alias PhoenixKitBilling.Invoice
   alias PhoenixKitBilling.InvoiceEvents
@@ -7659,7 +7660,8 @@ defmodule PhoenixKitBilling do
     - `:subscription_type_uuid` - Required: subscription type UUID
     - `:billing_profile_uuid` - Optional: billing profile UUID to use
     - `:payment_method_uuid` - The saved payment method to charge
-    - `:trial_days` - Optional: override type's trial days
+    - `:trial_days` - Optional: override type's trial days. Over 365, and over
+      what the type itself gives, is a changeset error
     - `:plan_uuid` - Alternative: can use `:plan_uuid` instead of `:subscription_type_uuid`
 
   ## Returns
@@ -7694,24 +7696,84 @@ defmodule PhoenixKitBilling do
       attrs[:subscription_type_uuid] || attrs["subscription_type_uuid"] ||
         attrs[:plan_uuid] || attrs["plan_uuid"]
 
+    # Asked before the transaction below opens: a first charge cannot run in one.
+    in_transaction? = repo().in_transaction?()
+
     with :ok <- ensure_payment_method_usable(user_uuid, attrs),
-         {:ok, type} <- get_subscription_type(type_uuid),
-         trial_days = attrs[:trial_days] || type.trial_days || 0,
-         charge_now? = trial_days <= 0 and Decimal.positive?(type.price),
-         :ok <- ensure_first_charge_possible(charge_now?, attrs),
-         {:ok, subscription} <-
-           insert_subscription(user_uuid, type, attrs, trial_days, charge_now?),
+         :ok <- ensure_trial_length(type_uuid, attrs),
+         {:ok, {subscription, charge_now?}} <-
+           insert_on_type(user_uuid, type_uuid, attrs, in_transaction?),
          {:ok, started} <- take_first_charge(subscription, charge_now?) do
       Events.broadcast_subscription_created(started)
       {:ok, started}
     end
   end
 
-  defp ensure_first_charge_possible(false, _attrs), do: :ok
+  # Asked before the transaction: working out a date that many days ahead can take
+  # minutes, and the type's row is held meanwhile. A type stored with a longer trial
+  # than the bound still gives it.
+  defp ensure_trial_length(type_uuid, attrs) do
+    days = attrs[:trial_days]
+    max = SubscriptionType.max_trial_days()
 
-  defp ensure_first_charge_possible(true, attrs) do
+    if is_integer(days) and days > max and days > stored_trial_days(type_uuid) do
+      changeset =
+        %Subscription{}
+        |> Ecto.Changeset.change()
+        |> Ecto.Changeset.add_error(:trial_days, "must be less than or equal to %{number}",
+          validation: :number,
+          kind: :less_than_or_equal_to,
+          number: max
+        )
+
+      {:error, %{changeset | action: :insert}}
+    else
+      :ok
+    end
+  end
+
+  defp stored_trial_days(type_uuid) do
+    case get_subscription_type(type_uuid) do
+      {:ok, %{trial_days: days}} when is_integer(days) -> days
+      _ -> 0
+    end
+  end
+
+  # The type is held for share while the subscription is written, so an edit of its
+  # billing interval either sees this subscriber or is seen by the sign-up.
+  defp insert_on_type(user_uuid, type_uuid, attrs, in_transaction?) do
+    unwrap_transaction(fn ->
+      with {:ok, type} <- lock_subscription_type(type_uuid, "FOR SHARE"),
+           trial_days = attrs[:trial_days] || type.trial_days || 0,
+           charge_now? = trial_days <= 0 and Decimal.positive?(type.price),
+           :ok <- ensure_first_charge_possible(charge_now?, attrs, in_transaction?),
+           {:ok, subscription} <-
+             insert_subscription(user_uuid, type, attrs, trial_days, charge_now?) do
+        {:ok, {subscription, charge_now?}}
+      end
+    end)
+  end
+
+  defp lock_subscription_type(uuid, mode) do
+    query =
+      if UUIDUtils.valid?(uuid) do
+        SubscriptionType |> where([t], t.uuid == ^uuid)
+      end
+
+    case query && repo().one(lock_row(query, mode)) do
+      nil -> {:error, :subscription_type_not_found}
+      type -> {:ok, type}
+    end
+  end
+
+  defp lock_row(query, "FOR SHARE"), do: lock(query, "FOR SHARE")
+  defp lock_row(query, "FOR UPDATE"), do: lock(query, "FOR UPDATE")
+
+  defp ensure_first_charge_possible(false, _attrs, _in_transaction?), do: :ok
+
+  defp ensure_first_charge_possible(true, attrs, in_transaction?) do
     cond do
-      repo().in_transaction?() ->
+      in_transaction? ->
         {:error, :in_transaction}
 
       (attrs[:payment_method_uuid] || attrs["payment_method_uuid"]) in [nil, ""] ->
@@ -7743,7 +7805,9 @@ defmodule PhoenixKitBilling do
 
     %Subscription{}
     |> Subscription.changeset(subscription_attrs)
-    |> repo().insert()
+    # A savepoint: a refused write leaves the caller's transaction usable, so the
+    # changeset comes back as a value.
+    |> repo().insert(mode: :savepoint)
   end
 
   # A trial's period is the trial. A first charge starts from a period of no length,
@@ -7933,10 +7997,15 @@ defmodule PhoenixKitBilling do
   Updates a subscription with the given attributes.
 
   Useful for administrative adjustments such as extending the billing
-  period or correcting plan details. Status/lifecycle fields are *not*
+  period or changing the payment method. Status/lifecycle fields are *not*
   updatable here — use the dedicated `cancel_subscription/1`,
   `pause_subscription/1`, and `resume_subscription/1` functions instead,
   so their broadcasts and bookkeeping always fire.
+
+  To move a subscription to another type, use `change_subscription_type/3`. This
+  function writes `subscription_type_uuid`, `price` and `currency` as given: the
+  type is not looked at, its row is not locked, and an open invoice that records no
+  billing length does not hold the change back.
   """
   def update_subscription(%Subscription{} = subscription, attrs) do
     with :ok <- ensure_payment_method_usable(subscription.user_uuid, attrs) do
@@ -7989,6 +8058,12 @@ defmodule PhoenixKitBilling do
   cannot leave a part of the old plan behind. A cancelled subscription and a plan
   that is not active are refused.
 
+  The period is moved by the length its invoice was made for. An invoice of the
+  current period that does not record one (made before lengths were stored) would be
+  moved by the plan's, so while there is one, only a plan of the same billing
+  interval is taken: any other is `{:error, :period_invoice_open}`. Void the
+  invoice, or record its payment and wait for the next period, first.
+
   ## Options
 
   - `:only_if` - a further condition on the stored subscription, for a caller that
@@ -8003,7 +8078,7 @@ defmodule PhoenixKitBilling do
   Returns `{:ok, subscription}`, `{:error, :subscription_type_not_found}`,
   `{:error, :subscription_type_inactive}`, `{:error, :subscription_type_price_changed}`,
   `{:error, :subscription_not_changeable}`, `{:error, :payment_method_not_usable}`,
-  `{:error, :not_found}` or `{:error, changeset}`.
+  `{:error, :period_invoice_open}`, `{:error, :not_found}` or `{:error, changeset}`.
   """
   def change_subscription_type(%Subscription{} = subscription, new_type_uuid, opts \\ []) do
     payment = opts |> Keyword.take([:payment_method_uuid]) |> Map.new()
@@ -8037,9 +8112,12 @@ defmodule PhoenixKitBilling do
         true ->
           with :ok <- ensure_payment_method_usable(stored.user_uuid, payment),
                {:ok, type} <-
-                 new_type_uuid |> resolve_subscription_type_uuid() |> get_subscription_type(),
+                 new_type_uuid
+                 |> resolve_subscription_type_uuid()
+                 |> lock_subscription_type("FOR SHARE"),
                :ok <- ensure_plan_offered(type),
                :ok <- ensure_terms_as_offered(type, opts[:offered]),
+               :ok <- ensure_billed_length_kept(stored, type),
                {:ok, updated} <- put_plan(stored, subscription, type, payment) do
             {:ok, {updated, stored}}
           end
@@ -8082,6 +8160,22 @@ defmodule PhoenixKitBilling do
            Ecto.assoc_loaded?(caller.payment_method),
          do: {:ok, repo().preload(updated, :payment_method, force: true)},
          else: {:ok, updated}
+    end
+  end
+
+  # Whether taking `type` would change the length an open period is paid for: its
+  # invoice does not say the length, so the period would move by the new plan's.
+  defp ensure_billed_length_kept(%Subscription{} = stored, %SubscriptionType{} = type) do
+    with %Invoice{} = invoice <- SubscriptionCharge.current_period_invoice(stored),
+         false <- match?({:ok, _, _}, SubscriptionCharge.billed_length(invoice)),
+         %SubscriptionType{} = current <-
+           stored.subscription_type_uuid &&
+             repo().get(SubscriptionType, stored.subscription_type_uuid),
+         false <-
+           {current.interval, current.interval_count} == {type.interval, type.interval_count} do
+      {:error, :period_invoice_open}
+    else
+      _ -> :ok
     end
   end
 
@@ -8167,11 +8261,51 @@ defmodule PhoenixKitBilling do
 
   @doc """
   Updates a subscription type.
+
+  `interval` and `interval_count` cannot change while a subscription that is not
+  cancelled is on the type: a subscription does not store them, so the change would
+  alter what its price buys. The changeset carries the error on the field; make a
+  new type for another interval.
   """
-  def update_subscription_type(%SubscriptionType{} = type, attrs) do
-    type
-    |> SubscriptionType.changeset(attrs)
-    |> repo().update()
+  def update_subscription_type(%SubscriptionType{uuid: uuid} = type, attrs) do
+    changeset = SubscriptionType.changeset(type, attrs)
+
+    unwrap_transaction(fn ->
+      with {:ok, stored} <- lock_subscription_type(uuid, "FOR UPDATE"),
+           :ok <- ensure_interval_free(changeset, stored) do
+        # A savepoint: a taken slug leaves this transaction usable, so the
+        # changeset comes back as a value.
+        repo().update(changeset, mode: :savepoint)
+      end
+    end)
+  end
+
+  # A subscription stores its price and not its interval, so a new interval would
+  # change what every subscriber's price buys. Only a change is looked at: the other
+  # fields of a type in use are edited as before.
+  defp ensure_interval_free(changeset, %SubscriptionType{} = stored) do
+    changed =
+      Enum.filter([:interval, :interval_count], fn field ->
+        case Ecto.Changeset.fetch_change(changeset, field) do
+          {:ok, value} -> value != Map.fetch!(stored, field)
+          :error -> false
+        end
+      end)
+
+    if changed != [] and subscribed_to?(stored) do
+      message = Errors.message(:subscription_type_interval_in_use)
+
+      changeset = Enum.reduce(changed, changeset, &Ecto.Changeset.add_error(&2, &1, message))
+      {:error, %{changeset | action: :update}}
+    else
+      :ok
+    end
+  end
+
+  defp subscribed_to?(%SubscriptionType{uuid: uuid}) do
+    Subscription
+    |> where([s], s.subscription_type_uuid == ^uuid and s.status != "cancelled")
+    |> repo().exists?()
   end
 
   @doc """

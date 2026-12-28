@@ -119,6 +119,7 @@ defmodule PhoenixKitBilling.Errors do
           | :subscription_not_pausable
           | :subscription_not_resumable
           | :subscription_type_inactive
+          | :subscription_type_interval_in_use
           | :subscription_type_not_found
           | :subscription_type_price_changed
           | :timestamp_too_old
@@ -328,6 +329,12 @@ defmodule PhoenixKitBilling.Errors do
 
   def message(:subscription_type_inactive),
     do: gettext("This subscription type is no longer offered.")
+
+  def message(:subscription_type_interval_in_use) do
+    gettext(
+      "The billing interval cannot change while subscriptions use this type. Create a new subscription type for another interval."
+    )
+  end
 
   def message(:subscription_type_not_found), do: gettext("Subscription type not found.")
 

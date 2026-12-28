@@ -365,7 +365,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
            |> put_flash(
              :error,
              gettext("Failed to change subscription type: %{reason}",
-               reason: Errors.message(reason)
+               reason: plan_change_error(reason)
              )
            )}
       end

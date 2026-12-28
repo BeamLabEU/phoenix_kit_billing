@@ -330,6 +330,68 @@ defmodule PhoenixKitBilling.Web.SubscriptionChangeTypeTest do
              subscription.subscription_type_uuid
   end
 
+  # An invoice made before its length was recorded: see
+  # `PhoenixKitBilling.SubscriptionPeriodLengthTest`.
+  defp open_unrecorded_invoice(subscription) do
+    {:ok, _} =
+      Billing.create_invoice(subscription.user_uuid, %{
+        subscription_uuid: subscription.uuid,
+        status: "sent",
+        currency: "EUR",
+        total: Decimal.new("5.00"),
+        metadata: %{"period_end" => DateTime.to_iso8601(subscription.current_period_end)}
+      })
+  end
+
+  defp yearly do
+    {:ok, type} =
+      Billing.create_subscription_type(%{
+        name: "Yearly",
+        slug: "plan-#{System.unique_integer([:positive])}",
+        price: Decimal.new("50.00"),
+        currency: "EUR",
+        interval: "year"
+      })
+
+    type
+  end
+
+  test "the page says what to do with an invoice that holds the change back", %{
+    conn: conn,
+    subscription: subscription
+  } do
+    open_unrecorded_invoice(subscription)
+    type = yearly()
+    {:ok, view, _html} = live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}")
+
+    view
+    |> element(~s(button[phx-click="open_change_subscription_type_modal"]))
+    |> render_click()
+
+    assert choose_and_confirm(view, type) =~ "void that invoice, or record its payment"
+
+    assert Repo.get!(Subscription, subscription.uuid).subscription_type_uuid ==
+             subscription.subscription_type_uuid
+  end
+
+  test "so does the edit form", %{conn: conn, subscription: subscription} do
+    open_unrecorded_invoice(subscription)
+    type = yearly()
+
+    {:ok, view, _html} =
+      live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}/edit")
+
+    view
+    |> element("form[phx-change=select_subscription_type]")
+    |> render_change(%{"subscription_type_uuid" => type.uuid})
+
+    assert view |> element("button[phx-click=save]") |> render_click() =~
+             "void that invoice, or record its payment"
+
+    assert Repo.get!(Subscription, subscription.uuid).subscription_type_uuid ==
+             subscription.subscription_type_uuid
+  end
+
   # The browser client throws "form events require the input to be inside a
   # form" for a phx-change field with no form, and sends nothing. LiveViewTest
   # delivers the event anyway, so the markup is what has to be checked.

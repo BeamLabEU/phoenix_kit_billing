@@ -6235,5 +6235,11 @@ msgstr "В текущем состоянии подписки сменить т�
 msgid "This subscription type is no longer offered."
 msgstr "Этот тип подписки больше не предлагается."
 
+msgid "The invoice of the current period does not record its billing length, so only a type with the same billing interval can be chosen. To choose another, void that invoice, or record its payment and wait for the next period to start."
+msgstr "В счёте текущего периода не записана длина расчётного периода, поэтому выбрать можно только тип с тем же интервалом. Чтобы выбрать другой, аннулируйте этот счёт или внесите его оплату и дождитесь начала следующего периода."
+
+msgid "The billing interval cannot change while subscriptions use this type. Create a new subscription type for another interval."
+msgstr "Расчётный интервал нельзя изменить, пока подписки используют этот тип. Для другого интервала создайте новый тип подписки."
+
 msgid "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
 msgstr "Условия этого типа подписки изменились после открытия страницы. Проверьте цену и расчётный интервал и подтвердите ещё раз."

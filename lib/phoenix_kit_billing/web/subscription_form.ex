@@ -496,7 +496,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
          |> after_refused_save(subscription)
          |> assign(
            :error,
-           gettext("Failed to update subscription: %{reason}", reason: Errors.message(reason))
+           gettext("Failed to update subscription: %{reason}", reason: plan_change_error(reason))
          )}
     end
   end

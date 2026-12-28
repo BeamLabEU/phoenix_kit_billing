@@ -445,7 +445,8 @@ and skips an invoice of it that is in the trash, making a new one.
   and status updates.
 - **`Workers.SubscriptionCharge`** — what signup and the renewal and dunning workers
   share. A period has one invoice, found by `subscription_uuid` and
-  `metadata["period_end"]`, committed before the provider call so no counter waits on
+  `metadata["period_end"]`, which also records the billing length the period moves
+  by (`metadata["interval"]`, `["interval_count"]`), committed before the provider call so no counter waits on
   a charge and a retry finds it. A period paid some other way is not charged again. A
   decline is a handled outcome, never `{:error, _}` from `perform/1`: Oban would
   retry it within seconds and use up the dunning attempts. A charge the ledger refused
@@ -461,7 +462,9 @@ and skips an invoice of it that is in the trash, making a new one.
   invoice and no provider call. Renewals bill `subscription.price`,
   `subscription.currency` and `subscription.plan_name`, never the plan's:
   `change_subscription_type/3` and `apply_plan_price/1` are what move them, and both
-  leave an invoice already made alone. The invoice shows the net and the tax at
+  leave an invoice already made alone. The billing interval is not stored on the
+  subscription, so `update_subscription_type/2` refuses to change it while a
+  subscription that is not cancelled is on the type. The invoice shows the net and the tax at
   `tax_rate_for/1`: the standard rate of the billing profile's country, or the default
   rate without a profile, and none while tax is off. An order adds its tax on top; a
   plan's is inside the price.
