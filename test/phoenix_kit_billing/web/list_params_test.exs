@@ -24,6 +24,20 @@ defmodule PhoenixKitBilling.Web.ListParamsTest do
     end
   end
 
+  describe "text/2" do
+    test "takes what the database takes" do
+      assert ListParams.text("paid") == "paid"
+      assert ListParams.text("Ågren %") == "Ågren %"
+    end
+
+    test "falls back on anything else" do
+      for value <- [nil, ["paid"], %{"a" => "b"}, 3, "a" <> <<0>> <> "b", <<255>>] do
+        assert ListParams.text(value) == "", "for #{inspect(value)}"
+        assert ListParams.text(value, "all") == "all", "for #{inspect(value)}"
+      end
+    end
+  end
+
   describe "per_page/2" do
     test "reads a number, kept between 10 and 100" do
       assert ListParams.per_page("50", 25) == 50
