@@ -6094,3 +6094,6 @@ msgstr "Цей тип підписки більше не пропонуєтьс�
 
 msgid "The invoice of the current period does not record its billing length, so only a type with the same billing interval can be chosen. To choose another, void that invoice, or record its payment and wait for the next period to start."
 msgstr "У рахунку поточного періоду не записано тривалість розрахункового періоду, тому вибрати можна лише тип із тим самим інтервалом. Щоб вибрати інший, анулюйте цей рахунок або внесіть його оплату й дочекайтеся початку наступного періоду."
+
+msgid "The billing interval cannot change while subscriptions use this type. Create a new subscription type for another interval."
+msgstr "Розрахунковий інтервал не можна змінити, доки підписки використовують цей тип. Для іншого інтервалу створіть новий тип підписки."
