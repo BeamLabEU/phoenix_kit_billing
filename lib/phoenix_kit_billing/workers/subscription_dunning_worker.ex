@@ -313,8 +313,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
     |> RepoHelper.repo().one()
   end
 
+  # Only compared with the attempts made, so any integer will do.
   defp get_max_attempts do
-    Settings.get_setting("billing_dunning_max_attempts", "3")
-    |> String.to_integer()
+    Settings.get_integer_setting("billing_dunning_max_attempts", 3)
   end
 end

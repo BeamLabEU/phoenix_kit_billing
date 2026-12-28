@@ -23,6 +23,7 @@ defmodule PhoenixKitBilling.Web.Invoices do
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.Events
+  alias PhoenixKitBilling.Web.ListParams
   alias PhoenixKitBilling.Web.Trail
 
   @default_per_page 25
@@ -80,8 +81,8 @@ defmodule PhoenixKitBilling.Web.Invoices do
   end
 
   defp apply_params(socket, params) do
-    page = parse_page(params["page"])
-    per_page = parse_per_page(params["per_page"])
+    page = ListParams.page(params["page"])
+    per_page = ListParams.per_page(params["per_page"], @default_per_page)
     search = params["search"] || ""
     status = params["status"] || "all"
 
@@ -92,17 +93,6 @@ defmodule PhoenixKitBilling.Web.Invoices do
     |> assign(:status_filter, status)
     |> assign(:trash_view, params["trash"] == "1")
   end
-
-  defp parse_page(nil), do: 1
-  defp parse_page(page) when is_binary(page), do: max(1, String.to_integer(page))
-  defp parse_page(page) when is_integer(page), do: max(1, page)
-
-  defp parse_per_page(nil), do: @default_per_page
-
-  defp parse_per_page(per_page) when is_binary(per_page),
-    do: min(100, max(10, String.to_integer(per_page)))
-
-  defp parse_per_page(per_page) when is_integer(per_page), do: min(100, max(10, per_page))
 
   defp load_invoices(socket) do
     %{

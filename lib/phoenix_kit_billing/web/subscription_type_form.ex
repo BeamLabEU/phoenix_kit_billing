@@ -195,6 +195,20 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
 
   def normalize_count(_), do: 1
 
+  # The day count of the preview's trial badge, nil for no badge. A rejected field
+  # keeps what was typed, so this sees any string.
+  @doc false
+  def preview_trial_days(n) when is_integer(n) and n > 0, do: n
+
+  def preview_trial_days(n) when is_binary(n) do
+    case Integer.parse(n) do
+      {int, ""} when int > 0 -> int
+      _ -> nil
+    end
+  end
+
+  def preview_trial_days(_), do: nil
+
   defp gated_event("save", %{"subscription_type" => params}, socket) do
     params = process_params(params, socket.assigns.features_input)
 
