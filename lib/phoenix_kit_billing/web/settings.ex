@@ -19,6 +19,7 @@ defmodule PhoenixKitBilling.Web.Settings do
   alias PhoenixKit.Utils.Number
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.DocumentBranding
+  alias PhoenixKitBilling.TaxRate
   alias PhoenixKitBilling.Web.Authz
   alias PhoenixKitBilling.Web.Trail
   alias PhoenixKitWeb.Actor
@@ -68,7 +69,7 @@ defmodule PhoenixKitBilling.Web.Settings do
     |> assign(:receipt_prefix, Settings.get_setting("billing_receipt_prefix", "RCP"))
     |> assign(:invoice_due_days, Settings.get_setting("billing_invoice_due_days", "14"))
     |> assign(:tax_enabled, Settings.get_setting("billing_tax_enabled", "false") == "true")
-    |> assign(:tax_rate, Settings.get_setting("billing_default_tax_rate", "0"))
+    |> assign_stored_tax_rate(Settings.get_setting("billing_default_tax_rate", "0"))
     # Company info (from consolidated source)
     |> assign(:company_info, company_info)
     |> assign(:company_address_formatted, Billing.format_company_address(company_info))
@@ -78,6 +79,29 @@ defmodule PhoenixKitBilling.Web.Settings do
     |> assign_suggested_tax_rate()
     # Bank details (from consolidated source)
     |> assign(:bank_details, bank_details)
+  end
+
+  # A stored rate nothing can read is shown as it is, with the error at the field.
+  # One that reads but would not pass the form ("20%") is shown as its number.
+  defp assign_stored_tax_rate(socket, stored) do
+    {shown, error} =
+      case {TaxRate.parse_stored(stored), TaxRate.parse(stored)} do
+        {:error, _} ->
+          {stored,
+           gettext(
+             "The saved tax rate cannot be read, so subscriptions and checkout charge no tax. Enter a number from 0 to 100."
+           )}
+
+        {{:ok, percent}, {:error, :invalid}} ->
+          {Decimal.to_string(percent, :normal), nil}
+
+        _ ->
+          {stored, nil}
+      end
+
+    socket
+    |> assign(:tax_rate, shown)
+    |> assign(:tax_rate_error, error)
   end
 
   # The printed-documents card keeps its own state: a logo picked or text
@@ -153,6 +177,7 @@ defmodule PhoenixKitBilling.Web.Settings do
     {:noreply,
      socket
      |> assign(:tax_rate, tax_rate)
+     |> clear_tax_rate_error(tax_rate)
      |> assign(:suggested_tax_rate, suggested_rate)}
   end
 
@@ -161,6 +186,15 @@ defmodule PhoenixKitBilling.Web.Settings do
     Authz.authorize(socket, :manage_settings, fn ->
       gated_event("apply_suggested_tax", params, socket)
     end)
+  end
+
+  # The error stays until what is typed could be saved.
+  defp clear_tax_rate_error(socket, typed) do
+    case TaxRate.parse(typed) do
+      {:ok, _percent} -> assign(socket, :tax_rate_error, nil)
+      {:error, :empty} -> assign(socket, :tax_rate_error, nil)
+      {:error, _reason} -> socket
+    end
   end
 
   # Suggested tax rate helper
@@ -228,33 +262,34 @@ defmodule PhoenixKitBilling.Web.Settings do
   defp validate_due_days(_days), do: {:error, :invalid_due_days}
 
   defp general_error(:out_of_range), do: gettext("Tax rate must be between 0 and 100")
+
+  defp general_error(:not_a_tax_rate),
+    do: gettext("Tax rate must be a number from 0 to 100")
+
   defp general_error(:blank_prefix), do: gettext("Number prefixes cannot be blank")
 
   defp general_error(:invalid_due_days),
     do: gettext("Invoice due days must be a whole number from 1 to 90")
 
-  # Stored as a plain setting string, later read back by `Billing.get_tax_rate/0`
-  # (`Decimal.parse/1`, dot only). Normalize a comma-typed rate to canonical
-  # dot form here so it round-trips; leave blank/garbage untouched — the
-  # reader already falls back to 0 with a warning for those.
-  #
-  # A rate outside 0-100 is rejected here rather than stored: before the
-  # `<.decimal_input>` migration this field was a real `<input type="number"
-  # min="0" max="100">`, and the browser's native constraint validation blocked
-  # an out-of-range submit before it ever reached the server. `decimal_input`
-  # renders `type="text"`, so that guard is gone and nothing downstream
-  # (`Billing.get_tax_rate/0`, invoice tax calculation) checks the range —
-  # without this, a typo like "500" would save silently and multiply invoice
-  # tax by 5x.
+  # Stored as a plain setting string and read back by `TaxRate`. A comma is stored as
+  # a dot; blank stays blank and taxes nothing. Anything else that is not a number from
+  # 0 to 100 is refused: the field is `type="text"`, so no browser check stands before
+  # this one.
   defp normalize_tax_rate(rate) when is_binary(rate) do
-    case Number.parse_decimal(rate, min: 0, max: 100) do
+    case TaxRate.parse(rate) do
       {:ok, decimal} -> {:ok, Decimal.to_string(decimal)}
+      {:error, :empty} -> {:ok, rate}
       {:error, reason} when reason in [:below_min, :above_max] -> {:error, :out_of_range}
-      {:error, _reason} -> {:ok, rate}
+      {:error, _reason} -> {:error, :not_a_tax_rate}
     end
   end
 
   defp normalize_tax_rate(rate), do: {:ok, rate}
+
+  defp tax_rate_field_error(reason) when reason in [:out_of_range, :not_a_tax_rate],
+    do: general_error(reason)
+
+  defp tax_rate_field_error(_reason), do: nil
 
   defp gated_event("save_general", params, socket) do
     # Convert checkbox value to "true"/"false" string
@@ -301,6 +336,7 @@ defmodule PhoenixKitBilling.Web.Settings do
          |> assign(:invoice_due_days, params["invoice_due_days"])
          |> assign(:tax_enabled, tax_enabled == "true")
          |> assign(:tax_rate, params["tax_rate"])
+         |> assign(:tax_rate_error, tax_rate_field_error(reason))
          |> put_flash(:error, general_error(reason))}
     end
   end
@@ -368,6 +404,7 @@ defmodule PhoenixKitBilling.Web.Settings do
         {:noreply,
          socket
          |> assign(:tax_rate, to_string(rate))
+         |> assign(:tax_rate_error, nil)
          |> assign(:suggested_tax_rate, nil)}
     end
   end
