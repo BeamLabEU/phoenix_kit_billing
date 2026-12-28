@@ -359,6 +359,11 @@ defmodule PhoenixKitBilling.Migrations do
   holds that row and the invoice's across the provider call, and no counter until the
   payment is recorded.
 
+  A subscription type's row comes after its subscription's: `change_subscription_type/3`
+  takes it `FOR SHARE` while it holds the subscription, and `create_subscription/2`
+  before it inserts one. `update_subscription_type/2` takes it `FOR UPDATE` and only
+  reads subscriptions, without locking them.
+
   The exception: paying or refunding an invoice (`mark_invoice_paid/2`,
   `record_payment/3`, and `record_refund/3`, which reaches the order through
   `refund_order`) takes the invoice row, then the transaction and receipt
