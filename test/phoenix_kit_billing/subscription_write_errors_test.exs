@@ -39,8 +39,20 @@ defmodule PhoenixKitBilling.SubscriptionWriteErrorsTest do
     assert Repo.get!(SubscriptionType, type.uuid).slug == type.slug
   end
 
+  # The package's own schema has no foreign key on these columns, so a row naming
+  # nobody is written. A host's schema may have one, and the changeset names it.
+  # Rolled back with the test.
+  defp add_foreign_key!(column, table) do
+    Repo.query!(
+      "ALTER TABLE phoenix_kit_subscriptions " <>
+        "ADD CONSTRAINT phoenix_kit_subscriptions_#{column}_fkey " <>
+        "FOREIGN KEY (#{column}) REFERENCES #{table}(uuid) NOT VALID"
+    )
+  end
+
   # A trial, so that nothing is charged and no payment method is needed.
-  test "a sign-up for a user who does not exist returns the changeset" do
+  test "a sign-up a foreign key refuses, for the user, returns the changeset" do
+    add_foreign_key!("user_uuid", "phoenix_kit_users")
     type = type!()
 
     assert {:error, %Ecto.Changeset{} = changeset} =
@@ -52,7 +64,8 @@ defmodule PhoenixKitBilling.SubscriptionWriteErrorsTest do
     assert errors_on(changeset).user_uuid != []
   end
 
-  test "so does one with a billing profile that does not exist" do
+  test "so does one refused for its billing profile" do
+    add_foreign_key!("billing_profile_uuid", "phoenix_kit_billing_profiles")
     type = type!()
 
     assert {:error, %Ecto.Changeset{} = changeset} =
