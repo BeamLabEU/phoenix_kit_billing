@@ -1002,6 +1002,27 @@ defmodule PhoenixKitBilling.SubscriptionBillingTest do
       end
     end
 
+    test "an unrecorded charge is left past due and not asked for again" do
+      put_setting("billing_subscription_grace_days", "abc")
+      subscription = subscription!()
+
+      approve(fn ->
+        Repo.update_all(from(i in Invoice, where: i.user_uuid == ^subscription.user_uuid),
+          set: [status: "void"]
+        )
+      end)
+
+      capture_log(fn -> renew(subscription) end)
+
+      assert charges() == [{"500", "eur"}]
+      assert %Subscription{status: "past_due"} = past_due = reload(subscription)
+      assert_days_from_now(past_due.grace_period_end, 3)
+      assert dunning_jobs() == []
+
+      capture_log(fn -> renew(past_due) end)
+      assert charges() == []
+    end
+
     for cap <- ["", "abc"] do
       test "dunning keeps to three attempts for a cap of #{inspect(cap)}" do
         put_setting("billing_dunning_max_attempts", unquote(cap))
@@ -1030,7 +1051,11 @@ defmodule PhoenixKitBilling.SubscriptionBillingTest do
     end
   end
 
-  defp put_setting(_key, nil), do: :ok
+  # Core seeds both dunning rows with "3", so unset means taking the row away.
+  defp put_setting(key, nil) do
+    Repo.delete_all(from(s in Setting, where: s.key == ^key))
+    assert Settings.get_setting(key) == nil
+  end
 
   # Written into the row as a hand edit would leave it: `update_setting/2` turns a
   # blank string into NULL, which reads as unset.
