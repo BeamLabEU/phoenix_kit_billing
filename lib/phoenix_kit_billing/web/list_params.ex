@@ -25,6 +25,14 @@ defmodule PhoenixKitBilling.Web.ListParams do
 
   def text(_value, default), do: default
 
+  @doc """
+  The params of a filter event, without those that are no text or whole number, so
+  that `URI.encode_query/1` takes what is left.
+  """
+  @spec event_params(map()) :: map()
+  def event_params(params),
+    do: Map.filter(params, fn {_key, value} -> is_binary(value) or is_integer(value) end)
+
   @doc "The page number of a `?page` param: a positive integer, 1 when it is none."
   @spec page(term()) :: pos_integer()
   def page(value), do: value |> Pagination.parse_page() |> min(@max_page)

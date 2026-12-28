@@ -104,6 +104,8 @@ defmodule PhoenixKitBilling.Web.BillingProfiles do
 
   @impl true
   def handle_event("filter", params, socket) do
+    params = ListParams.event_params(params)
+
     query_params =
       %{
         "search" => params["search"] || socket.assigns.search,
@@ -133,6 +135,8 @@ defmodule PhoenixKitBilling.Web.BillingProfiles do
 
   @impl true
   def handle_event("page_change", %{"page" => page}, socket) do
+    page = ListParams.page(page)
+
     query_params =
       %{
         "search" => socket.assigns.search,

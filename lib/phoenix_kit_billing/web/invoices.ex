@@ -134,6 +134,7 @@ defmodule PhoenixKitBilling.Web.Invoices do
   # search string backwards a few characters at a time instead of leaving
   # the page. Matches the subscriptions list.
   def handle_event("filter", params, socket) do
+    params = ListParams.event_params(params)
     new_params = build_url_params(socket.assigns, params)
 
     {:noreply,
@@ -152,7 +153,7 @@ defmodule PhoenixKitBilling.Web.Invoices do
   # The tabs above the table: the invoices, or the trash.
   @impl true
   def handle_event("show_trash", %{"trash" => trash}, socket) do
-    query = build_url_params(socket.assigns, %{"page" => 1, "trash" => trash})
+    query = build_url_params(socket.assigns, %{"page" => 1, "trash" => ListParams.text(trash)})
 
     {:noreply,
      push_patch(socket, to: Routes.path("/admin/billing/invoices" <> query_suffix(query)))}
@@ -165,6 +166,7 @@ defmodule PhoenixKitBilling.Web.Invoices do
 
   @impl true
   def handle_event("page_change", %{"page" => page}, socket) do
+    page = ListParams.page(page)
     new_params = build_url_params(socket.assigns, %{"page" => page})
     {:noreply, push_patch(socket, to: Routes.path("/admin/billing/invoices?#{new_params}"))}
   end

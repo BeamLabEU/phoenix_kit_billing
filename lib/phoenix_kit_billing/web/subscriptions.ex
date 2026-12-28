@@ -119,7 +119,7 @@ defmodule PhoenixKitBilling.Web.Subscriptions do
      push_patch(socket,
        to:
          Routes.path("/admin/billing/subscriptions") <>
-           build_query_string(status, socket.assigns.search)
+           build_query_string(ListParams.text(status, "all"), socket.assigns.search)
      )}
   end
 
@@ -132,7 +132,7 @@ defmodule PhoenixKitBilling.Web.Subscriptions do
      push_patch(socket,
        to:
          Routes.path("/admin/billing/subscriptions") <>
-           build_query_string(socket.assigns.status_filter, search),
+           build_query_string(socket.assigns.status_filter, ListParams.text(search)),
        replace: true
      )}
   end

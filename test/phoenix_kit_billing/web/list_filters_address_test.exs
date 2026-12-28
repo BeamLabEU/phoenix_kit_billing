@@ -1,7 +1,7 @@
 defmodule PhoenixKitBilling.Web.ListFiltersAddressTest do
   @moduledoc """
-  The admin lists opened with a search or a filter that is no text, and the page
-  links of a list opened with its own page size.
+  The admin lists given a search or a filter that is no text, by the address or by an
+  event, and the page links of a list opened with its own page size.
   """
 
   use PhoenixKitBilling.LiveCase, async: false
@@ -32,6 +32,35 @@ defmodule PhoenixKitBilling.Web.ListFiltersAddressTest do
     test "#{list} opens with ?#{query}", %{conn: conn} do
       assert {:ok, _view, _html} =
                live(conn, "/en/admin/billing/#{unquote(list)}?#{unquote(query)}")
+    end
+  end
+
+  # What a client can send in place of the text of a filter or a page number.
+  @map %{"a" => "b"}
+  @events [
+    {"invoices", "filter", %{"search" => @map, "status" => ["x"]}},
+    {"invoices", "page_change", %{"page" => @map}},
+    {"invoices", "show_trash", %{"trash" => ["1"]}},
+    {"orders", "filter", %{"search" => ["x"], "status" => @map}},
+    {"orders", "page_change", %{"page" => ["2"]}},
+    {"orders", "show_trash", %{"trash" => @map}},
+    {"transactions", "filter", %{"search" => @map, "type" => ["x"]}},
+    {"transactions", "filter", %{"payment_method" => @map}},
+    {"transactions", "page_change", %{"page" => @map}},
+    {"profiles", "filter", %{"search" => ["x"], "type" => @map}},
+    {"profiles", "page_change", %{"page" => ["2"]}},
+    {"subscriptions", "filter_status", %{"status" => ["x"]}},
+    {"subscriptions", "search", %{"search" => @map}}
+  ]
+
+  for {list, event, params} <- @events do
+    test "#{list} takes #{event} with #{inspect(Map.keys(params))} that is no text",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/en/admin/billing/#{unquote(list)}")
+
+      render_hook(view, unquote(event), unquote(Macro.escape(params)))
+
+      assert render(view) =~ "<form"
     end
   end
 
