@@ -8,6 +8,7 @@ defmodule PhoenixKitBilling.Web.TaxRateSettingLvsTest do
 
   alias PhoenixKit.Settings
   alias PhoenixKitBilling, as: Billing
+  alias PhoenixKitBilling.Test.Repo
 
   @rate "billing_default_tax_rate"
   @settings_path "/en/admin/settings/billing"
@@ -124,6 +125,21 @@ defmodule PhoenixKitBilling.Web.TaxRateSettingLvsTest do
         assert submit_rate(conn, shown) =~ "General settings saved"
         assert Settings.get_setting(@rate) == "24.5"
       end
+    end
+
+    # Each node has its own cache, which can hold what another node has since changed.
+    test "writes the rate typed when this node's cache still holds it from before",
+         %{conn: conn} do
+      start_supervised!({PhoenixKit.Cache, name: :settings})
+      Settings.update_setting(@rate, "24")
+      assert Settings.get_setting_cached(@rate, "0") == "24"
+
+      # Another node's write, which this node's cache has not heard of.
+      Repo.query!("UPDATE phoenix_kit_settings SET value = '10' WHERE key = $1", [@rate])
+      assert Settings.get_setting_cached(@rate, "0") == "24"
+
+      assert submit_rate(conn, "24") =~ "General settings saved"
+      assert Settings.get_setting(@rate) == "24"
     end
 
     test "keeps the field's error when another field refuses the save", %{conn: conn} do

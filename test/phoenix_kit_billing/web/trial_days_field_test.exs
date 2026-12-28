@@ -76,6 +76,20 @@ defmodule PhoenixKitBilling.Web.TrialDaysFieldTest do
       end
     end
 
+    test "shows no trial in the summary while the days are refused", %{conn: conn, user: user} do
+      view = form_with_trial(conn, user, type!())
+
+      for days <- ["", "0", "366"] do
+        type_days(view, days)
+        refute has_element?(view, ".badge-info", "days")
+        refute has_element?(view, ".badge-info", "Trialing")
+      end
+
+      type_days(view, "7")
+      assert has_element?(view, ".badge-info", "7 days")
+      assert has_element?(view, ".badge-info", "Trialing")
+    end
+
     test "creates and charges as before with the trial not ticked", %{conn: conn, user: user} do
       view = form_with_trial(conn, user, type!())
       type_days(view, "0")
