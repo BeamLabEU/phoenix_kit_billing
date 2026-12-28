@@ -4,6 +4,109 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.32.0 - 2026-12-28
+
+Payments that cannot be booked safely are held for an admin instead of being booked or dropped,
+a charge that may have gone through is no longer retried blindly (PR #80), an order placed
+without an account can be given to a user (PR #78), and the invoice dialogs, dashboard revenue
+and admin pages are fixed (PR #79). PhoenixKit core 3.14.1 is now the minimum.
+
+**Upgrading.**
+
+- **Requires `phoenix_kit >= 3.14.1`** (was `>= 3.11.0`). A host on an older core has to upgrade
+  core first. There is no new billing migration.
+- **`jason` is no longer a dependency of billing**, which uses Elixir's own `JSON`. A host that
+  calls `Jason` itself should list it in its own `mix.exs`.
+- **PayPal gets no pay button.** Its hosted checkout was never finished (approved orders are not
+  captured), so `create_checkout_session/3` returns `{:error, :not_supported}` for it. Charges of
+  a saved PayPal method are unchanged.
+- **`create_subscription/2` has new errors.** `{:error, {:first_charge_retrying, reason}}` and
+  `{:error, {:payment_uncertain, reason}}` mean the subscription **was created** and is past due:
+  do not call it again. Before, any failed first charge ended the subscription. A refusal still
+  does.
+- **Razorpay charge errors are tagged.** `{:not_charged, message}` is a refused charge (a first
+  charge ends the subscription, a renewal goes to dunning) and `{:charge_not_attempted, reason}`
+  one that never reached the card (dunning either way). They were a bare message or
+  `:request_failed`; `PhoenixKitBilling.Errors.message/1` renders both.
+- **Subscribe Stripe's webhook to `checkout.session.async_payment_succeeded` and
+  `checkout.session.async_payment_failed`** if you accept delayed methods (SEPA Debit, ACH, Bacs).
+  A session completed unpaid is no longer booked as paid; these events settle it.
+- **Invoices become overdue.** The daily renewal run now marks sent invoices past their due date,
+  so the first run after the upgrade may move many at once. No email goes out.
+- **Dashboard figures changed.** `get_dashboard_stats/0`'s `:total_paid_revenue` and
+  `:pending_revenue` are the base currency's only, and count money received and money still owed
+  rather than invoice totals.
+- **Receipt, credit note and payment confirmation emails carry no link** when sent from the admin
+  page: the pages they linked to refuse a customer. A template of your own that uses
+  `{{receipt_url}}`, `{{credit_note_url}}` or `{{payment_url}}` should allow for an empty value.
+- **Order event subscribers:** `assign_order_user/3` sends `:order_updated` for orders in any
+  status.
+
+### Added
+
+- **Giving an order to a user.** `assign_order_user/3` gives an order without a user to one,
+  whatever its status, together with its userless invoices, payments and refunds. *Assign to user*
+  on the admin order page does the same.
+- **Held payments.** A provider payment in another currency than the invoice's, a second payment
+  on a paid invoice, and one for more than is left are kept on the invoice
+  (`Invoice.unbooked_payments/1`) and the admins are alerted. The invoice page lists them with
+  **Mark as dealt with** (`resolve_unbooked_payment/3`). Nothing is refunded automatically. While
+  one of the wrong currency or amount is open, the invoice takes no other payment, and dunning
+  neither charges the card nor ends the subscription.
+- **Uncertain charges.** On PayPal, Razorpay and EveryPay, which honour no idempotency key, a
+  charge that ends without a clear answer marks the invoice, alerts the admins and stops
+  dunning: nothing charges the card and nothing ends the subscription while the mark is on.
+  An admin who checked the provider clears it (`confirm_no_payment_taken/1`), which queues a
+  retry.
+- **EveryPay account currency** (`billing_everypay_account_currency`, optional): EveryPay is not
+  offered for, and refuses, an invoice in another currency.
+- **Clear credentials** on each provider's card deletes the stored keys and switches it off.
+- `Providers.hosted_checkout?/1`, `supports_currency?/2`, `list_checkout_providers/0`,
+  `list_checkout_providers_for/1` and `closes_checkout?/1`; `count_subscriptions_by_status/0`;
+  `resume_starts_new_period?/1`; `:paid_revenue_by_currency` and `:pending_revenue_by_currency`
+  in `get_dashboard_stats/0`.
+
+### Changed
+
+- **Resuming a subscription paused past its period end** starts a new period: one full interval is
+  charged at the next daily run, and the next billing date counts from the resume. The Resume
+  button says so first. It is refused (`:period_invoice_open`) while the old period's invoice is
+  open. A subscription that lapsed is charged once, not once per missed interval.
+- **A first charge that fails without a refusal** (a timeout, a provider error) leaves the
+  subscription past due for dunning instead of ending it.
+- A provider credential left blank on save keeps the stored value.
+- A plan with paused subscriptions can no longer be deleted.
+- An invoice email links to the signed payment page for account holders too, not only guests.
+- Making another currency the base currency asks for confirmation.
+
+### Fixed
+
+- **Razorpay:** a renewal records its payment id, so its own webhook is not taken for a second
+  payment. Two events about one payment no longer share an event id, which dropped the second.
+- **Stripe:** a card saved through a setup session is stored for its user;
+  `create_setup_session/3` works. An Adaptive Pricing session is booked in the invoice's currency.
+  A checkout whose delayed payment failed is closed on the invoice, so the customer can start
+  another and the invoice can be voided.
+- **EveryPay:** a malformed payment reference in the unsigned callback is refused before it
+  reaches a request made with the shop's credentials.
+- A payment that settles an invoice through a webhook sends the receipt.
+- `start_order_payment/2` opens no invoice for a provider that cannot take the payment, and does
+  not send a buyer back to pay while a payment is under review.
+- `create_order/2`, `create_order/1` and `create_billing_profile/2` accept atom keys.
+- An order transition from a stale struct is broadcast to the order's current buyer.
+- The receipt of a partly refunded invoice no longer reads as fully refunded, and shows the amount
+  first paid.
+- The refund dialog's maximum is what the provider can still refund. The Void dialog says what
+  happens to an open checkout.
+- Error messages on the invoice page are readable and translated instead of raw terms.
+- Blank general settings are refused, and a blank stored prefix or due days falls back to the
+  default instead of crashing the page.
+- The order form: no country tax while tax is off, a missing customer is reported, and the chosen
+  customer is listed however old the account.
+- The subscription form reads the trial days typed in. The subscription list's cards count every
+  subscription, whatever the filter. Empty lists offer *Clear Filters*.
+- Webhook logs carry ids only, not the customer's email.
+
 ## 0.31.0 - 2026-12-06
 
 The admin order form keeps everything a stored order line carries when it saves, and prices a
