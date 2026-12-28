@@ -198,6 +198,15 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
   # The day count of the preview's trial badge, nil for no badge. A rejected field
   # keeps what was typed, so this sees any string.
   @doc false
+  # What was typed may be no amount at all, "Infinity" or "1e1000000" among it, and
+  # formatting those raises or never ends.
+  def preview_price(value) do
+    case Number.parse_decimal(value) do
+      {:ok, price} -> price
+      {:error, _reason} -> nil
+    end
+  end
+
   def preview_trial_days(n) when is_integer(n) and n > 0, do: n
 
   def preview_trial_days(n) when is_binary(n) do
