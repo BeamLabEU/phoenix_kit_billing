@@ -6079,5 +6079,5 @@ msgstr "La formule de cet abonnement ne peut pas être modifiée dans son état 
 msgid "This subscription type is no longer offered."
 msgstr "Ce type d’abonnement n’est plus proposé."
 
-msgid "The price of this subscription type has changed since the page was opened. Check the new price and confirm again."
-msgstr "Le prix de ce type d’abonnement a changé depuis l’ouverture de la page. Vérifiez le nouveau prix et confirmez à nouveau."
+msgid "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
+msgstr "Les conditions de ce type d’abonnement ont changé depuis l’ouverture de la page. Vérifiez le prix et l’intervalle de facturation, puis confirmez à nouveau."

@@ -6235,5 +6235,5 @@ msgstr "В текущем состоянии подписки сменить т�
 msgid "This subscription type is no longer offered."
 msgstr "Этот тип подписки больше не предлагается."
 
-msgid "The price of this subscription type has changed since the page was opened. Check the new price and confirm again."
-msgstr "Цена этого типа подписки изменилась после открытия страницы. Проверьте новую цену и подтвердите ещё раз."
+msgid "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
+msgstr "Условия этого типа подписки изменились после открытия страницы. Проверьте цену и расчётный интервал и подтвердите ещё раз."

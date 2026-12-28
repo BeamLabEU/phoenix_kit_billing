@@ -6079,5 +6079,5 @@ msgstr ""
 msgid "This subscription type is no longer offered."
 msgstr ""
 
-msgid "The price of this subscription type has changed since the page was opened. Check the new price and confirm again."
+msgid "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
 msgstr ""

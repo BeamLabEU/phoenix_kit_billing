@@ -7,6 +7,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionChangeTypeTest do
   use PhoenixKitBilling.LiveCase
 
   alias PhoenixKitBilling, as: Billing
+  alias PhoenixKitBilling.PaymentMethod
   alias PhoenixKitBilling.Subscription
   alias PhoenixKitBilling.Test.Repo
 
@@ -45,6 +46,22 @@ defmodule PhoenixKitBilling.Web.SubscriptionChangeTypeTest do
 
     %{conn: conn, view: view, subscription: subscription, other: other, chosen: chosen}
   end
+
+  defp method!(user_uuid) do
+    %PaymentMethod{}
+    |> PaymentMethod.changeset(%{
+      provider: "stripe",
+      provider_payment_method_id: "pm_#{System.unique_integer([:positive])}",
+      provider_customer_id: "cus_1",
+      user_uuid: user_uuid,
+      status: "active"
+    })
+    |> Repo.insert!()
+  end
+
+  defp stored(subscription), do: Repo.get!(Subscription, subscription.uuid)
+
+  defp save(view), do: view |> element("button[phx-click=save]") |> render_click()
 
   defp choose_and_confirm(view, type) do
     view |> element(@select) |> render_change(%{"subscription_type_uuid" => type.uuid})
@@ -113,7 +130,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionChangeTypeTest do
 
     html = choose_and_confirm(view, chosen)
 
-    assert html =~ "has changed since the page was opened"
+    assert html =~ "have changed since the page was opened"
     assert view |> element(~s(#{@select} option[value="#{chosen.uuid}"])) |> render() =~ "11.50"
 
     assert Repo.get!(Subscription, subscription.uuid).subscription_type_uuid ==
@@ -128,6 +145,106 @@ defmodule PhoenixKitBilling.Web.SubscriptionChangeTypeTest do
     assert Decimal.equal?(changed.price, "11.50")
   end
 
+  test "a type that was not on the page's list is not taken", %{
+    view: view,
+    subscription: subscription
+  } do
+    unlisted = plan("Unlisted", "1.00")
+
+    render_hook(view, "select_new_subscription_type", %{"subscription_type_uuid" => unlisted.uuid})
+
+    html = view |> element(@confirm) |> render_click()
+
+    assert html =~ "This subscription type is no longer offered."
+    assert stored(subscription).subscription_type_uuid == subscription.subscription_type_uuid
+  end
+
+  describe "the edit form's payment method" do
+    setup %{conn: conn, subscription: subscription} do
+      [first, second, third] = for _ <- 1..3, do: method!(subscription.user_uuid)
+
+      subscription =
+        subscription
+        |> Ecto.Changeset.change(payment_method_uuid: first.uuid)
+        |> Repo.update!()
+
+      {:ok, form, _html} =
+        live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}/edit")
+
+      %{form: form, subscription: subscription, first: first, second: second, third: third}
+    end
+
+    defp choose_type(form, type) do
+      form
+      |> element("form[phx-change=select_subscription_type]")
+      |> render_change(%{"subscription_type_uuid" => type.uuid})
+    end
+
+    defp choose_method(form, method) do
+      form
+      |> element("form[phx-change=select_payment_method]")
+      |> render_change(%{"payment_method_uuid" => method.uuid})
+    end
+
+    test "changes together with the type", %{
+      form: form,
+      subscription: subscription,
+      chosen: chosen,
+      second: second
+    } do
+      choose_type(form, chosen)
+      choose_method(form, second)
+      save(form)
+
+      changed = stored(subscription)
+      assert changed.subscription_type_uuid == chosen.uuid
+      assert changed.payment_method_uuid == second.uuid
+    end
+
+    test "left alone, is not put back by a second Save", %{
+      form: form,
+      subscription: subscription,
+      chosen: chosen,
+      second: second
+    } do
+      subscription |> Ecto.Changeset.change(payment_method_uuid: second.uuid) |> Repo.update!()
+      {:ok, _} = Billing.update_subscription_type(chosen, %{price: Decimal.new("11.50")})
+
+      choose_type(form, chosen)
+      save(form)
+      save(form)
+
+      changed = stored(subscription)
+      assert changed.subscription_type_uuid == chosen.uuid
+      assert changed.payment_method_uuid == second.uuid
+    end
+
+    test "changed, does not put back a type left alone", %{
+      form: form,
+      subscription: subscription,
+      chosen: chosen,
+      first: first,
+      second: second,
+      third: third
+    } do
+      {:ok, _} = Billing.change_subscription_type(subscription, chosen.uuid)
+      choose_method(form, second)
+      {:ok, _} = Billing.remove_payment_method(second)
+
+      save(form)
+
+      refute has_element?(form, ~s(option[value="#{second.uuid}"]))
+      assert has_element?(form, ~s(option[value="#{first.uuid}"][selected]))
+
+      choose_method(form, third)
+      save(form)
+
+      changed = stored(subscription)
+      assert changed.subscription_type_uuid == chosen.uuid
+      assert changed.payment_method_uuid == third.uuid
+    end
+  end
+
   describe "from the edit form" do
     setup %{conn: conn, subscription: subscription, chosen: chosen} do
       {:ok, view, _html} =
@@ -140,7 +257,17 @@ defmodule PhoenixKitBilling.Web.SubscriptionChangeTypeTest do
       %{form: view}
     end
 
-    defp save(view), do: view |> element("button[phx-click=save]") |> render_click()
+    test "a type that was not on the page's list is not taken", %{
+      form: form,
+      subscription: subscription
+    } do
+      unlisted = plan("Unlisted", "1.00")
+
+      render_hook(form, "select_subscription_type", %{"subscription_type_uuid" => unlisted.uuid})
+
+      assert save(form) =~ "This subscription type is no longer offered."
+      assert stored(subscription).subscription_type_uuid == subscription.subscription_type_uuid
+    end
 
     test "the plan changes, and the log says from what to what", %{
       form: form,
@@ -175,7 +302,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionChangeTypeTest do
 
       html = save(form)
 
-      assert html =~ "has changed since the page was opened"
+      assert html =~ "have changed since the page was opened"
       assert html =~ "11.50"
       refute_activity_logged("billing.subscription_updated")
 

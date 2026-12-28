@@ -7995,8 +7995,8 @@ defmodule PhoenixKitBilling do
     offers the change in fewer states.
   - `:with_previous` - `true` returns `{:ok, subscription, previous}`, `previous`
     being the row as it was before the change, for an audit trail.
-  - `:offered` - the type as the caller showed it. If its price or currency has
-    changed since, nothing is written.
+  - `:offered` - the type as the caller showed it. If its price, currency or billing
+    interval has changed since, nothing is written.
   - `:payment_method_uuid` - the payment method to set in the same write, so that
     the two never change one without the other. `nil` clears it.
 
@@ -8008,8 +8008,7 @@ defmodule PhoenixKitBilling do
   def change_subscription_type(%Subscription{} = subscription, new_type_uuid, opts \\ []) do
     payment = opts |> Keyword.take([:payment_method_uuid]) |> Map.new()
 
-    with :ok <- ensure_payment_method_usable(subscription.user_uuid, payment),
-         {:ok, {updated, previous}} <- write_plan(subscription, new_type_uuid, payment, opts) do
+    with {:ok, {updated, previous}} <- write_plan(subscription, new_type_uuid, payment, opts) do
       Events.broadcast_subscription_type_changed(
         updated,
         previous.subscription_type_uuid,
@@ -8020,8 +8019,8 @@ defmodule PhoenixKitBilling do
     end
   end
 
-  # The lock also waits out a renewal that is charging this subscription. The type is
-  # read after it: it may have been edited or withdrawn during the wait.
+  # The lock also waits out a renewal that is charging this subscription. The type and
+  # the payment method are read after it: either may have changed during the wait.
   defp write_plan(%Subscription{uuid: uuid} = subscription, new_type_uuid, payment, opts) do
     only_if = Keyword.get(opts, :only_if, fn _stored -> true end)
 
@@ -8036,10 +8035,11 @@ defmodule PhoenixKitBilling do
           {:error, :subscription_not_changeable}
 
         true ->
-          with {:ok, type} <-
+          with :ok <- ensure_payment_method_usable(stored.user_uuid, payment),
+               {:ok, type} <-
                  new_type_uuid |> resolve_subscription_type_uuid() |> get_subscription_type(),
                :ok <- ensure_plan_offered(type),
-               :ok <- ensure_price_as_offered(type, opts[:offered]),
+               :ok <- ensure_terms_as_offered(type, opts[:offered]),
                {:ok, updated} <- put_plan(stored, subscription, type, payment) do
             {:ok, {updated, stored}}
           end
@@ -8052,10 +8052,12 @@ defmodule PhoenixKitBilling do
 
   defp ensure_plan_offered(%SubscriptionType{}), do: :ok
 
-  defp ensure_price_as_offered(_type, nil), do: :ok
+  defp ensure_terms_as_offered(_type, nil), do: :ok
 
-  defp ensure_price_as_offered(%SubscriptionType{} = type, %SubscriptionType{} = offered) do
-    if Decimal.equal?(type.price, offered.price) and type.currency == offered.currency,
+  defp ensure_terms_as_offered(%SubscriptionType{} = type, %SubscriptionType{} = offered) do
+    terms = &{&1.currency, &1.interval, &1.interval_count}
+
+    if Decimal.equal?(type.price, offered.price) and terms.(type) == terms.(offered),
       do: :ok,
       else: {:error, :subscription_type_price_changed}
   end

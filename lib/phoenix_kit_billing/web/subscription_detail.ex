@@ -155,11 +155,6 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
     )
   end
 
-  # The type as the modal shows it: the list was read when the page was opened.
-  defp offered_type(socket, type_uuid) do
-    Enum.find(socket.assigns.subscription_types, &(to_string(&1.uuid) == to_string(type_uuid)))
-  end
-
   # A refusal means the page is behind: read the subscription and the types again. The
   # modal stays for another choice or another confirmation, unless this subscription
   # takes none.
@@ -337,13 +332,18 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
       socket.assigns
 
     if new_type_uuid && to_string(new_type_uuid) != to_string(subscription.subscription_type_uuid) do
-      opts = [
-        only_if: &plan_changeable?/1,
-        with_previous: true,
-        offered: offered_type(socket, new_type_uuid)
-      ]
+      opts = [only_if: &plan_changeable?/1, with_previous: true]
 
-      case Billing.change_subscription_type(subscription, new_type_uuid, opts) do
+      result =
+        with {:ok, offered} <- offered_type(socket.assigns.subscription_types, new_type_uuid) do
+          Billing.change_subscription_type(
+            subscription,
+            new_type_uuid,
+            [offered: offered] ++ opts
+          )
+        end
+
+      case result do
         {:ok, updated_subscription, previous} ->
           log_subscription(
             socket,
