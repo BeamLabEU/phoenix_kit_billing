@@ -100,7 +100,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   require Logger
 
   # Longer than any period sold, and short enough that a date can take it.
-  @max_interval_count 3650
+  @max_interval_count SubscriptionType.max_interval_count()
   @default_grace_days 3
   # A century.
   @max_grace_days 36_500

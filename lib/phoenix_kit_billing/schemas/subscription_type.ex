@@ -65,6 +65,12 @@ defmodule PhoenixKitBilling.SubscriptionType do
     timestamps(type: :utc_datetime)
   end
 
+  # A date can take it: longer than any period sold, ten years of days.
+  @max_interval_count 3650
+
+  @doc "The largest `interval_count` a type can be given."
+  def max_interval_count, do: @max_interval_count
+
   @doc "The billing intervals a type can have."
   def intervals, do: @intervals
 
@@ -99,7 +105,10 @@ defmodule PhoenixKitBilling.SubscriptionType do
     |> validate_required([:name, :slug, :price])
     |> validate_inclusion(:interval, @intervals)
     |> validate_number(:price, greater_than_or_equal_to: 0)
-    |> validate_number(:interval_count, greater_than: 0)
+    |> validate_number(:interval_count,
+      greater_than: 0,
+      less_than_or_equal_to: @max_interval_count
+    )
     |> validate_number(:trial_days, greater_than_or_equal_to: 0)
     |> validate_length(:slug, min: 1, max: 50)
     |> validate_length(:currency, is: 3)

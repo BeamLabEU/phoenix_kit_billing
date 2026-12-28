@@ -1,0 +1,107 @@
+defmodule PhoenixKitBilling.SubscriptionWriteErrorsTest do
+  @moduledoc """
+  A write the database refuses inside a transaction comes back as the changeset
+  that says why, not as `{:error, :rollback}`; and the bound on a type's interval
+  count.
+  """
+
+  use PhoenixKitBilling.DataCase, async: false
+
+  alias PhoenixKitBilling, as: Billing
+  alias PhoenixKitBilling.SubscriptionType
+  alias PhoenixKitBilling.Test.Repo
+
+  defp type!(attrs \\ %{}) do
+    {:ok, type} =
+      Billing.create_subscription_type(
+        Map.merge(
+          %{
+            name: "Plan",
+            slug: "plan-#{System.unique_integer([:positive])}",
+            price: Decimal.new("5.00"),
+            currency: "EUR"
+          },
+          attrs
+        )
+      )
+
+    type
+  end
+
+  test "editing a type to another's slug says so at the slug" do
+    taken = type!()
+    type = type!()
+
+    assert {:error, %Ecto.Changeset{} = changeset} =
+             Billing.update_subscription_type(type, %{slug: taken.slug})
+
+    assert "has already been taken" in errors_on(changeset).slug
+    assert Repo.get!(SubscriptionType, type.uuid).slug == type.slug
+  end
+
+  # A trial, so that nothing is charged and no payment method is needed.
+  test "a sign-up for a user who does not exist returns the changeset" do
+    type = type!()
+
+    assert {:error, %Ecto.Changeset{} = changeset} =
+             Billing.create_subscription(UUIDv7.generate(), %{
+               subscription_type_uuid: type.uuid,
+               trial_days: 14
+             })
+
+    assert errors_on(changeset).user_uuid != []
+  end
+
+  test "so does one with a billing profile that does not exist" do
+    type = type!()
+
+    assert {:error, %Ecto.Changeset{} = changeset} =
+             Billing.create_subscription(fixture_user().uuid, %{
+               subscription_type_uuid: type.uuid,
+               billing_profile_uuid: UUIDv7.generate(),
+               trial_days: 14
+             })
+
+    assert errors_on(changeset).billing_profile_uuid != []
+  end
+
+  test "a payment method that does not exist is refused before the write" do
+    type = type!()
+
+    assert {:error, :payment_method_not_usable} =
+             Billing.create_subscription(fixture_user().uuid, %{
+               subscription_type_uuid: type.uuid,
+               payment_method_uuid: UUIDv7.generate(),
+               trial_days: 14
+             })
+  end
+
+  describe "a type's interval count" do
+    test "is bounded, like the length an invoice records" do
+      for count <- [3650, 3651] do
+        changeset =
+          SubscriptionType.changeset(%SubscriptionType{}, %{
+            name: "Plan",
+            slug: "plan",
+            price: Decimal.new("5.00"),
+            interval_count: count
+          })
+
+        assert changeset.valid? == (count == 3650)
+      end
+    end
+
+    test "stored over the bound does not stop the other fields being edited" do
+      type = type!() |> Ecto.Changeset.change(interval_count: 5000) |> Repo.update!()
+
+      assert {:ok, updated} =
+               Billing.update_subscription_type(type, %{
+                 "name" => "Renamed",
+                 "interval_count" => "5000"
+               })
+
+      assert updated.name == "Renamed"
+      assert updated.interval_count == 5000
+    end
+  end
+end

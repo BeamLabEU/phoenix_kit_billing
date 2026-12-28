@@ -7773,7 +7773,9 @@ defmodule PhoenixKitBilling do
 
     %Subscription{}
     |> Subscription.changeset(subscription_attrs)
-    |> repo().insert()
+    # A savepoint: a refused write leaves the caller's transaction usable, so the
+    # changeset comes back as a value.
+    |> repo().insert(mode: :savepoint)
   end
 
   # A trial's period is the trial. A first charge starts from a period of no length,
@@ -8238,7 +8240,9 @@ defmodule PhoenixKitBilling do
     unwrap_transaction(fn ->
       with {:ok, stored} <- lock_subscription_type(uuid, "FOR UPDATE"),
            :ok <- ensure_interval_free(changeset, stored) do
-        repo().update(changeset)
+        # A savepoint: a taken slug leaves this transaction usable, so the
+        # changeset comes back as a value.
+        repo().update(changeset, mode: :savepoint)
       end
     end)
   end
