@@ -116,6 +116,16 @@ defmodule PhoenixKitBilling.Web.TaxRateSettingLvsTest do
       assert Settings.get_setting(@rate) == "24.555"
     end
 
+    test "writes a rate stored with a comma or a percent sign back as a number",
+         %{conn: conn} do
+      for {stored, shown} <- [{"24,5", "24,5"}, {"24.5%", "24.5"}] do
+        Settings.update_setting(@rate, stored)
+
+        assert submit_rate(conn, shown) =~ "General settings saved"
+        assert Settings.get_setting(@rate) == "24.5"
+      end
+    end
+
     test "keeps the field's error when another field refuses the save", %{conn: conn} do
       Settings.update_setting(@rate, "abc")
       {:ok, view, _html} = live(conn, @settings_path)

@@ -290,16 +290,28 @@ defmodule PhoenixKitBilling.Web.Settings do
 
   defp normalize_tax_rate(rate), do: {:ok, rate}
 
-  # The rate goes with the whole general form, so one left as it is stored is neither
-  # judged nor written again: a stored third decimal place, which core's organization
-  # page can write too, must not stop a prefix from being saved.
+  # The rate goes with the whole general form, so a stored third decimal place, which
+  # core's organization page can write too, must not stop a prefix from being saved:
+  # it is left unwritten when what was typed equals it. Read past the cache, which is
+  # each node's own and can hold what another node has since changed.
   defp tax_rate_to_save(typed) do
+    case normalize_tax_rate(typed) do
+      {:error, :too_precise} = refused ->
+        if left_as_stored?(typed), do: {:ok, :unchanged}, else: refused
+
+      other ->
+        other
+    end
+  end
+
+  defp left_as_stored?(typed) do
+    stored = Settings.get_setting("billing_default_tax_rate", "0")
+
     with {:ok, typed_percent} <- TaxRate.parse(typed),
-         {:ok, stored_percent} <- TaxRate.parse_stored(TaxRate.stored()),
-         true <- Decimal.equal?(typed_percent, stored_percent) do
-      {:ok, :unchanged}
+         {:ok, stored_percent} <- TaxRate.parse_stored(stored) do
+      Decimal.equal?(typed_percent, stored_percent)
     else
-      _ -> normalize_tax_rate(typed)
+      _ -> false
     end
   end
 

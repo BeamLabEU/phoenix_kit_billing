@@ -412,7 +412,8 @@
               <% end %>
             </div>
 
-            <%= if @live_action != :edit && @enable_trial && @trial_days != "" do %>
+            <%= if @live_action != :edit && @enable_trial &&
+                  !trial_days_error(@subscription_types, @selected_subscription_type_uuid, @trial_days) do %>
               <div class="divider my-2"></div>
               <div class="space-y-1">
                 <div class="text-sm text-base-content/60">{gettext("Trial Period")}</div>
@@ -456,7 +457,8 @@
                   </div>
                 <% end %>
               <% else %>
-                <%= if @enable_trial && @trial_days != "" do %>
+                <%= if @enable_trial &&
+                      !trial_days_error(@subscription_types, @selected_subscription_type_uuid, @trial_days) do %>
                   <div class="badge badge-info">{gettext("Trialing")}</div>
                 <% else %>
                   <div class="badge badge-success">{gettext("Active")}</div>
