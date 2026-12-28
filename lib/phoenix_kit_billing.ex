@@ -7963,10 +7963,15 @@ defmodule PhoenixKitBilling do
   Updates a subscription with the given attributes.
 
   Useful for administrative adjustments such as extending the billing
-  period or correcting plan details. Status/lifecycle fields are *not*
+  period or changing the payment method. Status/lifecycle fields are *not*
   updatable here — use the dedicated `cancel_subscription/1`,
   `pause_subscription/1`, and `resume_subscription/1` functions instead,
   so their broadcasts and bookkeeping always fire.
+
+  To move a subscription to another type, use `change_subscription_type/3`. This
+  function writes `subscription_type_uuid`, `price` and `currency` as given: the
+  type is not looked at, its row is not locked, and an open invoice that records no
+  billing length does not hold the change back.
   """
   def update_subscription(%Subscription{} = subscription, attrs) do
     with :ok <- ensure_payment_method_usable(subscription.user_uuid, attrs) do
