@@ -143,7 +143,7 @@ defmodule PhoenixKitBilling.Web.BillingProfiles do
         "type" => socket.assigns.type_filter,
         "page" => page
       }
-      |> Enum.reject(fn {k, v} -> v == "" or v == "all" or (k == "page" and v == "1") end)
+      |> Enum.reject(fn {k, v} -> v == "" or v == "all" or (k == "page" and v == 1) end)
       |> URI.encode_query()
 
     path =

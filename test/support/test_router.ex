@@ -98,6 +98,9 @@ defmodule PhoenixKitBilling.Test.Router do
       on_mount: {PhoenixKitBilling.Test.Hooks, :assign_scope} do
       live("/orders", Orders, :index, as: :billing_orders_unprefixed)
       live("/invoices", Invoices, :index, as: :billing_invoices_unprefixed)
+      live("/transactions", Transactions, :index, as: :billing_transactions_unprefixed)
+      live("/subscriptions", Subscriptions, :index, as: :billing_subscriptions_unprefixed)
+      live("/profiles", BillingProfiles, :index, as: :billing_profiles_unprefixed)
     end
   end
 

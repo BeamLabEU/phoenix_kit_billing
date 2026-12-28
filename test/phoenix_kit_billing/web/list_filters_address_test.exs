@@ -56,10 +56,11 @@ defmodule PhoenixKitBilling.Web.ListFiltersAddressTest do
   for {list, event, params} <- @events do
     test "#{list} takes #{event} with #{inspect(Map.keys(params))} that is no text",
          %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/en/admin/billing/#{unquote(list)}")
+      {:ok, view, _html} = live(conn, "/admin/billing/#{unquote(list)}")
 
       render_hook(view, unquote(event), unquote(Macro.escape(params)))
 
+      assert_patch(view)
       assert render(view) =~ "<form"
     end
   end
