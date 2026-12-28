@@ -115,9 +115,12 @@ defmodule PhoenixKitBilling.Errors do
           | :request_failed
           | :requires_action
           | :signature_mismatch
+          | :subscription_not_changeable
           | :subscription_not_pausable
           | :subscription_not_resumable
+          | :subscription_type_inactive
           | :subscription_type_not_found
+          | :subscription_type_price_changed
           | :timestamp_too_old
           | :transaction_not_found
           | {:charged_not_recorded, term()}
@@ -314,13 +317,26 @@ defmodule PhoenixKitBilling.Errors do
 
   def message(:signature_mismatch), do: gettext("The webhook signature does not match.")
 
+  def message(:subscription_not_changeable),
+    do: gettext("This subscription's plan cannot be changed in its current state.")
+
   def message(:subscription_not_pausable),
     do: gettext("Only an active or trialing subscription can be paused.")
 
   def message(:subscription_not_resumable),
     do: gettext("Only a paused subscription or a pending cancellation can be resumed.")
 
+  def message(:subscription_type_inactive),
+    do: gettext("This subscription type is no longer offered.")
+
   def message(:subscription_type_not_found), do: gettext("Subscription type not found.")
+
+  def message(:subscription_type_price_changed) do
+    gettext(
+      "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
+    )
+  end
+
   def message(:timestamp_too_old), do: gettext("The webhook timestamp is too old.")
   def message(:transaction_not_found), do: gettext("Transaction not found.")
   def message(:unknown_event), do: gettext("The webhook event type is not recognized.")

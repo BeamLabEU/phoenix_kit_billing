@@ -7982,31 +7982,119 @@ defmodule PhoenixKitBilling do
   Changes a subscription's type.
 
   The subscription takes the new plan's price, name and currency, and pays them from
-  its next period: an invoice already made for this one keeps its amount.
+  its next period: an invoice already made for this one keeps its amount, and the
+  period itself does not move.
 
-  Returns `{:ok, subscription}`, `{:error, :subscription_type_not_found}` or
-  `{:error, changeset}`.
+  Decides on the stored row, under its lock, so a struct read before another change
+  cannot leave a part of the old plan behind. A cancelled subscription and a plan
+  that is not active are refused.
+
+  ## Options
+
+  - `:only_if` - a further condition on the stored subscription, for a caller that
+    offers the change in fewer states.
+  - `:with_previous` - `true` returns `{:ok, subscription, previous}`, `previous`
+    being the row as it was before the change, for an audit trail.
+  - `:offered` - the type as the caller showed it. If its price, currency or billing
+    interval has changed since, nothing is written.
+  - `:payment_method_uuid` - the payment method to set in the same write, so that
+    the two never change one without the other. `nil` clears it.
+
+  Returns `{:ok, subscription}`, `{:error, :subscription_type_not_found}`,
+  `{:error, :subscription_type_inactive}`, `{:error, :subscription_type_price_changed}`,
+  `{:error, :subscription_not_changeable}`, `{:error, :payment_method_not_usable}`,
+  `{:error, :not_found}` or `{:error, changeset}`.
   """
-  def change_subscription_type(%Subscription{} = subscription, new_type_uuid, _opts \\ []) do
-    old_type_uuid = subscription.subscription_type_uuid
+  def change_subscription_type(%Subscription{} = subscription, new_type_uuid, opts \\ []) do
+    payment = opts |> Keyword.take([:payment_method_uuid]) |> Map.new()
 
-    with {:ok, type} <-
-           new_type_uuid |> resolve_subscription_type_uuid() |> get_subscription_type(),
-         {:ok, updated_subscription} <-
-           subscription
-           |> Ecto.Changeset.change(
-             type
-             |> plan_snapshot()
-             |> Map.put(:subscription_type_uuid, type.uuid)
-           )
-           |> repo().update() do
+    with {:ok, {updated, previous}} <- write_plan(subscription, new_type_uuid, payment, opts) do
       Events.broadcast_subscription_type_changed(
-        updated_subscription,
-        old_type_uuid,
+        updated,
+        previous.subscription_type_uuid,
         new_type_uuid
       )
 
-      {:ok, updated_subscription}
+      if opts[:with_previous], do: {:ok, updated, previous}, else: {:ok, updated}
+    end
+  end
+
+  # The lock also waits out a renewal that is charging this subscription. The type and
+  # the payment method are read after it: either may have changed during the wait.
+  defp write_plan(%Subscription{uuid: uuid} = subscription, new_type_uuid, payment, opts) do
+    only_if = Keyword.get(opts, :only_if, fn _stored -> true end)
+
+    unwrap_transaction(fn ->
+      stored = Subscription |> where([s], s.uuid == ^uuid) |> lock("FOR UPDATE") |> repo().one()
+
+      cond do
+        is_nil(stored) ->
+          {:error, :not_found}
+
+        Subscription.cancelled?(stored) or not only_if.(stored) ->
+          {:error, :subscription_not_changeable}
+
+        true ->
+          with :ok <- ensure_payment_method_usable(stored.user_uuid, payment),
+               {:ok, type} <-
+                 new_type_uuid |> resolve_subscription_type_uuid() |> get_subscription_type(),
+               :ok <- ensure_plan_offered(type),
+               :ok <- ensure_terms_as_offered(type, opts[:offered]),
+               {:ok, updated} <- put_plan(stored, subscription, type, payment) do
+            {:ok, {updated, stored}}
+          end
+      end
+    end)
+  end
+
+  defp ensure_plan_offered(%SubscriptionType{active: false}),
+    do: {:error, :subscription_type_inactive}
+
+  defp ensure_plan_offered(%SubscriptionType{}), do: :ok
+
+  defp ensure_terms_as_offered(_type, nil), do: :ok
+
+  defp ensure_terms_as_offered(%SubscriptionType{} = type, %SubscriptionType{} = offered) do
+    terms = &{&1.currency, &1.interval, &1.interval_count}
+
+    if Decimal.equal?(type.price, offered.price) and terms.(type) == terms.(offered),
+      do: :ok,
+      else: {:error, :subscription_type_price_changed}
+  end
+
+  defp put_plan(stored, caller, type, payment) do
+    changes =
+      type
+      |> plan_snapshot()
+      |> Map.put(:subscription_type_uuid, type.uuid)
+      |> Map.merge(payment)
+
+    result =
+      stored
+      |> with_loaded_associations(caller, type)
+      |> Ecto.Changeset.change(changes)
+      |> repo().update()
+
+    # Ecto drops a preloaded method that no longer matches the new uuid, so whether to
+    # load the new one is read from what the caller had.
+    with {:ok, updated} <- result do
+      if Map.has_key?(payment, :payment_method_uuid) and
+           Ecto.assoc_loaded?(caller.payment_method),
+         do: {:ok, repo().preload(updated, :payment_method, force: true)},
+         else: {:ok, updated}
+    end
+  end
+
+  # What the caller had preloaded stays preloaded, with the new plan in place of the
+  # old one.
+  defp with_loaded_associations(stored, caller, type) do
+    loaded =
+      Subscription.__schema__(:associations)
+      |> Enum.reduce(stored, &carry_association(&1, &2, caller))
+
+    case loaded.subscription_type do
+      %SubscriptionType{} -> %{loaded | subscription_type: type}
+      _ -> loaded
     end
   end
 

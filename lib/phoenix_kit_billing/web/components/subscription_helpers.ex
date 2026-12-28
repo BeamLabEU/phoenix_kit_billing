@@ -16,6 +16,36 @@ defmodule PhoenixKitBilling.Web.Components.SubscriptionHelpers do
   def subscription_name(_subscription), do: gettext("Subscription")
 
   @doc """
+  What the activity log keeps about a plan change: the plan and the price before
+  and after.
+  """
+  def plan_change_metadata(previous, changed) do
+    %{
+      "previous_subscription_type_uuid" => previous.subscription_type_uuid,
+      "previous_price" => to_string(previous.price),
+      "previous_currency" => previous.currency,
+      "subscription_type_uuid" => changed.subscription_type_uuid,
+      "price" => to_string(changed.price),
+      "currency" => changed.currency
+    }
+  end
+
+  @doc """
+  The type with `uuid` as the page lists it, to hand to
+  `PhoenixKitBilling.change_subscription_type/3` as `:offered`. A type that is not on
+  the list was never shown with its terms, so it is refused.
+  """
+  def offered_type(_types, uuid) when uuid in [nil, ""],
+    do: {:error, :subscription_type_not_found}
+
+  def offered_type(types, uuid) do
+    case Enum.find(types, &(to_string(&1.uuid) == to_string(uuid))) do
+      nil -> {:error, :subscription_type_inactive}
+      type -> {:ok, type}
+    end
+  end
+
+  @doc """
   Returns the daisyUI badge class for a subscription status.
   """
   def status_badge_class(status) do

@@ -108,7 +108,10 @@ defmodule PhoenixKitBilling.SubscriptionPricingTest do
 
   defp customer do
     user = fixture_user()
+    {user, payment_method!(user)}
+  end
 
+  defp payment_method!(user) do
     {:ok, method} =
       %PaymentMethod{}
       |> PaymentMethod.changeset(%{
@@ -120,7 +123,7 @@ defmodule PhoenixKitBilling.SubscriptionPricingTest do
       })
       |> Repo.insert()
 
-    {user, method}
+    method
   end
 
   defp signup(user, method, type, attrs \\ %{}) do
@@ -543,6 +546,191 @@ defmodule PhoenixKitBilling.SubscriptionPricingTest do
                )
 
       assert Decimal.equal?(Repo.get!(Invoice, open.uuid).total, "5.00")
+    end
+  end
+
+  describe "change_subscription_type/3 on a subscription that moved since it was read" do
+    setup do
+      {user, method} = customer()
+      current = plan()
+      subscription = running!(user, method, current)
+
+      %{subscription: subscription, current: current}
+    end
+
+    test "writes the chosen plan's price and currency over what the row holds now", %{
+      subscription: stale
+    } do
+      elsewhere = plan(%{name: "Elsewhere", price: Decimal.new("20.00"), currency: "USD"})
+      assert {:ok, _} = Billing.change_subscription_type(stale, elsewhere.uuid)
+
+      # Priced and denominated as the struct still is, so a change computed against
+      # the struct would write neither.
+      chosen = plan(%{name: "Chosen"})
+
+      assert {:ok, _} = Billing.change_subscription_type(stale, chosen.uuid)
+
+      stored = reload(stale)
+      assert stored.subscription_type_uuid == chosen.uuid
+      assert stored.plan_name == "Chosen"
+      assert Decimal.equal?(stored.price, "5.00")
+      assert stored.currency == "EUR"
+    end
+
+    test "says what the row held, and the preload is the new plan", %{
+      subscription: stale,
+      current: current
+    } do
+      stale = Repo.preload(stale, :subscription_type)
+      bigger = plan(%{price: Decimal.new("20.00")})
+
+      assert {:ok, moved, previous} =
+               Billing.change_subscription_type(stale, bigger.uuid, with_previous: true)
+
+      assert previous.subscription_type_uuid == current.uuid
+      assert Decimal.equal?(previous.price, "5.00")
+      assert moved.subscription_type.uuid == bigger.uuid
+    end
+
+    test "keeps the period as it is", %{subscription: subscription} do
+      before = reload(subscription)
+      yearly = plan(%{price: Decimal.new("50.00"), interval: "year"})
+
+      assert {:ok, _} = Billing.change_subscription_type(subscription, yearly.uuid)
+
+      stored = reload(subscription)
+      assert stored.current_period_start == before.current_period_start
+      assert stored.current_period_end == before.current_period_end
+    end
+
+    test "refuses one that has been cancelled", %{subscription: stale, current: current} do
+      {:ok, _} = Billing.cancel_subscription(stale, immediately: true)
+
+      assert {:error, :subscription_not_changeable} =
+               Billing.change_subscription_type(stale, plan().uuid)
+
+      assert reload(stale).subscription_type_uuid == current.uuid
+    end
+
+    test "refuses a plan that is no longer offered", %{subscription: stale, current: current} do
+      retired = plan(%{active: false})
+
+      assert {:error, :subscription_type_inactive} =
+               Billing.change_subscription_type(stale, retired.uuid)
+
+      assert reload(stale).subscription_type_uuid == current.uuid
+    end
+
+    test "asks the caller's condition of the stored row", %{subscription: stale} do
+      {:ok, _} = Billing.pause_subscription(stale)
+
+      assert {:error, :subscription_not_changeable} =
+               Billing.change_subscription_type(stale, plan().uuid,
+                 only_if: &(&1.status == "active")
+               )
+    end
+  end
+
+  describe "change_subscription_type/3 against what the caller showed" do
+    setup do
+      {user, method} = customer()
+      current = plan()
+      subscription = running!(user, method, current)
+
+      %{user: user, method: method, subscription: subscription, current: current}
+    end
+
+    for {what, edit} <- [
+          {"price", quote(do: %{price: Decimal.new("12.00")})},
+          {"currency", quote(do: %{currency: "USD"})},
+          {"billing interval", quote(do: %{interval: "year"})},
+          {"interval count", quote(do: %{interval_count: 3})}
+        ] do
+      test "writes nothing when the type's #{what} changed since", context do
+        offered = plan(%{name: "Shown", price: Decimal.new("10.00")})
+        {:ok, _} = Billing.update_subscription_type(offered, unquote(edit))
+
+        assert {:error, :subscription_type_price_changed} =
+                 Billing.change_subscription_type(context.subscription, offered.uuid,
+                   offered: offered
+                 )
+
+        assert reload(context.subscription).subscription_type_uuid == context.current.uuid
+      end
+    end
+
+    test "takes a type whose price is as shown", %{subscription: subscription} do
+      offered = plan(%{price: Decimal.new("10.00")})
+
+      assert {:ok, moved} =
+               Billing.change_subscription_type(subscription, offered.uuid, offered: offered)
+
+      assert Decimal.equal?(moved.price, "10.00")
+    end
+
+    test "sets the payment method with the type, in one write", context do
+      second = payment_method!(context.user)
+      bigger = plan(%{price: Decimal.new("20.00")})
+      subscription = Repo.preload(context.subscription, :payment_method)
+
+      assert {:ok, moved} =
+               Billing.change_subscription_type(subscription, bigger.uuid,
+                 payment_method_uuid: second.uuid
+               )
+
+      assert moved.payment_method_uuid == second.uuid
+      assert moved.payment_method.uuid == second.uuid
+      assert reload(subscription).subscription_type_uuid == bigger.uuid
+    end
+
+    test "changes nothing when the payment method cannot be used", context do
+      {other_user, _} = customer()
+      foreign = payment_method!(other_user)
+
+      assert {:error, :payment_method_not_usable} =
+               Billing.change_subscription_type(context.subscription, plan().uuid,
+                 payment_method_uuid: foreign.uuid
+               )
+
+      stored = reload(context.subscription)
+      assert stored.subscription_type_uuid == context.current.uuid
+      assert stored.payment_method_uuid == context.method.uuid
+    end
+
+    # A charge holds the subscription's row for as long as the provider takes, and
+    # the type can be edited or withdrawn meanwhile.
+    test "reads the type and the payment method once it has the subscription's row", %{
+      subscription: subscription,
+      user: user
+    } do
+      second = payment_method!(user)
+      bigger = plan(%{price: Decimal.new("20.00")})
+      test_pid = self()
+      ref = make_ref()
+
+      :telemetry.attach(
+        ref,
+        [:phoenix_kit_billing, :test, :repo, :query],
+        fn _event, _measurements, %{query: query}, _config ->
+          cond do
+            query =~ "FOR UPDATE" -> send(test_pid, {ref, :lock})
+            query =~ ~s(FROM "phoenix_kit_subscription_types") -> send(test_pid, {ref, :type})
+            query =~ ~s(FROM "phoenix_kit_payment_methods") -> send(test_pid, {ref, :method})
+            true -> :ok
+          end
+        end,
+        nil
+      )
+
+      {:ok, _} =
+        Billing.change_subscription_type(subscription, bigger.uuid,
+          payment_method_uuid: second.uuid
+        )
+
+      :telemetry.detach(ref)
+
+      assert_received {^ref, first}
+      assert first == :lock
     end
   end
 

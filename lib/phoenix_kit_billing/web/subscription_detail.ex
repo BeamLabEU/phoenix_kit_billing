@@ -155,7 +155,36 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
     )
   end
 
+  # A refusal means the page is behind: read the subscription and the types again. The
+  # modal stays for another choice or another confirmation, unless this subscription
+  # takes none.
+  defp after_refused_change(socket, reason) do
+    case reload_subscription(socket.assigns.subscription.uuid) do
+      nil ->
+        push_navigate(socket, to: Routes.path("/admin/billing/subscriptions"))
+
+      subscription ->
+        types = Billing.list_subscription_types(active_only: true)
+        selected = socket.assigns.selected_new_subscription_type_uuid
+        listed? = Enum.any?(types, &(to_string(&1.uuid) == to_string(selected)))
+
+        socket
+        |> assign_subscription(subscription)
+        |> assign(:subscription_types, types)
+        |> assign(:selected_new_subscription_type_uuid, if(listed?, do: selected))
+        |> assign(
+          :show_change_subscription_type_modal,
+          reason != :subscription_not_changeable
+        )
+    end
+  end
+
   # Helper functions for template
+
+  @doc false
+  # Where this page offers a plan change. Asked again of the stored row on confirm.
+  def plan_changeable?(%Subscription{status: status, cancel_at_period_end: cancelling}),
+    do: status in ["active", "trialing"] and cancelling != true
 
   def days_until_renewal(%Subscription{current_period_end: nil}), do: nil
 
@@ -303,13 +332,24 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
       socket.assigns
 
     if new_type_uuid && to_string(new_type_uuid) != to_string(subscription.subscription_type_uuid) do
-      case Billing.change_subscription_type(subscription, new_type_uuid) do
-        {:ok, updated_subscription} ->
+      opts = [only_if: &plan_changeable?/1, with_previous: true]
+
+      result =
+        with {:ok, offered} <- offered_type(socket.assigns.subscription_types, new_type_uuid) do
+          Billing.change_subscription_type(
+            subscription,
+            new_type_uuid,
+            [offered: offered] ++ opts
+          )
+        end
+
+      case result do
+        {:ok, updated_subscription, previous} ->
           log_subscription(
             socket,
             "billing.subscription_type_changed",
             updated_subscription,
-            %{"subscription_type_uuid" => updated_subscription.subscription_type_uuid}
+            plan_change_metadata(previous, updated_subscription)
           )
 
           {:noreply,
@@ -320,8 +360,9 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
         {:error, reason} ->
           {:noreply,
-           put_flash(
-             socket,
+           socket
+           |> after_refused_change(reason)
+           |> put_flash(
              :error,
              gettext("Failed to change subscription type: %{reason}",
                reason: Errors.message(reason)

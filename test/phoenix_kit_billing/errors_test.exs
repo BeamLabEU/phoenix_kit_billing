@@ -457,6 +457,27 @@ defmodule PhoenixKitBilling.ErrorsTest do
   end
 
   describe "message/1 for a subscription" do
+    test ":subscription_not_changeable",
+      do:
+        assert(
+          Errors.message(:subscription_not_changeable) ==
+            "This subscription's plan cannot be changed in its current state."
+        )
+
+    test ":subscription_type_price_changed",
+      do:
+        assert(
+          Errors.message(:subscription_type_price_changed) =~
+            "have changed since the page was opened"
+        )
+
+    test ":subscription_type_inactive",
+      do:
+        assert(
+          Errors.message(:subscription_type_inactive) ==
+            "This subscription type is no longer offered."
+        )
+
     test ":subscription_not_pausable",
       do:
         assert(
