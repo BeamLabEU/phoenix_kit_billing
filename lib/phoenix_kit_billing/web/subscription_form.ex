@@ -474,12 +474,19 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
     # /stale client event could submit any UUID) and keeps the type change
     # from committing when the payment-method change would fail.
     with :ok <- validate_payment_method_change(subscription, changes),
-         {:ok, sub} <- maybe_change_type(subscription, changes),
+         {:ok, sub, previous} <- maybe_change_type(subscription, changes),
          {:ok, sub} <- maybe_change_payment_method(sub, changes) do
-      log_subscription(socket, "billing.subscription_updated", sub, %{
-        "subscription_type_uuid" => sub.subscription_type_uuid,
-        "payment_method_uuid" => sub.payment_method_uuid
-      })
+      plan_change = if previous, do: plan_change_metadata(previous, sub), else: %{}
+
+      log_subscription(
+        socket,
+        "billing.subscription_updated",
+        sub,
+        Map.merge(plan_change, %{
+          "subscription_type_uuid" => sub.subscription_type_uuid,
+          "payment_method_uuid" => sub.payment_method_uuid
+        })
+      )
 
       {:noreply,
        socket
@@ -497,10 +504,10 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
   end
 
   defp maybe_change_type(subscription, %{type_changed?: true, new_type_uuid: new_type_uuid}) do
-    Billing.change_subscription_type(subscription, new_type_uuid)
+    Billing.change_subscription_type(subscription, new_type_uuid, with_previous: true)
   end
 
-  defp maybe_change_type(subscription, _changes), do: {:ok, subscription}
+  defp maybe_change_type(subscription, _changes), do: {:ok, subscription, nil}
 
   defp maybe_change_payment_method(subscription, %{pm_changed?: true, new_pm_uuid: new_pm_uuid}) do
     Billing.update_subscription(subscription, %{payment_method_uuid: normalize_uuid(new_pm_uuid)})

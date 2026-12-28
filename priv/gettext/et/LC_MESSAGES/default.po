@@ -2291,11 +2291,6 @@ msgstr "Telefon"
 msgid "Plan"
 msgstr "Pakett"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:374
-#, elixir-autogen, elixir-format
-msgid "Plan change takes effect immediately. The billing period will be adjusted."
-msgstr "Paketi muutus jõustub kohe. Arveldusperiood kohandatakse vastavalt."
-
 #: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:32
 #, elixir-autogen, elixir-format
 msgid "Please log in to manage billing profiles"
@@ -6216,3 +6211,12 @@ msgstr "Makse laekus pärast tühistamist - tagastage see maksevahendaja juures"
 #, elixir-autogen, elixir-format
 msgid "amount not reported by the provider - check the charge (invoice balance: %{amount} %{currency})"
 msgstr "summa pole pakkuja poolt esitatud – kontrollige tasumist (arve jääk: %{amount} %{currency})"
+
+msgid "The new plan takes effect immediately and its price is charged from the next period. The end of the current period does not change."
+msgstr "Uus pakett hakkab kohe kehtima ja selle hind võetakse alates järgmisest perioodist. Praeguse perioodi lõpp ei muutu."
+
+msgid "This subscription's plan cannot be changed in its current state."
+msgstr "Selle tellimuse paketti ei saa praeguses olekus muuta."
+
+msgid "This subscription type is no longer offered."
+msgstr "Seda tellimuse tüüpi enam ei pakuta."

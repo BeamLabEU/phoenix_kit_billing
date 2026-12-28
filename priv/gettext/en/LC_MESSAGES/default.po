@@ -2290,11 +2290,6 @@ msgstr "Phone"
 msgid "Plan"
 msgstr "Plan"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:374
-#, elixir-autogen, elixir-format
-msgid "Plan change takes effect immediately. The billing period will be adjusted."
-msgstr "Plan change takes effect immediately. The billing period will be adjusted."
-
 #: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:32
 #, elixir-autogen, elixir-format
 msgid "Please log in to manage billing profiles"
@@ -6215,3 +6210,12 @@ msgstr "Payment received after void - refund it at the payment provider"
 #, elixir-autogen, elixir-format
 msgid "amount not reported by the provider - check the charge (invoice balance: %{amount} %{currency})"
 msgstr "amount not reported by the provider - check the charge (invoice balance: %{amount} %{currency})"
+
+msgid "The new plan takes effect immediately and its price is charged from the next period. The end of the current period does not change."
+msgstr ""
+
+msgid "This subscription's plan cannot be changed in its current state."
+msgstr ""
+
+msgid "This subscription type is no longer offered."
+msgstr ""

@@ -2291,11 +2291,6 @@ msgstr "Téléphone"
 msgid "Plan"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:374
-#, elixir-autogen, elixir-format
-msgid "Plan change takes effect immediately. The billing period will be adjusted."
-msgstr ""
-
 #: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:32
 #, elixir-autogen, elixir-format
 msgid "Please log in to manage billing profiles"
@@ -6074,3 +6069,12 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "amount not reported by the provider - check the charge (invoice balance: %{amount} %{currency})"
 msgstr ""
+
+msgid "The new plan takes effect immediately and its price is charged from the next period. The end of the current period does not change."
+msgstr "La nouvelle formule s’applique immédiatement et son prix est facturé à partir de la période suivante. La fin de la période en cours ne change pas."
+
+msgid "This subscription's plan cannot be changed in its current state."
+msgstr "La formule de cet abonnement ne peut pas être modifiée dans son état actuel."
+
+msgid "This subscription type is no longer offered."
+msgstr "Ce type d’abonnement n’est plus proposé."

@@ -46,6 +46,76 @@ defmodule PhoenixKitBilling.Web.SubscriptionChangeTypeTest do
     %{view: view, subscription: subscription, other: other, chosen: chosen}
   end
 
+  defp choose_and_confirm(view, type) do
+    view |> element(@select) |> render_change(%{"subscription_type_uuid" => type.uuid})
+    view |> element(@confirm) |> render_click()
+  end
+
+  test "the modal says the period stays where it is", %{view: view} do
+    assert render(view) =~
+             "its price is charged from the next period. The end of the current period does not change."
+
+    refute render(view) =~ "The billing period will be adjusted"
+  end
+
+  test "the change is logged with the plan and price before and after", %{
+    view: view,
+    subscription: subscription,
+    chosen: chosen
+  } do
+    choose_and_confirm(view, chosen)
+
+    assert_activity_logged("billing.subscription_type_changed",
+      resource_uuid: subscription.uuid,
+      metadata_has: %{
+        "previous_subscription_type_uuid" => subscription.subscription_type_uuid,
+        "previous_price" => "5.00",
+        "previous_currency" => "EUR",
+        "subscription_type_uuid" => chosen.uuid,
+        "price" => "9.00",
+        "currency" => "EUR"
+      }
+    )
+  end
+
+  for {what, change} <- [
+        {"paused", quote(do: [status: "paused"])},
+        {"set to cancel", quote(do: [cancel_at_period_end: true])},
+        {"cancelled", quote(do: [status: "cancelled"])}
+      ] do
+    test "a subscription #{what} since the page was opened keeps its plan", %{
+      view: view,
+      subscription: subscription,
+      chosen: chosen
+    } do
+      subscription |> Ecto.Changeset.change(unquote(change)) |> Repo.update!()
+
+      html = choose_and_confirm(view, chosen)
+
+      assert html =~ "plan cannot be changed in its current state"
+
+      assert Repo.get!(Subscription, subscription.uuid).subscription_type_uuid ==
+               subscription.subscription_type_uuid
+
+      refute_activity_logged("billing.subscription_type_changed")
+    end
+  end
+
+  test "a plan withdrawn since the page was opened is not taken", %{
+    view: view,
+    subscription: subscription,
+    chosen: chosen
+  } do
+    {:ok, _} = Billing.update_subscription_type(chosen, %{active: false})
+
+    html = choose_and_confirm(view, chosen)
+
+    assert html =~ "This subscription type is no longer offered."
+
+    assert Repo.get!(Subscription, subscription.uuid).subscription_type_uuid ==
+             subscription.subscription_type_uuid
+  end
+
   # The browser client throws "form events require the input to be inside a
   # form" for a phx-change field with no form, and sends nothing. LiveViewTest
   # delivers the event anyway, so the markup is what has to be checked.

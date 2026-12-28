@@ -14,7 +14,7 @@
       </p>
       <:actions>
         <%!-- Change Subscription Type Button (for active/trialing subscriptions) --%>
-        <%= if @subscription.status in ["active", "trialing"] && !@subscription.cancel_at_period_end do %>
+        <%= if plan_changeable?(@subscription) do %>
           <button phx-click="open_change_subscription_type_modal" class="btn btn-outline btn-sm">
             <.icon name="hero-arrow-path" class="w-4 h-4" /> {gettext("Change Subscription Type")}
           </button>
@@ -408,7 +408,11 @@
         <%!-- Warning --%>
         <div class="alert alert-warning mt-4">
           <.icon name="hero-exclamation-triangle" class="w-5 h-5" />
-          <span>{gettext("Plan change takes effect immediately. The billing period will be adjusted.")}</span>
+          <span>
+            {gettext(
+              "The new plan takes effect immediately and its price is charged from the next period. The end of the current period does not change."
+            )}
+          </span>
         </div>
 
         <%!-- Modal Actions --%>

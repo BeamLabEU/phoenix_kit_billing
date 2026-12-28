@@ -157,6 +157,11 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
   # Helper functions for template
 
+  @doc false
+  # Where this page offers a plan change. Asked again of the stored row on confirm.
+  def plan_changeable?(%Subscription{status: status, cancel_at_period_end: cancelling}),
+    do: status in ["active", "trialing"] and cancelling != true
+
   def days_until_renewal(%Subscription{current_period_end: nil}), do: nil
 
   def days_until_renewal(%Subscription{current_period_end: period_end}) do
@@ -303,13 +308,15 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
       socket.assigns
 
     if new_type_uuid && to_string(new_type_uuid) != to_string(subscription.subscription_type_uuid) do
-      case Billing.change_subscription_type(subscription, new_type_uuid) do
-        {:ok, updated_subscription} ->
+      opts = [only_if: &plan_changeable?/1, with_previous: true]
+
+      case Billing.change_subscription_type(subscription, new_type_uuid, opts) do
+        {:ok, updated_subscription, previous} ->
           log_subscription(
             socket,
             "billing.subscription_type_changed",
             updated_subscription,
-            %{"subscription_type_uuid" => updated_subscription.subscription_type_uuid}
+            plan_change_metadata(previous, updated_subscription)
           )
 
           {:noreply,

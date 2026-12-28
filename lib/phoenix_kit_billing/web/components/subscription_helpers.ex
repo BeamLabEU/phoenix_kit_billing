@@ -16,6 +16,21 @@ defmodule PhoenixKitBilling.Web.Components.SubscriptionHelpers do
   def subscription_name(_subscription), do: gettext("Subscription")
 
   @doc """
+  What the activity log keeps about a plan change: the plan and the price before
+  and after.
+  """
+  def plan_change_metadata(previous, changed) do
+    %{
+      "previous_subscription_type_uuid" => previous.subscription_type_uuid,
+      "previous_price" => to_string(previous.price),
+      "previous_currency" => previous.currency,
+      "subscription_type_uuid" => changed.subscription_type_uuid,
+      "price" => to_string(changed.price),
+      "currency" => changed.currency
+    }
+  end
+
+  @doc """
   Returns the daisyUI badge class for a subscription status.
   """
   def status_badge_class(status) do

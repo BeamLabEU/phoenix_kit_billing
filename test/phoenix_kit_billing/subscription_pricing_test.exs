@@ -546,6 +546,88 @@ defmodule PhoenixKitBilling.SubscriptionPricingTest do
     end
   end
 
+  describe "change_subscription_type/3 on a subscription that moved since it was read" do
+    setup do
+      {user, method} = customer()
+      current = plan()
+      subscription = running!(user, method, current)
+
+      %{subscription: subscription, current: current}
+    end
+
+    test "writes the chosen plan's price and currency over what the row holds now", %{
+      subscription: stale
+    } do
+      elsewhere = plan(%{name: "Elsewhere", price: Decimal.new("20.00"), currency: "USD"})
+      assert {:ok, _} = Billing.change_subscription_type(stale, elsewhere.uuid)
+
+      # Priced and denominated as the struct still is, so a change computed against
+      # the struct would write neither.
+      chosen = plan(%{name: "Chosen"})
+
+      assert {:ok, _} = Billing.change_subscription_type(stale, chosen.uuid)
+
+      stored = reload(stale)
+      assert stored.subscription_type_uuid == chosen.uuid
+      assert stored.plan_name == "Chosen"
+      assert Decimal.equal?(stored.price, "5.00")
+      assert stored.currency == "EUR"
+    end
+
+    test "says what the row held, and the preload is the new plan", %{
+      subscription: stale,
+      current: current
+    } do
+      stale = Repo.preload(stale, :subscription_type)
+      bigger = plan(%{price: Decimal.new("20.00")})
+
+      assert {:ok, moved, previous} =
+               Billing.change_subscription_type(stale, bigger.uuid, with_previous: true)
+
+      assert previous.subscription_type_uuid == current.uuid
+      assert Decimal.equal?(previous.price, "5.00")
+      assert moved.subscription_type.uuid == bigger.uuid
+    end
+
+    test "keeps the period as it is", %{subscription: subscription} do
+      before = reload(subscription)
+      yearly = plan(%{price: Decimal.new("50.00"), interval: "year"})
+
+      assert {:ok, _} = Billing.change_subscription_type(subscription, yearly.uuid)
+
+      stored = reload(subscription)
+      assert stored.current_period_start == before.current_period_start
+      assert stored.current_period_end == before.current_period_end
+    end
+
+    test "refuses one that has been cancelled", %{subscription: stale, current: current} do
+      {:ok, _} = Billing.cancel_subscription(stale, immediately: true)
+
+      assert {:error, :subscription_not_changeable} =
+               Billing.change_subscription_type(stale, plan().uuid)
+
+      assert reload(stale).subscription_type_uuid == current.uuid
+    end
+
+    test "refuses a plan that is no longer offered", %{subscription: stale, current: current} do
+      retired = plan(%{active: false})
+
+      assert {:error, :subscription_type_inactive} =
+               Billing.change_subscription_type(stale, retired.uuid)
+
+      assert reload(stale).subscription_type_uuid == current.uuid
+    end
+
+    test "asks the caller's condition of the stored row", %{subscription: stale} do
+      {:ok, _} = Billing.pause_subscription(stale)
+
+      assert {:error, :subscription_not_changeable} =
+               Billing.change_subscription_type(stale, plan().uuid,
+                 only_if: &(&1.status == "active")
+               )
+    end
+  end
+
   describe "apply_plan_price/1" do
     test "moves the running subscriptions of the plan, and says how many" do
       type = plan()
