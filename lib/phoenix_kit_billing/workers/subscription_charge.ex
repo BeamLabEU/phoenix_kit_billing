@@ -258,7 +258,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     error ->
       Logger.error(
         "Could not take up the charge mark on invoice #{invoice.uuid}: " <>
-          Exception.message(error)
+          inspect(error.__struct__)
       )
   end
 
@@ -903,7 +903,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       {{:error, reason}, :in_doubt} ->
         Logger.error(
           "A charge for invoice #{invoice.invoice_number} (#{invoice.uuid}) may have gone " <>
-            "through and could not be noted: #{inspect(reason)}. Check the provider."
+            "through and could not be noted: #{brief(reason)}. Check the provider."
         )
 
         _ = Notifications.payment_failed(invoice, :payment_uncertain)

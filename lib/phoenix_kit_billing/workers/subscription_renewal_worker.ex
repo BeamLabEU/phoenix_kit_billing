@@ -104,7 +104,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
   defp take_up_abandoned_charges do
     SubscriptionCharge.take_up_abandoned_charges()
   rescue
-    e -> Logger.error("[Billing] taking up unfinished charges failed: #{Exception.message(e)}")
+    e -> Logger.error("[Billing] taking up unfinished charges failed: #{inspect(e.__struct__)}")
   end
 
   defp renew_all_due do
