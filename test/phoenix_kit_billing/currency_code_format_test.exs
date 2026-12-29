@@ -7,7 +7,7 @@ defmodule PhoenixKitBilling.CurrencyCodeFormatTest do
   use PhoenixKitBilling.DataCase, async: false
 
   alias PhoenixKitBilling, as: Billing
-  alias PhoenixKitBilling.{Order, SubscriptionType}
+  alias PhoenixKitBilling.{Currency, Order, SubscriptionType}
 
   defp create_order(currency) do
     Billing.create_order(fixture_user(), %{
@@ -56,6 +56,32 @@ defmodule PhoenixKitBilling.CurrencyCodeFormatTest do
 
     assert {:ok, %{currency: "E1R"}} =
              order.uuid |> Billing.get_order!() |> Billing.update_order(%{"notes" => "a note"})
+  end
+
+  defp add_currency(code),
+    do: Billing.create_currency(%{code: code, name: "Name", symbol: "¤"})
+
+  # An order in it would be refused, so it is not added either.
+  test "a currency is not added under a code that is not three letters" do
+    for code <- ["P2P", "12€"] do
+      assert {:error, changeset} = add_currency(code)
+      assert %{code: [_]} = errors_on(changeset)
+    end
+
+    assert {:ok, %{code: "XTS"}} = add_currency("xts")
+  end
+
+  test "a currency stored with another code can still be edited" do
+    {:ok, currency} = add_currency("XTS")
+
+    Currency
+    |> where([c], c.uuid == ^currency.uuid)
+    |> Repo.update_all(set: [code: "P2P"])
+
+    stored = Repo.get!(Currency, currency.uuid)
+
+    assert {:ok, %{code: "P2P", enabled: false}} =
+             Billing.update_currency(stored, %{enabled: false})
   end
 
   test "a subscription type is checked the same way" do

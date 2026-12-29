@@ -7,7 +7,10 @@ defmodule PhoenixKitBilling.OrderBaseAmountsTest do
 
   use PhoenixKitBilling.DataCase, async: false
 
+  import Ecto.Query
+
   alias PhoenixKitBilling, as: Billing
+  alias PhoenixKitBilling.Order
 
   # Priced in USD at 1.25 to a EUR base: 25.00 USD is 20.00 EUR.
   defp order(attrs \\ %{}) do
@@ -94,6 +97,61 @@ defmodule PhoenixKitBilling.OrderBaseAmountsTest do
     updated = edit_order(order(), %{"notes" => "a note", "total" => "25", "currency" => "USD"})
 
     assert figures(updated) == ["EUR", "1.25", "20"]
+  end
+
+  # Older orders can have a rate a migration filled in, and no base total on purpose.
+  test "a new total leaves an unknown base total unknown" do
+    order = order(%{"base_total" => nil})
+
+    assert figures(edit_order(order, %{"total" => "10.00"})) == ["EUR", "1.25", nil]
+  end
+
+  test "an unknown base total is known once the order is in the base currency" do
+    order = order(%{"currency" => "EUR", "exchange_rate" => "1", "base_total" => nil})
+
+    assert figures(edit_order(order, %{"total" => "30.00"})) == ["EUR", "1", "30"]
+  end
+
+  # One of the three alone is already the caller's own word.
+  test "each figure the caller gives keeps the others as they were" do
+    for {name, value, expected} <- [
+          {"base_currency", "GBP", ["GBP", "1.25", "20"]},
+          {"exchange_rate", "0.8", ["EUR", "0.8", "20"]},
+          {"base_total", "31.25", ["EUR", "1.25", "31.25"]}
+        ] do
+      updated = edit_order(order(), %{"currency" => "GBP", name => value})
+
+      assert figures(updated) == expected, name
+    end
+  end
+
+  test "a new total of an order with a rate of zero leaves no base total" do
+    order = order()
+
+    {1, _} =
+      Order
+      |> where([o], o.uuid == ^order.uuid)
+      |> Repo.update_all(set: [exchange_rate: Decimal.new(0)])
+
+    updated = edit_order(Billing.get_order!(order.uuid), %{"total" => "10.00"})
+
+    assert figures(updated) == ["EUR", "0", nil]
+  end
+
+  test "the base total is rounded to the base currency's own decimals" do
+    {:ok, _} =
+      Billing.create_currency(%{code: "JPY", name: "Yen", symbol: "¥", decimal_places: 0})
+
+    order =
+      order(%{"base_currency" => "JPY", "exchange_rate" => "0.0068", "base_total" => "3676"})
+
+    assert figures(edit_order(order, %{"total" => "10.00"})) == ["JPY", "0.0068", "1471"]
+  end
+
+  test "a base total too large for its column is left unknown" do
+    order = order(%{"exchange_rate" => "0.000001"})
+
+    assert figures(edit_order(order, %{"total" => "100000000"})) == ["EUR", "0.000001", nil]
   end
 
   test "an order with no base currency gets none" do

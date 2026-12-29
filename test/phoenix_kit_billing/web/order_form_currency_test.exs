@@ -398,6 +398,25 @@ defmodule PhoenixKitBilling.Web.OrderFormCurrencyTest do
       end
     end
 
+    test "keeps what was typed, and sends the pick made after it", %{conn: conn, user: user} do
+      order = order_in(user, "EUR")
+      view = edit(conn, order)
+
+      render_hook(view, "save", %{
+        "order" => %{"currency" => "XTS", "notes" => "typed"},
+        "line_item_0_price" => "12.00"
+      })
+
+      assert has_element?(view, "textarea[name='order[notes]']", "typed")
+      assert has_element?(view, "input[name='line_item_0_price'][value='12.00']")
+
+      # The currency the form showed at first, picked now that another admin moved on.
+      {:ok, _} = Billing.update_order(Billing.get_order!(order.uuid), %{"currency" => "USD"})
+      view |> form(@form, %{"order" => %{"currency" => "EUR"}}) |> render_submit()
+
+      assert %{currency: "EUR", notes: "typed"} = Billing.get_order!(order.uuid)
+    end
+
     test "creates no order", %{conn: conn, user: user} do
       {:ok, view, _html} = live(conn, "/en/admin/billing/orders/new")
       view |> element("select[name='user_uuid']") |> render_change(%{"user_uuid" => user.uuid})

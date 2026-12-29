@@ -100,23 +100,90 @@ defmodule PhoenixKitBilling.Web.BillingProfileCountryTest do
         assert has_element?(view, "#{@select} option[value='XX']")
       end
 
-      test "takes another country, or none", %{conn: conn, user: user} do
+      test "takes another country", %{conn: conn, user: user} do
         profile = profile_with(user, "XX")
-        conn |> edit(unquote(which), profile) |> rename(%{"country" => "EE"})
-        assert stored(profile).country == "EE"
 
-        conn |> edit(unquote(which), profile) |> rename(%{"country" => ""})
-        assert stored(profile).country == nil
+        conn |> edit(unquote(which), profile) |> rename(%{"country" => "EE"})
+
+        assert stored(profile).country == "EE"
       end
     end
   end
 
-  test "a new profile with no country picked stores none", %{conn: conn, user: user} do
+  test "the admin form takes the country off", %{conn: conn, user: user} do
+    profile = profile_with(user, "DE")
+
+    conn |> edit(:admin, profile) |> rename(%{"country" => ""})
+
+    assert stored(profile).country == nil
+  end
+
+  # A shop may charge no tax to a buyer with no country, so the customer's form
+  # takes none away and adds no profile without one - however it is sent.
+  @no_country ~s(can&#39;t be blank)
+
+  defp save_event(view, params) do
+    params = Map.merge(%{"first_name" => "Eve", "last_name" => "Ng"}, params)
+    render_hook(view, "save", %{"billing_profile" => params})
+  end
+
+  for country <- ["DE", "XX"] do
+    test "the customer cannot take the country #{country} off", %{conn: conn, user: user} do
+      profile = profile_with(user, unquote(country))
+
+      html = conn |> edit(:customer, profile) |> rename(%{"country" => ""})
+
+      assert html =~ @no_country
+      assert %{first_name: "Ada", country: unquote(country)} = stored(profile)
+    end
+  end
+
+  for {label, sent} <- [
+        {"an empty country", %{"country" => ""}},
+        {"a country of spaces", %{"country" => "   "}},
+        {"a null country", %{"country" => nil}}
+      ] do
+    test "an event with #{label} takes nothing off", %{conn: conn, user: user} do
+      profile = profile_with(user, "DE")
+      {view, _form} = edit(conn, :customer, profile)
+
+      assert save_event(view, unquote(Macro.escape(sent))) =~ @no_country
+      assert %{first_name: "Ada", country: "DE"} = stored(profile)
+    end
+
+    test "an event with #{label} adds no profile", %{conn: conn, user: user} do
+      {:ok, view, _html} = live(conn, "/en/dashboard/billing-profiles/new")
+
+      assert save_event(view, unquote(Macro.escape(sent))) =~ @no_country
+      assert Billing.list_user_billing_profiles(user.uuid) == []
+    end
+  end
+
+  # The schema's default would fill it in, and nobody picked that.
+  test "an event that says nothing of the country adds no profile", %{conn: conn, user: user} do
     {:ok, view, _html} = live(conn, "/en/dashboard/billing-profiles/new")
 
-    rename({view, "#user-billing-profile-form"}, %{"last_name" => "Ng", "country" => ""})
+    save_event(view, %{})
 
-    assert [%{country: nil}] = Billing.list_user_billing_profiles(user.uuid)
+    assert Billing.list_user_billing_profiles(user.uuid) == []
+  end
+
+  test "an event that says nothing of the country keeps the stored one", %{conn: conn, user: user} do
+    profile = profile_with(user, "DE")
+    {view, _form} = edit(conn, :customer, profile)
+
+    save_event(view, %{})
+
+    assert %{first_name: "Eve", country: "DE"} = stored(profile)
+  end
+
+  test "the customer cannot add a profile with no country picked", %{conn: conn, user: user} do
+    {:ok, view, _html} = live(conn, "/en/dashboard/billing-profiles/new")
+
+    html = rename({view, "#user-billing-profile-form"}, %{"last_name" => "Ng", "country" => ""})
+
+    assert html =~ @no_country
+    assert Billing.list_user_billing_profiles(user.uuid) == []
   end
 
   test "a caller that says nothing about the country gets the default", %{user: user} do

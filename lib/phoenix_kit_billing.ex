@@ -2555,7 +2555,7 @@ defmodule PhoenixKitBilling do
 
   The frozen `base_currency`, `exchange_rate` and `base_total` follow the amount,
   unless the attrs name one of them. A new total is converted at the order's own
-  rate. Another currency leaves the rate and the base total unknown (`nil`), except
+  rate; a base total that was never known stays unknown. Another currency leaves the rate and the base total unknown (`nil`), except
   the base currency itself, which takes the rate one.
 
   The total and the currency cannot change while the order has an invoice that is
@@ -2661,9 +2661,12 @@ defmodule PhoenixKitBilling do
     total = Ecto.Changeset.get_field(changeset, :total)
 
     base_total =
-      if in_base_currency?(changeset),
-        do: total,
-        else: at_stored_rate(total, order)
+      cond do
+        in_base_currency?(changeset) -> total
+        # Never known, so the rate may be a later guess: it stays unknown.
+        is_nil(order.base_total) -> nil
+        true -> at_stored_rate(total, order)
+      end
 
     Ecto.Changeset.put_change(changeset, :base_total, base_total)
   end
@@ -2682,7 +2685,9 @@ defmodule PhoenixKitBilling do
           _ -> 2
         end
 
-      total |> Decimal.div(rate) |> Decimal.round(places)
+      value = total |> Decimal.div(rate) |> Decimal.round(places)
+      # `numeric(15,2)`: a tiny rate can take the figure past the column.
+      if Decimal.compare(value, Decimal.new("1.0e13")) == :lt, do: value
     end
   end
 

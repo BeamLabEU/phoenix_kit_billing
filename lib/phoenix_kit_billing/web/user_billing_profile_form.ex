@@ -143,12 +143,30 @@ defmodule PhoenixKitBilling.Web.UserBillingProfileForm do
      |> push_navigate(to: Routes.path("/dashboard/billing-profiles"))}
   end
 
+  # A shop may charge no tax to a buyer with no country, so a customer cannot leave
+  # it out or take it off. A profile that has none keeps none through other edits.
+  # Asked of the changeset, not of what was sent; for a new profile over no country,
+  # or the schema's default, which nobody picked, would fill it in.
+  defp country_refusal(%BillingProfile{country: stored}, _params) when stored in [nil, ""],
+    do: nil
+
+  defp country_refusal(profile, params) do
+    changeset = Billing.change_billing_profile(profile || %BillingProfile{country: nil}, params)
+
+    if Ecto.Changeset.get_field(changeset, :country) in [nil, ""] do
+      changeset |> Ecto.Changeset.validate_required([:country]) |> Map.put(:action, :validate)
+    end
+  end
+
   defp write_profile(socket, params) do
+    profile = socket.assigns.profile
+    refusal = country_refusal(profile, params)
+
     result =
-      if socket.assigns.profile do
-        Billing.update_billing_profile(socket.assigns.profile, params)
-      else
-        Billing.create_billing_profile(socket.assigns.user.uuid, params)
+      cond do
+        refusal -> {:error, refusal}
+        profile -> Billing.update_billing_profile(profile, params)
+        true -> Billing.create_billing_profile(socket.assigns.user.uuid, params)
       end
 
     case result do
