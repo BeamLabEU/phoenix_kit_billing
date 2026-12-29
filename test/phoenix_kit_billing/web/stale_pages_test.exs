@@ -18,8 +18,8 @@ defmodule PhoenixKitBilling.Web.StalePagesTest do
     Settings.update_setting("billing_enabled", "true")
     user = fixture_user()
 
-    {:ok, conn: put_test_scope(conn, fake_scope(user_uuid: user.uuid, email: user.email)),
-     user: user}
+    {:ok,
+     conn: put_test_scope(conn, fake_scope(user_uuid: user.uuid, email: user.email)), user: user}
   end
 
   defp type! do
@@ -145,7 +145,12 @@ defmodule PhoenixKitBilling.Web.StalePagesTest do
         })
 
       {:ok, currency} =
-        Billing.create_currency(%{code: "SEK", name: "Krona", symbol: "kr", exchange_rate: "11.0"})
+        Billing.create_currency(%{
+          code: "SEK",
+          name: "Krona",
+          symbol: "kr",
+          exchange_rate: "11.0"
+        })
 
       %{currency: currency}
     end
@@ -199,7 +204,12 @@ defmodule PhoenixKitBilling.Web.StalePagesTest do
         })
 
       {:ok, other} =
-        Billing.create_currency(%{code: "SEK", name: "Krona", symbol: "kr", exchange_rate: "11.0"})
+        Billing.create_currency(%{
+          code: "SEK",
+          name: "Krona",
+          symbol: "kr",
+          exchange_rate: "11.0"
+        })
 
       %{base: base, other: other}
     end
