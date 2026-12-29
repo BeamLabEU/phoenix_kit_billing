@@ -893,7 +893,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
       # The money was taken and nothing was committed.
       {{:error, reason}, %{} = charge} ->
-        if not_recorded(invoice, charge) != :not_held, do: release(invoice, mark)
+        if not_recorded(invoice, charge, ledger_reason(reason)) != :not_held,
+          do: release(invoice, mark)
+
         {:error, {:charged_not_recorded, ledger_reason(reason)}}
 
       # The provider may have the money and that could not be noted. Not retried: the
@@ -929,11 +931,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   defp ledger_reason({:charged_not_recorded, reason}), do: reason
   defp ledger_reason(reason), do: reason
 
-  defp not_recorded(%Invoice{} = invoice, charge) do
+  defp not_recorded(%Invoice{} = invoice, charge, reason) do
     Logger.error(
       "Charged #{charge.amount} #{charge.currency} for invoice #{invoice.invoice_number} " <>
-        "(#{invoice.uuid}) and not recorded, charge #{inspect(charge.charge_id)}. " <>
-        "Reconcile it by hand; it will not be retried."
+        "(#{invoice.uuid}) but failed to record it: #{inspect(reason)}. Charge " <>
+        "#{inspect(charge.charge_id)}: reconcile it by hand; it will not be retried."
     )
 
     held = hold_charge(invoice, charge, "not_recorded")

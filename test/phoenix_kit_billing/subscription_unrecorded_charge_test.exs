@@ -242,8 +242,10 @@ defmodule PhoenixKitBilling.SubscriptionUnrecordedChargeTest do
       break_ledger!()
       approve()
 
-      capture_log(fn -> assert {:ok, _} = renew(subscription) end)
+      log = capture_log(fn -> assert {:ok, _} = renew(subscription) end)
 
+      # Nothing else says why: the raise is caught.
+      assert log =~ "failed to record it: {:raised, "
       assert [_one] = keys()
       assert [%{"reason" => "not_recorded", "charge_id" => "ch_1"}] = held(subscription)
       assert stored(subscription).status == "past_due"
