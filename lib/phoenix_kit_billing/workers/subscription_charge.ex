@@ -212,6 +212,15 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   """
   @spec take_up_charge(Invoice.t()) :: :charge_in_progress | :interrupted | :none
   def take_up_charge(%Invoice{subscription_uuid: uuid} = invoice) when is_binary(uuid) do
+    # A fresh mark is answered without the lock: the live charge holds it.
+    if charge_in_progress?(Invoice.payment_uncertain(invoice)),
+      do: :charge_in_progress,
+      else: take_up_under_lock(invoice)
+  end
+
+  def take_up_charge(%Invoice{}), do: :none
+
+  defp take_up_under_lock(%Invoice{subscription_uuid: uuid} = invoice) do
     case under_lock(%Subscription{uuid: uuid}, &take_up_locked(&1, invoice)) do
       {:interrupted, flagged} ->
         report_interrupted(flagged)
@@ -225,8 +234,6 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     end
   end
 
-  def take_up_charge(%Invoice{}), do: :none
-
   @doc """
   Takes up every mark whose process died, whatever became of the subscription since:
   nothing else looks at a cancelled or paused one. The daily run calls it.
@@ -238,7 +245,18 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       where: fragment("?->'payment_uncertain'->>'reason' = ?", i.metadata, ^@started)
     )
     |> RepoHelper.repo().all()
-    |> Enum.each(&take_up_charge/1)
+    |> Enum.each(&take_up_or_log/1)
+  end
+
+  # One that cannot be taken up leaves the others to be.
+  defp take_up_or_log(%Invoice{} = invoice) do
+    take_up_charge(invoice)
+  rescue
+    error ->
+      Logger.error(
+        "Could not take up the charge mark on invoice #{invoice.uuid}: " <>
+          Exception.message(error)
+      )
   end
 
   defp take_up_locked(%Subscription{} = locked, %Invoice{} = invoice) do

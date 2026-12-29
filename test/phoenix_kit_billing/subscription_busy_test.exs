@@ -33,6 +33,7 @@ defmodule PhoenixKitBilling.SubscriptionBusyTest do
   alias PhoenixKitBilling.Providers.Types.WebhookEventData
   alias PhoenixKitBilling.Test.Repo
   alias PhoenixKitBilling.Utils.WebhookProcessor
+  alias PhoenixKitBilling.Workers.SubscriptionCharge
 
   setup do
     Sandbox.mode(Repo, :auto)
@@ -56,6 +57,9 @@ defmodule PhoenixKitBilling.SubscriptionBusyTest do
     {:ok, subscription} =
       Billing.create_subscription(user.uuid, %{subscription_type_uuid: type.uuid})
 
+    # The invoices and payments made here take numbers: the counters go back after.
+    counters = Repo.all(NumberSequence)
+
     on_exit(fn ->
       Application.delete_env(:phoenix_kit_billing, :admin_lock_wait_ms)
       invoices = from(i in Invoice, where: i.user_uuid == ^user.uuid, select: i.uuid)
@@ -67,6 +71,12 @@ defmodule PhoenixKitBilling.SubscriptionBusyTest do
       Repo.delete_all(from(u in User, where: u.uuid == ^user.uuid))
       Repo.delete_all(from(e in WebhookEvent, where: e.event_id == "evt_wait"))
       Repo.delete_all(NumberSequence)
+
+      Repo.insert_all(
+        NumberSequence,
+        Enum.map(counters, &Map.take(&1, [:scope, :year, :last_value, :updated_at]))
+      )
+
       Sandbox.mode(Repo, :manual)
     end)
 
@@ -94,6 +104,13 @@ defmodule PhoenixKitBilling.SubscriptionBusyTest do
       )
 
     invoice
+  end
+
+  # Billing's own keys do not pass `Invoice.changeset/2`.
+  defp mark!(invoice, metadata) do
+    invoice
+    |> Ecto.Changeset.change(metadata: Map.merge(invoice.metadata || %{}, metadata))
+    |> Repo.update!()
   end
 
   # Runs `fun` while another connection holds the rows, as a charge does.
@@ -162,9 +179,7 @@ defmodule PhoenixKitBilling.SubscriptionBusyTest do
     held = %{"reason" => "exceeds_remaining", "amount" => "1.00", "currency" => "EUR"}
 
     invoice =
-      invoice!(context, %{
-        metadata: %{"payment_uncertain" => flag, "unbooked_payments" => [held]}
-      })
+      mark!(invoice!(context), %{"payment_uncertain" => flag, "unbooked_payments" => [held]})
 
     before = Repo.get!(Invoice, invoice.uuid)
 
@@ -192,6 +207,31 @@ defmodule PhoenixKitBilling.SubscriptionBusyTest do
     end)
 
     assert Repo.get!(Invoice, invoice.uuid) == before
+  end
+
+  test "a fresh mark is answered without waiting for the charge that holds it", context do
+    mark = %{
+      "id" => "f1",
+      "provider" => "everypay",
+      "reason" => ":charge_started",
+      "at" => DateTime.to_iso8601(DateTime.utc_now())
+    }
+
+    invoice = mark!(invoice!(context), %{"payment_uncertain" => mark})
+
+    holding([context.subscription, invoice], fn _release ->
+      task = Task.async(fn -> SubscriptionCharge.take_up_charge(invoice) end)
+      assert {:ok, :charge_in_progress} = Task.yield(task, 3_000) || Task.shutdown(task)
+    end)
+  end
+
+  test "a write the database refuses is answered with its changeset", context do
+    assert {:error, %Ecto.Changeset{}} =
+             LockWait.short(fn ->
+               Billing.update_subscription(context.subscription, %{
+                 billing_profile_uuid: Ecto.UUID.generate()
+               })
+             end)
   end
 
   test "without the limit the same action waits its turn", %{subscription: subscription} do

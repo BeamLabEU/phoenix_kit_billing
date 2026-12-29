@@ -10,10 +10,11 @@ defmodule PhoenixKitBilling.Web.SubscriptionBusyPagesTest do
 
   alias Ecto.Adapters.SQL
   alias PhoenixKitBilling, as: Billing
+  alias PhoenixKit.Settings
   alias PhoenixKitBilling.{Invoice, Subscription}
   alias PhoenixKitBilling.Test.Repo
 
-  @busy "A charge is in progress. Nothing was changed"
+  @busy "A charge is in progress: try again in a minute."
   @running "A charge is in progress at the provider"
 
   setup %{conn: conn} do
@@ -57,15 +58,13 @@ defmodule PhoenixKitBilling.Web.SubscriptionBusyPagesTest do
         line_items: [
           %{"name" => "Plan", "quantity" => 1, "unit_price" => "5.00", "total" => "5.00"}
         ],
-        metadata:
-          Map.put(
-            metadata,
-            "period_end",
-            DateTime.to_iso8601(context.subscription.current_period_end)
-          )
+        metadata: %{"period_end" => DateTime.to_iso8601(context.subscription.current_period_end)}
       })
 
+    # Billing's own keys do not pass `Invoice.changeset/2`.
     invoice
+    |> Ecto.Changeset.change(metadata: Map.merge(invoice.metadata, metadata))
+    |> Repo.update!()
   end
 
   defp lock_taken(table) do
@@ -135,6 +134,58 @@ defmodule PhoenixKitBilling.Web.SubscriptionBusyPagesTest do
     assert render_submit(view, "void_invoice", %{"reason" => ""}) =~ @busy
 
     assert Repo.get!(Invoice, invoice.uuid).status == "sent"
+  end
+
+  test "Pay with provider closes the session it cannot record", %{conn: conn} = context do
+    for {key, value} <- [
+          {"billing_stripe_enabled", "true"},
+          {"billing_stripe_secret_key", "sk_test_123"}
+        ],
+        do: Settings.update_setting(key, value)
+
+    Application.put_env(:phoenix_kit_billing, :stripe_req_options, plug: {Req.Test, __MODULE__})
+
+    on_exit(fn ->
+      Application.delete_env(:phoenix_kit_billing, :stripe_req_options)
+      Settings.update_setting("billing_stripe_enabled", "false")
+      Settings.update_setting("billing_stripe_secret_key", "")
+    end)
+
+    test_pid = self()
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      send(test_pid, {:stripe, conn.request_path})
+
+      Req.Test.json(conn, %{
+        "id" => "cs_1",
+        "url" => "https://stripe.example/cs_1",
+        "status" => "expired",
+        "expires_at" => System.os_time(:second) + 3600
+      })
+    end)
+
+    invoice = invoice!(context)
+    view = open(conn, "invoices/#{invoice.uuid}")
+    Req.Test.allow(__MODULE__, self(), view.pid)
+    lock_taken("phoenix_kit_invoices")
+
+    assert render_click(view, "pay_with_provider", %{"provider" => "stripe"}) =~ @busy
+    assert_received {:stripe, "/v1/checkout/sessions"}
+    assert_received {:stripe, "/v1/checkout/sessions/cs_1/expire"}
+  end
+
+  test "a paid invoice shows no charge in progress", context do
+    mark = %{
+      "id" => "f1",
+      "provider" => "everypay",
+      "reason" => ":charge_started",
+      "at" => DateTime.to_iso8601(DateTime.utc_now())
+    }
+
+    invoice = invoice!(context, %{"payment_uncertain" => mark})
+    invoice |> Ecto.Changeset.change(status: "paid") |> Repo.update!()
+
+    refute context.conn |> open("invoices/#{invoice.uuid}") |> render() =~ @running
   end
 
   describe "a fresh mark" do

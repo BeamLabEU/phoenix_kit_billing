@@ -21,16 +21,23 @@ defmodule PhoenixKitBilling.LockWait do
     Process.put(@key, Application.get_env(:phoenix_kit_billing, :admin_lock_wait_ms, @default_ms))
 
     try do
-      fun.()
-    rescue
-      error in Postgrex.Error ->
-        case error do
-          %{postgres: %{code: :lock_not_available}} -> {:error, :subscription_busy}
-          _ -> reraise(error, __STACKTRACE__)
-        end
+      busy(fun)
     after
       Process.delete(@key)
     end
+  end
+
+  @doc false
+  # The error a short wait ends in, as the answer. For a caller that has something to
+  # undo before the answer leaves it.
+  def busy(fun) do
+    fun.()
+  rescue
+    error in Postgrex.Error ->
+      case error do
+        %{postgres: %{code: :lock_not_available}} -> {:error, :subscription_busy}
+        _ -> reraise(error, __STACKTRACE__)
+      end
   end
 
   @doc false
@@ -47,16 +54,25 @@ defmodule PhoenixKitBilling.LockWait do
   @doc false
   # For a write that opens no transaction of its own: one is needed to carry the limit.
   def write(repo, fun) do
-    if Process.get(@key) do
-      {:ok, result} =
-        repo.transaction(fn ->
-          limit(repo)
-          fun.()
-        end)
+    if Process.get(@key), do: limited(repo, fun), else: fun.()
+  end
 
-      result
-    else
-      fun.()
+  # A refusal is rolled back with its reason: a write the database refused has already
+  # doomed the transaction, and committing it would answer with `:rollback` instead.
+  defp limited(repo, fun) do
+    transaction =
+      repo.transaction(fn ->
+        limit(repo)
+
+        case fun.() do
+          {:error, reason} -> repo.rollback(reason)
+          result -> result
+        end
+      end)
+
+    case transaction do
+      {:ok, result} -> result
+      {:error, _reason} = refusal -> refusal
     end
   end
 end

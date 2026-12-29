@@ -8667,7 +8667,8 @@ defmodule PhoenixKitBilling do
   # Only hand out the URL once the locked invoice still matches the charge
   # and holds the session ID that a subsequent void needs.
   defp persist_checkout_session(invoice, provider, session) do
-    case record_checkout_session(invoice, provider, session) do
+    # A session that cannot be recorded is closed again, whatever stopped it.
+    case LockWait.busy(fn -> record_checkout_session(invoice, provider, session) end) do
       :ok ->
         {:ok, session.url}
 
@@ -8702,6 +8703,8 @@ defmodule PhoenixKitBilling do
   def record_checkout_session(%Invoice{} = invoice, provider, session) do
     result =
       unwrap_transaction(fn ->
+        LockWait.limit(repo())
+
         case fetch_locked_invoice(invoice) do
           nil ->
             {:error, :invoice_not_found}

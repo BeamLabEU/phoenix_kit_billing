@@ -6149,8 +6149,8 @@ msgid "Mark this payment as dealt with (refunded at the provider, or recorded by
 msgstr "Позначити цей платіж розібраним (повернений у провайдера або записаний вручну)? Тут нічого не повертається і не враховується. За неоплаченим рахунком підписки після цього знову спишуть кошти: якщо це не потрібно, спершу скасуйте підписку. Після пільгового строку повторна спроба скасує її."
 
 #, elixir-autogen, elixir-format
-msgid "A charge is in progress. Nothing was changed: try again in a minute."
-msgstr "Зараз триває списання. Нічого не змінено: спробуйте за хвилину."
+msgid "A charge is in progress: try again in a minute."
+msgstr "Зараз триває списання, спробуйте за хвилину."
 
 #, elixir-autogen, elixir-format
 msgid "A charge is in progress at the provider. Reload the page in a minute."

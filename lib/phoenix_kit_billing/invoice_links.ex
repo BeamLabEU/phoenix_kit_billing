@@ -34,7 +34,7 @@ defmodule PhoenixKitBilling.InvoiceLinks do
   """
 
   alias PhoenixKit.Utils.Routes
-  alias PhoenixKitBilling.{Invoice, Paths}
+  alias PhoenixKitBilling.{Invoice, LockWait, Paths}
 
   import Ecto.Query, only: [from: 2]
 

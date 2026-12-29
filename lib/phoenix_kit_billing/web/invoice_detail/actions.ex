@@ -109,7 +109,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
 
     socket = Phoenix.Component.assign(socket, :checkout_loading, provider)
 
-    case Billing.create_checkout_session(invoice, provider, opts) do
+    case LockWait.short(fn -> Billing.create_checkout_session(invoice, provider, opts) end) do
       {:ok, checkout_url} when is_binary(checkout_url) ->
         {:noreply, redirect(socket, external: checkout_url)}
 
@@ -285,7 +285,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
   end
 
   defp record_refund_only(socket, invoice, attrs, current_scope) do
-    case Billing.record_refund(invoice, attrs, current_scope) do
+    case LockWait.short(fn -> Billing.record_refund(invoice, attrs, current_scope) end) do
       {:ok, transaction} ->
         Activity.log("billing.refund_recorded",
           actor_uuid: actor_uuid(socket),

@@ -304,13 +304,6 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
      )}
   end
 
-  # A retry is queued only for a past-due subscription: say no more than happens.
-  defp cleared_message(%Subscription{status: "past_due"}),
-    do: gettext("Cleared: the charge is retried now, under the usual dunning rules.")
-
-  defp cleared_message(_subscription),
-    do: gettext("Cleared: the invoice can be paid or charged again.")
-
   defp gated_event("resume", _params, socket) do
     case LockWait.short(fn -> Billing.resume_subscription(socket.assigns.subscription) end) do
       {:ok, subscription} ->
@@ -400,4 +393,11 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
        put_flash(socket, :error, gettext("Please select a different subscription type"))}
     end
   end
+
+  # A retry is queued only for a past-due subscription: say no more than happens.
+  defp cleared_message(%Subscription{status: "past_due"}),
+    do: gettext("Cleared: the charge is retried now, under the usual dunning rules.")
+
+  defp cleared_message(_subscription),
+    do: gettext("Cleared: the invoice can be paid or charged again.")
 end

@@ -6136,7 +6136,7 @@ msgid "Mark this payment as dealt with (refunded at the provider, or recorded by
 msgstr ""
 
 #, elixir-autogen, elixir-format
-msgid "A charge is in progress. Nothing was changed: try again in a minute."
+msgid "A charge is in progress: try again in a minute."
 msgstr ""
 
 #, elixir-autogen, elixir-format

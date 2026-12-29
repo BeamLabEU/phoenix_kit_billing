@@ -322,7 +322,7 @@ defmodule PhoenixKitBilling.Errors do
   def message(:signature_mismatch), do: gettext("The webhook signature does not match.")
 
   def message(:subscription_busy),
-    do: gettext("A charge is in progress. Nothing was changed: try again in a minute.")
+    do: gettext("A charge is in progress: try again in a minute.")
 
   def message(:subscription_changed),
     do: gettext("The subscription has changed since the page was opened. Check it and try again.")

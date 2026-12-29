@@ -138,18 +138,28 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
     end
   end
 
-  # Charges nothing: the charge in progress may end in a decline, and the cap and the
-  # grace period are then looked at again, on what is stored.
+  # Charges nothing. A mark gone by now is a charge that has ended, maybe in a decline:
+  # the next try is the next one in line, not one in a minute on the same card, and it
+  # looks at the cap and the grace period again.
   defp take_up_charge(%Subscription{} = subscription) do
-    case SubscriptionCharge.current_period_invoice(subscription) do
-      %Invoice{} = invoice -> taken_up(SubscriptionCharge.take_up_charge(invoice))
-      nil -> {:snooze, 60}
+    taken_up =
+      case SubscriptionCharge.current_period_invoice(subscription) do
+        %Invoice{} = invoice -> SubscriptionCharge.take_up_charge(invoice)
+        nil -> :none
+      end
+
+    case taken_up do
+      :charge_in_progress ->
+        {:snooze, 600}
+
+      :interrupted ->
+        {:ok, :payment_uncertain}
+
+      :none ->
+        schedule_next_retry(subscription)
+        {:ok, :charge_ended}
     end
   end
-
-  defp taken_up(:charge_in_progress), do: {:snooze, 600}
-  defp taken_up(:interrupted), do: {:ok, :payment_uncertain}
-  defp taken_up(:none), do: {:snooze, 60}
 
   # No card to charge, but the period may be paid already: an invoice paid by bank
   # transfer and marked paid. `SubscriptionCharge.run/2` finds that invoice paid and

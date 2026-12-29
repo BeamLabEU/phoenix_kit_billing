@@ -6278,8 +6278,8 @@ msgid "Mark this payment as dealt with (refunded at the provider, or recorded by
 msgstr "Kas märkida see makse lahendatuks (teenusepakkuja juures tagastatud või käsitsi kirjendatud)? Siin midagi ei tagastata ega kirjendata. Tasumata püsitellimuse arvet üritatakse seejärel uuesti debiteerida: kui seda ei soovita, tühistage enne püsitellimus. Pärast ajapikendust tühistab korduskatse selle."
 
 #, elixir-autogen, elixir-format
-msgid "A charge is in progress. Nothing was changed: try again in a minute."
-msgstr "Praegu on makse võtmine pooleli. Midagi ei muudetud: proovige minuti pärast uuesti."
+msgid "A charge is in progress: try again in a minute."
+msgstr "Praegu on makse võtmine pooleli: proovige minuti pärast uuesti."
 
 #, elixir-autogen, elixir-format
 msgid "A charge is in progress at the provider. Reload the page in a minute."

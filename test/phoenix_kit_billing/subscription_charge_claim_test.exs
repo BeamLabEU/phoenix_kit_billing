@@ -476,6 +476,30 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
       assert asked() == []
     end
 
+    test "goes on past one it cannot take up", %{admin: admin} do
+      [first, second] = [died!(), died!()]
+      Enum.each([first, second], &age_mark/1)
+
+      Repo.query!("""
+      CREATE FUNCTION pkb_test_stuck() RETURNS trigger AS $$
+      BEGIN
+        IF OLD.uuid::text = '#{invoice(first).uuid}' THEN RAISE EXCEPTION 'stuck'; END IF;
+        RETURN NEW;
+      END $$ LANGUAGE plpgsql
+      """)
+
+      Repo.query!("""
+      CREATE TRIGGER pkb_test_stuck BEFORE UPDATE ON phoenix_kit_invoices
+      FOR EACH ROW EXECUTE FUNCTION pkb_test_stuck()
+      """)
+
+      capture_log(fn -> SubscriptionCharge.take_up_abandoned_charges() end)
+
+      assert %{"reason" => ":charge_started"} = mark(first)
+      assert %{"reason" => ":charge_interrupted"} = mark(second)
+      assert alerts(admin) == 1
+    end
+
     test "leaves a fresh one alone", %{admin: admin} do
       subscription = died!()
 
@@ -503,7 +527,7 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
       |> Repo.update!()
 
       provider(subscription, settled())
-      assert SubscriptionCharge.take_up_charge(noted) == :none
+      assert SubscriptionCharge.take_up_charge(invoice(subscription)) == :none
       assert asked() == []
     end
 

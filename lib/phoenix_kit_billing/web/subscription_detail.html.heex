@@ -77,7 +77,7 @@
     </.admin_page_header>
 
     <%!-- The last charge may have gone through at a provider without idempotency keys: no dunning until an admin checked. --%>
-    <%= if @period_invoice && PhoenixKitBilling.Workers.SubscriptionCharge.charge_in_progress?(PhoenixKitBilling.Invoice.payment_uncertain(@period_invoice)) do %>
+    <%= if @period_invoice && @period_invoice.status != "paid" && PhoenixKitBilling.Workers.SubscriptionCharge.charge_in_progress?(PhoenixKitBilling.Invoice.payment_uncertain(@period_invoice)) do %>
       <div id="subscription-charge-in-progress" role="status" class="alert alert-info mb-6">
         <.icon name="hero-arrow-path" class="w-6 h-6" />
         <span>{gettext("A charge is in progress at the provider. Reload the page in a minute.")}</span>
