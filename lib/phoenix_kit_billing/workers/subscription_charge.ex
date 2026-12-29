@@ -76,6 +76,14 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   its account's currency) is not booked: the charge is kept on the invoice's
   `metadata["unbooked_payments"]` for an admin, who is alerted, and the result is
   `{:error, {:charged_not_recorded, :currency_mismatch}}`.
+
+  ## A charge that could not be recorded
+
+  When the provider took the money and the ledger write was refused or raised, the
+  charge is kept the same way, with the reason `"not_recorded"`, and the result is
+  `{:error, {:charged_not_recorded, reason}}`. Nothing raises past that point: a failed
+  job is retried, and the retry would charge again. The provider's webhook booking the
+  charge closes the entry; so does an admin, which queues the retry.
   """
 
   import Ecto.Query
@@ -104,6 +112,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   @default_grace_days 3
   # A century.
   @max_grace_days 36_500
+  # The charge taken in the current transaction, kept outside it for the case it fails.
+  @charged {__MODULE__, :charged}
 
   @typedoc """
   `:description` is sent to the provider and put on the ledger row. `:due?` is asked
@@ -224,8 +234,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         end
 
       {:error, {:charged_not_recorded, _reason}} = error ->
-        {:ok, _past_due} = mark_past_due(subscription, also_paused: true)
-        error
+        case mark_past_due_after_charge(subscription) do
+          # The provider's webhook booked it meanwhile: paid after all.
+          {:ok, %Subscription{status: "active"} = paid} -> {:ok, paid}
+          _past_due -> error
+        end
 
       # A brand-new invoice carries no flag; kept for the shape's sake.
       {:ok, waiting} when waiting in [:payment_uncertain, :payment_under_review] ->
@@ -238,9 +251,16 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   # well be good, so the subscription is not ended. It goes past due with the invoice
   # open, and dunning retries it like a failed renewal, attempts and grace included.
   # No immediate retry: only Stripe honours the idempotency key (see the moduledoc).
-  defp retry_first_charge(%Subscription{} = subscription, {:payment_uncertain, _} = reason) do
-    {:ok, _past_due} = mark_past_due(subscription)
+  # A provider's webhook may book the charge before this: `mark_past_due/2` then starts
+  # the next period, and the signup succeeded.
+  defp retry_first_charge(%Subscription{} = subscription, reason) do
+    case mark_past_due(subscription) do
+      {:ok, %Subscription{status: "active"} = paid} -> {:ok, paid}
+      {:ok, past_due} -> await_first_payment(past_due, reason)
+    end
+  end
 
+  defp await_first_payment(%Subscription{} = subscription, {:payment_uncertain, _} = reason) do
     Logger.warning(
       "First payment of subscription #{subscription.uuid} may have gone through at the " <>
         "provider: #{inspect(reason)}. Left past due for an admin, with no retry."
@@ -249,11 +269,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     {:error, reason}
   end
 
-  defp retry_first_charge(%Subscription{} = subscription, reason) do
-    {:ok, past_due} = mark_past_due(subscription)
-
+  defp await_first_payment(%Subscription{} = past_due, reason) do
     Logger.warning(
-      "First payment of subscription #{subscription.uuid} failed without a refusal: " <>
+      "First payment of subscription #{past_due.uuid} failed without a refusal: " <>
         "#{inspect(reason)}. Left past due for dunning."
     )
 
@@ -368,7 +386,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   `also_paused: true` a paused one is marked too: for money taken that the ledger
   refused, where a resume would have the period charged a second time.
 
-  Returns `{:ok, subscription}` as it is now stored, marked or left as found.
+  A period whose invoice is paid meanwhile (the provider's webhook) is not marked: an
+  `active`, `trialing` or `past_due` subscription moves to the next period instead,
+  and a paused one stays as it is.
+
+  Returns `{:ok, subscription}` as it is now stored, marked, moved or left as found.
   """
   @spec mark_past_due(Subscription.t(), keyword()) :: {:ok, Subscription.t()} | {:error, term()}
   def mark_past_due(%Subscription{} = subscription, opts \\ []) do
@@ -383,20 +405,57 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     end
   end
 
-  defp write_past_due(%Subscription{} = stored, %Subscription{} = read, from) do
-    if stored.status in from and stored.current_period_end == read.current_period_end do
-      stored
-      |> Subscription.past_due_changeset(DateTime.add(UtilsDate.utc_now(), grace_days(), :day))
-      |> RepoHelper.repo().update()
-    else
-      Logger.info(
-        "Subscription #{stored.uuid} is #{stored.status} now, not what this job read: " <>
-          "not marked past due"
-      )
+  @doc false
+  # After money was taken and not recorded: past due, so nothing charges the period
+  # again. Never raises, as a failed job is retried and charges again.
+  @spec mark_past_due_after_charge(Subscription.t()) ::
+          {:ok, Subscription.t() | :charged_not_recorded}
+  def mark_past_due_after_charge(%Subscription{} = subscription) do
+    case mark_past_due(subscription, also_paused: true) do
+      {:ok, _stored} = marked -> marked
+      {:error, reason} -> not_marked(subscription, reason)
+    end
+  catch
+    kind, value -> not_marked(subscription, failure(kind, value))
+  end
 
-      {:ok, stored}
+  defp not_marked(%Subscription{uuid: uuid}, reason) do
+    Logger.error(
+      "Subscription #{uuid} was charged, the payment is not recorded, and it could not be " <>
+        "marked past due: #{brief(reason)}. Check it before the next renewal run."
+    )
+
+    {:ok, :charged_not_recorded}
+  end
+
+  defp write_past_due(%Subscription{} = stored, %Subscription{} = read, from) do
+    cond do
+      stored.status not in from or stored.current_period_end != read.current_period_end ->
+        Logger.info(
+          "Subscription #{stored.uuid} is #{stored.status} now, not what this job read: " <>
+            "not marked past due"
+        )
+
+        {:ok, stored}
+
+      # The provider's webhook booked the charge while the job was on its way here.
+      # Past due, nothing would start the next period.
+      # Without a plan there is no next period to start: past due, as before.
+      stored.subscription_type != nil and period_paid?(stored) ->
+        keep_paid(stored)
+
+      true ->
+        stored
+        |> Subscription.past_due_changeset(DateTime.add(UtilsDate.utc_now(), grace_days(), :day))
+        |> RepoHelper.repo().update()
     end
   end
+
+  # A paused one stays so: the daily run finds the period paid once it is resumed.
+  defp keep_paid(%Subscription{status: "paused"} = stored), do: {:ok, stored}
+
+  defp keep_paid(%Subscription{} = stored),
+    do: next_period(stored, find_period_invoice(stored), RepoHelper.repo())
 
   # Called after the provider was asked, so it must not raise. Kept between no grace
   # and a century: `DateTime.add/3` cannot take an arbitrary number of days.
@@ -530,46 +589,90 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
   defp settle(%Subscription{} = subscription, %Invoice{} = invoice, opts) do
     repo = RepoHelper.repo()
+    Process.delete(@charged)
 
     result =
-      repo.transaction(fn ->
-        with %Subscription{} = locked <- lock_subscription(subscription, repo),
-             true <- opts[:due?].(locked),
-             %Invoice{} = locked_invoice <- lock_invoice(invoice, repo) do
-          pay(locked, locked_invoice, opts, repo)
-        else
-          _gone_or_no_longer_due -> :skipped
-        end
+      keeping_the_charge(fn ->
+        repo.transaction(fn ->
+          with %Subscription{} = locked <- lock_subscription(subscription, repo),
+               true <- opts[:due?].(locked),
+               %Invoice{} = locked_invoice <- lock_invoice(invoice, repo) do
+            pay(locked, locked_invoice, opts, repo)
+          else
+            _gone_or_no_longer_due -> :skipped
+          end
+        end)
       end)
 
     # After the commit: a notification reports a committed fact, and in a transaction
     # the ledger aborted its write would be lost.
-    case result do
-      {:ok, {:paid, renewed, amount}} ->
+    case {result, Process.delete(@charged)} do
+      {{:ok, {:paid, renewed, amount}}, _taken} ->
         _ = Notifications.payment_received(invoice, amount)
         {:ok, renewed}
 
-      {:ok, {:uncertain, declined}} ->
+      {{:ok, {:uncertain, declined}}, _taken} ->
         _ = Notifications.payment_failed(invoice, :payment_uncertain)
         declined
 
       # The charge went through in another currency: the ledger write was rolled
       # back, and the charge is kept on the invoice for an admin (outside the
       # transaction, which would have taken it along).
-      {:error, {:currency_mismatch, charge}} ->
-        hold_charge(invoice, charge)
+      {{:error, {:currency_mismatch, charge}}, _taken} ->
+        _ = hold_charge(invoice, charge, "currency_mismatch")
         _ = Notifications.payment_failed(invoice, :currency_mismatch)
         {:error, {:charged_not_recorded, :currency_mismatch}}
 
-      {:ok, :skipped} ->
+      {{:ok, :skipped}, _taken} ->
         {:ok, :skipped}
 
-      {:ok, other} ->
+      {{:ok, other}, _taken} ->
         other
 
-      {:error, {:charged_not_recorded, reason}} = error ->
-        _ = Notifications.payment_failed(invoice, reason)
-        error
+      # The money was taken and nothing was committed.
+      {{:error, reason}, %{} = charge} ->
+        not_recorded(invoice, charge, ledger_reason(reason))
+        {:error, {:charged_not_recorded, ledger_reason(reason)}}
+    end
+  end
+
+  # A raise after the provider took the money (the database, the ledger) would fail the
+  # job, and the retry would charge again. Without a charge it is raised as it was.
+  defp keeping_the_charge(fun) do
+    fun.()
+  catch
+    kind, value ->
+      if Process.get(@charged) do
+        {:error, failure(kind, value)}
+      else
+        :erlang.raise(kind, value, __STACKTRACE__)
+      end
+  end
+
+  # What a log line says of a refusal: its kind. A changeset carries the provider's
+  # answer and the buyer's details.
+  defp brief(%Ecto.Changeset{errors: errors}), do: inspect({:invalid, Keyword.keys(errors)})
+  defp brief({:raised, _name} = raised), do: inspect(raised)
+  defp brief(reason) when is_atom(reason), do: inspect(reason)
+  defp brief(_other), do: "an unexpected answer"
+
+  # The kind of failure only: a message may carry the row's values.
+  defp failure(:error, %{__exception__: true, __struct__: name}), do: {:raised, name}
+  defp failure(kind, _value), do: {:raised, kind}
+
+  defp ledger_reason({:charged_not_recorded, reason}), do: reason
+  defp ledger_reason(reason), do: reason
+
+  defp not_recorded(%Invoice{} = invoice, charge, reason) do
+    Logger.error(
+      "Charged #{charge.amount} #{charge.currency} for invoice #{invoice.invoice_number} " <>
+        "(#{invoice.uuid}) but failed to record it: #{brief(reason)}. Charge " <>
+        "#{inspect(charge.charge_id)}: reconcile it by hand; it will not be retried."
+    )
+
+    # Booked meanwhile (the provider's webhook), there is nothing to alert about.
+    if hold_charge(invoice, charge, "not_recorded") != :already_recorded do
+      _ = Notifications.payment_failed(invoice, :not_recorded)
     end
   end
 
@@ -605,6 +708,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
     case charge(locked, invoice, amount, opts[:description]) do
       {:ok, charge_result} ->
+        Process.put(@charged, taken(locked, invoice, amount, charge_result))
         record(locked, invoice, amount, charge_result, opts[:description], repo)
 
       {:error, {:payment_uncertain, provider_reason} = reason} ->
@@ -629,12 +733,44 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         currency: invoice.currency,
         description: description,
         invoice_uuid: invoice.uuid,
-        idempotency_key: "#{invoice.uuid}-#{subscription.renewal_attempts}",
+        idempotency_key: idempotency_key(invoice, subscription),
         metadata: %{invoice_uuid: invoice.uuid, subscription_uuid: subscription.uuid}
       )
       |> notify_refusal(invoice, method.provider)
     end
   end
+
+  # A held charge an admin dealt with (refunded, as likely as not) was made under this
+  # period's key, and Stripe answers a repeated key with that same charge. Only dealt
+  # with ones count: an entry added between an attempt and its retry must not move the
+  # key, or Stripe takes the money twice. An open one stops the charge anyway.
+  defp idempotency_key(%Invoice{} = invoice, %Subscription{} = subscription) do
+    key = "#{invoice.uuid}-#{subscription.renewal_attempts}"
+
+    dealt_with =
+      Enum.count(Invoice.unbooked_payments(invoice), fn entry ->
+        entry["reason"] != "second_payment" and is_binary(entry["resolved_at"])
+      end)
+
+    if dealt_with == 0, do: key, else: "#{key}-#{dealt_with}"
+  end
+
+  # What is kept of a charge that was taken. PayPal reports only an id.
+  defp taken(locked, invoice, amount, charge_result) do
+    %{
+      provider: locked.payment_method.provider,
+      charge_id: charge_result.provider_transaction_id || charge_result.id,
+      payment_intent_id: charge_result.metadata[:payment_intent_id],
+      amount: amount,
+      currency: reported_currency(charge_result.currency, invoice),
+      event_id: nil
+    }
+  end
+
+  defp reported_currency(reported, _invoice) when is_binary(reported) and reported != "",
+    do: reported
+
+  defp reported_currency(_reported, invoice), do: invoice.currency
 
   defp notify_refusal({:error, reason} = refusal, invoice, provider) do
     if uncertain?(provider, reason) do
@@ -669,16 +805,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
           "or record it by hand; it will not be retried."
       )
 
-      repo.rollback(
-        {:currency_mismatch,
-         %{
-           provider: locked.payment_method.provider,
-           charge_id: charge_result.provider_transaction_id,
-           amount: amount,
-           currency: charge_result.currency,
-           event_id: nil
-         }}
-      )
+      repo.rollback({:currency_mismatch, Process.get(@charged)})
     end
   end
 
@@ -688,17 +815,24 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
   defp currency_matches?(_reported, _expected), do: true
 
-  defp hold_charge(invoice, charge) do
-    case Billing.record_unbooked_payment(invoice, charge, "currency_mismatch") do
-      {:ok, _} ->
-        :ok
-
-      {:error, reason} ->
-        Logger.error(
-          "Could not keep the charge #{inspect(charge.charge_id)} on invoice " <>
-            "#{invoice.uuid}: #{inspect(reason)}"
-        )
+  # Never raises: see keeping_the_charge/1.
+  defp hold_charge(invoice, charge, reason) do
+    case Billing.record_unbooked_payment(invoice, charge, reason) do
+      {:ok, :already_recorded} -> :already_recorded
+      {:ok, _invoice} -> :held
+      {:error, error} -> not_held(invoice, charge, error)
     end
+  catch
+    kind, value -> not_held(invoice, charge, failure(kind, value))
+  end
+
+  defp not_held(invoice, charge, error) do
+    Logger.error(
+      "Could not keep the charge #{inspect(charge.charge_id)} on invoice " <>
+        "#{invoice.uuid}: #{brief(error)}"
+    )
+
+    :not_held
   end
 
   defp book(locked, invoice, amount, charge_result, description, repo) do
@@ -723,9 +857,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         # The money LEFT the customer's account and the ledger has no row for it. The
         # refusal aborted this transaction, so only a rollback is left from here.
         Logger.error(
-          "Charged #{amount} #{invoice.currency} for invoice #{invoice.invoice_number} " <>
-            "but failed to record it: #{inspect(reason)}. Reconcile it by hand; it will " <>
-            "not be retried."
+          "Payment for invoice #{invoice.invoice_number} refused by the ledger: " <>
+            brief(reason)
         )
 
         repo.rollback({:charged_not_recorded, reason})

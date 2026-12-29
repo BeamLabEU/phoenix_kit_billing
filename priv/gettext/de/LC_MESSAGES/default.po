@@ -6118,3 +6118,19 @@ msgstr "Geben Sie eine ganze Zahl von Tagen von 1 bis %{max} ein"
 
 msgid "Tax rate takes at most two decimal places"
 msgstr "Der Steuersatz darf höchstens zwei Nachkommastellen haben"
+
+#, elixir-autogen, elixir-format
+msgid "The payment was taken but could not be recorded: record it by hand or refund it at the provider."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Payment held for review: refund it at the provider or record it by hand."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Closed: the payment is recorded on the invoice."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here. An unpaid subscription invoice is then charged again: if that is not wanted, cancel the subscription first. Past the grace period, the retry cancels it."
+msgstr ""
