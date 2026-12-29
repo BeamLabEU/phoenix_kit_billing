@@ -118,6 +118,46 @@ defmodule PhoenixKitBilling.Web.SubscriptionStaleActionsTest do
     end
   end
 
+  # The edit page's Save writes what its selects show: after another action they must
+  # show the plan stored now, or Save would put the old one back.
+  describe "Save after another action, with the plan changed meanwhile" do
+    setup %{conn: conn, subscription: subscription} do
+      view = edit_page(conn, subscription)
+
+      {:ok, other} =
+        Billing.create_subscription_type(%{
+          name: "Other",
+          slug: "other-#{System.unique_integer([:positive])}",
+          price: Decimal.new("9.00"),
+          currency: "EUR",
+          trial_days: 14
+        })
+
+      change!(subscription, subscription_type_uuid: other.uuid, price: other.price)
+
+      %{view: view, other: other}
+    end
+
+    for event <- ["extend_subscription", "pause_subscription"] do
+      test "#{event} leaves the new plan", %{view: view, subscription: subscription, other: other} do
+        render_hook(view, unquote(event), %{})
+        render_hook(view, "save", %{})
+
+        assert stored(subscription).subscription_type_uuid == other.uuid
+      end
+    end
+
+    test "a refused Extend leaves the new plan",
+         %{view: view, subscription: subscription, other: other} do
+      renew!(subscription)
+
+      assert extend(view) =~ @changed
+      render_hook(view, "save", %{})
+
+      assert stored(subscription).subscription_type_uuid == other.uuid
+    end
+  end
+
   # Where each page's Cancel is, with whether it cancels at once.
   @cancels [
     {"the edit page's Cancel", :edit, "cancel_subscription", false},
