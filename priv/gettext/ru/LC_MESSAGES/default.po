@@ -936,6 +936,9 @@ msgstr "Невозможно удалить тип подписки с акти�
 msgid "Cannot delete the default currency"
 msgstr "Невозможно удалить валюту по умолчанию"
 
+msgid "The default currency cannot be disabled"
+msgstr "Валюту по умолчанию нельзя отключить"
+
 #: lib/phoenix_kit_billing/web/provider_settings.html.heex:381
 #, elixir-autogen, elixir-format
 msgid "Card payments (Baltics)"

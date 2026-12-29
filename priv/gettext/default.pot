@@ -934,6 +934,9 @@ msgstr ""
 msgid "Cannot delete the default currency"
 msgstr ""
 
+msgid "The default currency cannot be disabled"
+msgstr ""
+
 #: lib/phoenix_kit_billing/web/provider_settings.html.heex:381
 #, elixir-autogen, elixir-format
 msgid "Card payments (Baltics)"

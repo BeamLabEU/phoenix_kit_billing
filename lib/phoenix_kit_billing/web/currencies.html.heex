@@ -199,6 +199,11 @@
                           type="checkbox"
                           class="toggle toggle-success toggle-sm"
                           checked={currency.enabled}
+                          disabled={currency.is_default and currency.enabled}
+                          title={
+                            if currency.is_default,
+                              do: gettext("The default currency cannot be disabled")
+                          }
                           phx-click="toggle_enabled"
                           phx-value-uuid={currency.uuid}
                         />

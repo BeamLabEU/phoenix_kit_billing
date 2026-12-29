@@ -84,6 +84,7 @@ defmodule PhoenixKitBilling.Currency do
     |> validate_number(:exchange_rate, greater_than: 0)
     |> validate_inclusion(:rounding_rule, @rounding_rules)
     |> validate_charm_needs_two_decimals()
+    |> validate_default_stays_enabled()
     |> unique_constraint(:code, name: :phoenix_kit_currencies_code_uidx)
     # Chain V2 added the partial unique index on `(is_default) WHERE
     # is_default`. Without this declaration a second `is_default: true`
@@ -92,6 +93,15 @@ defmodule PhoenixKitBilling.Currency do
     # `set_default_currency/1` is the only path that demotes the incumbent.
     |> unique_constraint(:is_default, name: :phoenix_kit_currencies_default_uidx)
     |> upcase_code()
+  end
+
+  # Every price is kept in the default currency: it is not switched off.
+  defp validate_default_stays_enabled(changeset) do
+    if get_change(changeset, :enabled) == false and get_field(changeset, :is_default) do
+      add_error(changeset, :enabled, "the default currency cannot be disabled")
+    else
+      changeset
+    end
   end
 
   # §5: charm rules are defined in cents. A 0- or 3-decimal currency with

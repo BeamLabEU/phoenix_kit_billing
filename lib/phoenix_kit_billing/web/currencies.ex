@@ -84,6 +84,11 @@ defmodule PhoenixKitBilling.Web.Currencies do
   end
 
   @impl true
+  def handle_event(event, params, socket) when event in ["enable_currency", "disable_currency"] do
+    Authz.authorize(socket, :manage_settings, fn -> gated_event(event, params, socket) end)
+  end
+
+  @impl true
   def handle_event("set_default", params, socket) do
     Authz.authorize(socket, :manage_settings, fn -> gated_event("set_default", params, socket) end)
   end
@@ -294,24 +299,38 @@ defmodule PhoenixKitBilling.Web.Currencies do
     sorted_priority ++ Enum.sort_by(rest, & &1.code)
   end
 
-  defp gated_event("toggle_enabled", %{"uuid" => uuid}, socket),
-    do: with_stored(socket, uuid, &toggle_enabled(socket, &1))
+  # The switch in the table asks for the opposite of what it showed; the menu items
+  # name the state.
+  defp gated_event("toggle_enabled", %{"uuid" => uuid}, socket) do
+    with_stored(socket, uuid, fn stored, listed ->
+      set_enabled(socket, stored, !listed.enabled)
+    end)
+  end
+
+  defp gated_event("enable_currency", %{"uuid" => uuid}, socket),
+    do: with_stored(socket, uuid, fn stored, _listed -> set_enabled(socket, stored, true) end)
+
+  defp gated_event("disable_currency", %{"uuid" => uuid}, socket),
+    do: with_stored(socket, uuid, fn stored, _listed -> set_enabled(socket, stored, false) end)
 
   defp gated_event("set_default", %{"uuid" => uuid}, socket),
-    do: with_stored(socket, uuid, &make_default(socket, &1))
+    do: with_stored(socket, uuid, fn stored, _listed -> make_default(socket, stored) end)
 
   defp gated_event("delete_currency", %{"uuid" => uuid}, socket),
-    do: with_stored(socket, uuid, &delete(socket, &1))
+    do: with_stored(socket, uuid, fn stored, _listed -> delete(socket, stored) end)
 
   defp gated_event("save", %{"currency" => params}, socket) do
     case socket.assigns.editing_currency do
       nil -> save(socket, params)
-      %{uuid: uuid} -> with_stored(socket, uuid, fn _listed -> save(socket, params) end)
+      %{uuid: uuid} -> with_stored(socket, uuid, fn _, _ -> save(socket, params) end)
     end
   end
 
-  defp toggle_enabled(socket, currency) do
-    case Billing.update_currency(currency, %{enabled: !currency.enabled}) do
+  defp set_enabled(socket, %{is_default: true}, false),
+    do: {:noreply, refused(socket, gettext("The default currency cannot be disabled"))}
+
+  defp set_enabled(socket, currency, enabled) do
+    case Billing.update_currency(currency, %{enabled: enabled}) do
       {:ok, updated} ->
         Activity.log("billing.currency_updated",
           actor_uuid: Activity.actor_uuid(socket),
@@ -422,13 +441,14 @@ defmodule PhoenixKitBilling.Web.Currencies do
     end
   end
 
-  # The row the person pressed, while the currency is still stored: another admin may
-  # have deleted it since the list was read.
+  # `fun` gets the currency as it is stored and as the list showed it: another admin may
+  # have changed or deleted it since the list was read.
   defp with_stored(socket, uuid, fun) do
     listed = Enum.find(socket.assigns.currencies, &(&1.uuid == uuid))
+    stored = listed && Billing.get_currency(uuid)
 
-    if listed && Billing.get_currency(uuid) do
-      fun.(listed)
+    if stored do
+      fun.(stored, listed)
     else
       socket =
         socket
