@@ -332,7 +332,7 @@ defmodule PhoenixKitBilling.Errors do
   def message(:subscription_period_billed),
     do:
       gettext(
-        "This subscription cannot be extended while it is past due or its current period is already billed. Mark the invoice of the period as paid: the next period then starts by itself."
+        "This subscription cannot be extended while it is past due or its current period is already billed. If the customer has paid another way, mark the invoice of the period as paid: the next period then starts by itself."
       )
 
   def message(:subscription_not_resumable),

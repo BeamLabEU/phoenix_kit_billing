@@ -5251,7 +5251,7 @@ msgstr ""
 
 #: lib/phoenix_kit_billing/errors.ex
 #, elixir-autogen, elixir-format
-msgid "This subscription cannot be extended while it is past due or its current period is already billed. Mark the invoice of the period as paid: the next period then starts by itself."
+msgid "This subscription cannot be extended while it is past due or its current period is already billed. If the customer has paid another way, mark the invoice of the period as paid: the next period then starts by itself."
 msgstr ""
 
 #: lib/phoenix_kit_billing/errors.ex
