@@ -63,11 +63,11 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
 
   # -- helpers ------------------------------------------------------------------
 
-  # What the invoice carried when the provider was asked is sent to the test.
-  # What the provider is told is the mark written for this request. The sandbox is one
-  # connection, so the invoice read from inside the charge's transaction has it off
-  # already: every mark written is noted as it is written. That it is committed before
-  # the request is what the tests of a process that died show.
+  # The test is sent the mark written for each request, at the moment the provider is
+  # asked. The sandbox is one connection, so the invoice read from inside the charge's
+  # transaction has the mark off already: every mark is noted as it is written instead.
+  # That it is committed before the request is what the tests of a process that died
+  # show.
   defp note_marks(_context) do
     Repo.query!("CREATE TEMP TABLE pkb_test_marks (n serial, mark jsonb)")
 
@@ -590,8 +590,7 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
       test_pid = self()
 
       Req.Test.stub(__MODULE__, fn conn ->
-        noted = Repo.one!(from(i in Invoice, where: i.user_uuid == ^user.uuid))
-        send(test_pid, {:asked, Invoice.payment_uncertain(noted)})
+        send(test_pid, {:asked, noted()})
         settled().(conn)
       end)
 
