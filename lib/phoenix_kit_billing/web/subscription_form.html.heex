@@ -280,8 +280,13 @@
                 </div>
               </div>
 
-              <%!-- Extend button (not for cancelled) --%>
-              <%= if @subscription.status != "cancelled" do %>
+              <%!-- Extend: not for a cancelled one, and a past due one is told why --%>
+              <%= if @subscription.status == "past_due" do %>
+                <p class="mt-4 text-sm text-base-content/70">
+                  {Errors.message(:subscription_period_billed)}
+                </p>
+              <% end %>
+              <%= if @subscription.status not in ["cancelled", "past_due"] do %>
                 <div class="mt-4">
                   <button
                     type="button"

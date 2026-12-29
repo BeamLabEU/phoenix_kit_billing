@@ -5393,6 +5393,11 @@ msgstr "Jätkata saab ainult peatatud püsitellimust või püsitellimust, mille 
 
 #: lib/phoenix_kit_billing/errors.ex
 #, elixir-autogen, elixir-format
+msgid "This subscription cannot be extended while it is past due or its current period is already billed. If the customer has paid another way, mark the invoice of the period as paid: the next period then starts by itself."
+msgstr "Püsitellimust ei saa pikendada, kui see on võlgnevuses või jooksva perioodi kohta on arve juba koostatud. Kui klient on tasunud muul viisil, märkige perioodi arve makstuks: järgmine periood algab siis ise."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
 msgid "The subscription has changed since the page was opened. Check it and try again."
 msgstr "Püsitellimus on pärast lehe avamist muutunud. Kontrollige seda ja proovige uuesti."
 
