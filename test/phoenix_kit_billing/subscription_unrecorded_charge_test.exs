@@ -356,7 +356,9 @@ defmodule PhoenixKitBilling.SubscriptionUnrecordedChargeTest do
       subscription = unrecorded!()
 
       {:ok, _} = book_by_webhook(subscription, %{amount: Decimal.new("1.00")})
-      {:ok, _} = book_by_webhook(subscription, %{amount: Decimal.new("1.00"), payment_method: "bank"})
+
+      {:ok, _} =
+        book_by_webhook(subscription, %{amount: Decimal.new("1.00"), payment_method: "bank"})
 
       {:ok, _} =
         book_by_webhook(subscription, %{

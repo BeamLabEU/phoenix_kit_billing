@@ -569,7 +569,8 @@ defmodule PhoenixKitBilling.Invoice do
   `metadata["unbooked_payments"]`: money the customer paid that is not on the
   ledger. Each entry carries `"reason"`: `"currency_mismatch"` (paid in another
   currency than the invoice's), `"second_payment"` (a payment on an invoice that was
-  already paid) or `"exceeds_remaining"` (more than was left to pay). An entry an
+  already paid), `"exceeds_remaining"` (more than was left to pay) or `"not_recorded"`
+  (taken, and the ledger write failed). An entry an
   admin has dealt with carries `"resolved_at"`. Empty when there are none.
   """
   @spec unbooked_payments(t()) :: [map()]

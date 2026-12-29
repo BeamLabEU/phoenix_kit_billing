@@ -5732,15 +5732,16 @@ defmodule PhoenixKitBilling do
     end
   end
 
-  @unbooked_reasons ~w(currency_mismatch second_payment exceeds_remaining)
+  @unbooked_reasons ~w(currency_mismatch second_payment exceeds_remaining not_recorded)
 
   @doc """
   Keeps on the invoice a provider payment that was NOT booked, for an admin to deal
   with: refund it at the provider, or book it by hand.
 
   `reason` is `"currency_mismatch"` (the provider took another currency than the
-  invoice's), `"second_payment"` (the invoice was already paid by another payment)
-  or `"exceeds_remaining"` (more than was left to pay). The entry goes to
+  invoice's), `"second_payment"` (the invoice was already paid by another payment),
+  `"exceeds_remaining"` (more than was left to pay) or `"not_recorded"` (the money was
+  taken and the ledger write failed). The entry goes to
   `metadata["unbooked_payments"]` with `"provider"`, `"charge_id"`, `"amount"`,
   `"currency"`, `"event_id"`, `"reason"` and `"at"` (ids and amounts only), and
   `"amount_minor"` when the provider reported the amount in minor units. `charge`
@@ -5805,12 +5806,21 @@ defmodule PhoenixKitBilling do
   list) as dealt with: the admin refunded it at the provider or booked it by hand.
   The entry stays on the invoice, with `"resolved_at"` and `"resolved_by_uuid"`.
   While a held payment is open, the invoice offers no payment (see
-  `Invoice.payment_under_review?/1`).
+  `Invoice.payment_under_review?/1`). When none is left open on the invoice of a past
+  due subscription's current period, a dunning retry is queued: it charges an unpaid
+  invoice again, and moves a paid one to the next period.
 
   Returns `{:ok, invoice}`, `{:error, :not_found}` (no such entry, or the invoice is
   gone) or `{:error, :already_recorded}` (it was resolved before).
   """
   def resolve_unbooked_payment(%Invoice{} = invoice, index, opts \\ []) when is_integer(index) do
+    with {:ok, stored} <- mark_unbooked_resolved(invoice, index, opts) do
+      _ = if not Invoice.payment_under_review?(stored), do: queue_retry_after_check(stored)
+      {:ok, stored}
+    end
+  end
+
+  defp mark_unbooked_resolved(invoice, index, opts) do
     unwrap_transaction(fn ->
       with %Invoice{} = locked <- fetch_locked_invoice(invoice),
            entries = Invoice.unbooked_payments(locked),
@@ -7367,6 +7377,7 @@ defmodule PhoenixKitBilling do
         # update whenever the ledger sum happens to equal the old value,
         # leaving the column out of step with the ledger.
         invoice_broadcasts = apply_transaction_to_invoice(locked, amount, transaction)
+        if Decimal.positive?(amount), do: close_booked_charge(locked, transaction)
 
         transaction_broadcast =
           if Decimal.negative?(amount),
@@ -7383,6 +7394,54 @@ defmodule PhoenixKitBilling do
       {:error, changeset} ->
         repo().rollback(changeset)
     end
+  end
+
+  # A charge held as `not_recorded` that is now on the ledger (the provider's webhook
+  # booked it) leaves an admin nothing to refund or book.
+  defp close_booked_charge(%Invoice{} = locked, %Transaction{} = transaction) do
+    stored = fetch_locked_invoice(locked)
+    entries = Invoice.unbooked_payments(stored)
+    closed = Enum.map(entries, &close_if_booked(&1, transaction))
+
+    if closed != entries do
+      stored
+      |> Ecto.Changeset.change(metadata: Map.put(stored.metadata, "unbooked_payments", closed))
+      |> repo().update!()
+    end
+  end
+
+  defp close_if_booked(%{"reason" => "not_recorded"} = entry, transaction) do
+    if not is_binary(entry["resolved_at"]) and booked_charge?(entry, transaction) do
+      Map.merge(entry, %{"resolved_at" => now_iso(), "resolution" => "booked"})
+    else
+      entry
+    end
+  end
+
+  defp close_if_booked(entry, _transaction), do: entry
+
+  # The same charge: provider, currency, amount, and one of its ids.
+  defp booked_charge?(%{"amount" => amount} = entry, transaction) when is_binary(amount) do
+    entry["provider"] == transaction.payment_method and
+      entry["currency"] == transaction.currency and
+      Decimal.equal?(Decimal.new(amount), transaction.amount) and
+      shares_id?(entry, transaction)
+  end
+
+  defp booked_charge?(_entry, _transaction), do: false
+
+  defp shares_id?(entry, %Transaction{} = transaction) do
+    data = transaction.provider_data || %{}
+
+    booked = [
+      transaction.provider_transaction_id
+      | Enum.map([:charge_id, :payment_intent_id, :id], &(data[&1] || data[to_string(&1)]))
+    ]
+
+    Enum.any?(
+      [entry["charge_id"], entry["payment_intent_id"]],
+      &(is_binary(&1) and &1 != "" and &1 in booked)
+    )
   end
 
   # What the LOCKED invoice allows: see the comments in do_record_transaction/4.

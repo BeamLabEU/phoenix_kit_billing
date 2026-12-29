@@ -6239,3 +6239,19 @@ msgstr "Arveldusintervalli ei saa muuta, kuni tellimused kasutavad seda tüüpi.
 
 msgid "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
 msgstr "Selle tellimuse tüübi tingimused on pärast lehe avamist muutunud. Kontrollige hinda ja arveldusintervalli ning kinnitage uuesti."
+
+#, elixir-autogen, elixir-format
+msgid "The payment was taken but could not be recorded: record it by hand or refund it at the provider."
+msgstr "Makse võeti vastu, kuid seda ei õnnestunud kirjendada: kirjendage see käsitsi või tagastage teenusepakkuja juures."
+
+#, elixir-autogen, elixir-format
+msgid "Payment held for review: refund it at the provider or record it by hand."
+msgstr "Makse ootab ülevaatust: tagastage see teenusepakkuja juures või kirjendage käsitsi."
+
+#, elixir-autogen, elixir-format
+msgid "Closed: the payment is recorded on the invoice."
+msgstr "Suletud: makse on arvel kirjendatud."
+
+#, elixir-autogen, elixir-format
+msgid "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here. An unpaid subscription invoice is then charged again: if that is not wanted, cancel the subscription first. Past the grace period, the retry cancels it."
+msgstr "Kas märkida see makse lahendatuks (teenusepakkuja juures tagastatud või käsitsi kirjendatud)? Siin midagi ei tagastata ega kirjendata. Tasumata püsitellimuse arvet üritatakse seejärel uuesti debiteerida: kui seda ei soovita, tühistage enne püsitellimus. Pärast ajapikendust tühistab korduskatse selle."

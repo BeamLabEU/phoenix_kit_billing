@@ -6097,3 +6097,19 @@ msgstr "L’intervalle de facturation ne peut pas être modifié tant que des ab
 
 msgid "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
 msgstr "Les conditions de ce type d’abonnement ont changé depuis l’ouverture de la page. Vérifiez le prix et l’intervalle de facturation, puis confirmez à nouveau."
+
+#, elixir-autogen, elixir-format
+msgid "The payment was taken but could not be recorded: record it by hand or refund it at the provider."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Payment held for review: refund it at the provider or record it by hand."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Closed: the payment is recorded on the invoice."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here. An unpaid subscription invoice is then charged again: if that is not wanted, cancel the subscription first. Past the grace period, the retry cancels it."
+msgstr ""

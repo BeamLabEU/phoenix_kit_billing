@@ -6253,3 +6253,19 @@ msgstr "Расчётный интервал нельзя изменить, по�
 
 msgid "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
 msgstr "Условия этого типа подписки изменились после открытия страницы. Проверьте цену и расчётный интервал и подтвердите ещё раз."
+
+#, elixir-autogen, elixir-format
+msgid "The payment was taken but could not be recorded: record it by hand or refund it at the provider."
+msgstr "Платёж взят, но его не удалось учесть: запишите его вручную или верните у провайдера."
+
+#, elixir-autogen, elixir-format
+msgid "Payment held for review: refund it at the provider or record it by hand."
+msgstr "Платёж отложен на проверку: верните его у провайдера или запишите вручную."
+
+#, elixir-autogen, elixir-format
+msgid "Closed: the payment is recorded on the invoice."
+msgstr "Закрыто: платёж учтён на счёте."
+
+#, elixir-autogen, elixir-format
+msgid "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here. An unpaid subscription invoice is then charged again: if that is not wanted, cancel the subscription first. Past the grace period, the retry cancels it."
+msgstr "Отметить этот платёж разобранным (возвращён у провайдера или записан вручную)? Здесь ничего не возвращается и не учитывается. Неоплаченный счёт подписки после этого спишут снова: если это не нужно, сначала отмените подписку. После льготного срока повторная попытка отменит её."

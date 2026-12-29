@@ -160,7 +160,12 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
       {:ok, held} =
         Billing.record_unbooked_payment(
           invoice,
-          %{provider: "stripe", charge_id: "ch_1", amount: Decimal.new("100.00"), currency: "EUR"},
+          %{
+            provider: "stripe",
+            charge_id: "ch_1",
+            amount: Decimal.new("100.00"),
+            currency: "EUR"
+          },
           "not_recorded"
         )
 

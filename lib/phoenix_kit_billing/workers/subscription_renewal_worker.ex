@@ -155,7 +155,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
     case result do
       # Past due, so no renewal charges it again, and no dunning for the same reason.
       {:error, {:charged_not_recorded, _reason}} ->
-        SubscriptionCharge.mark_past_due(subscription, also_paused: true)
+        SubscriptionCharge.mark_past_due_after_charge(subscription)
 
       other ->
         other
