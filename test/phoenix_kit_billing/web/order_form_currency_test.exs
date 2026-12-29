@@ -199,9 +199,11 @@ defmodule PhoenixKitBilling.Web.OrderFormCurrencyTest do
       |> render_submit()
     end
 
-    defp refused(view, order_params) do
+    # The line at 1.00 leaves the total below zero; with a currency changed
+    # elsewhere the save is refused before that, over the currency.
+    defp refused(view, order_params, why \\ "below zero") do
       html = save(view, order_params, "1.00")
-      assert html =~ "below zero"
+      assert html =~ why
     end
 
     defp stored(order), do: Billing.get_order!(order.uuid)
@@ -269,7 +271,7 @@ defmodule PhoenixKitBilling.Web.OrderFormCurrencyTest do
       view = edit(conn, order)
       changed_elsewhere(order, "USD")
 
-      refused(view, %{})
+      refused(view, %{}, "currency of this order was changed")
       assert selected?(view, "USD")
       save(view, %{"notes" => "a note"})
 
@@ -284,7 +286,7 @@ defmodule PhoenixKitBilling.Web.OrderFormCurrencyTest do
       changed_elsewhere(order, "SEK")
       disable(currency)
 
-      refused(view, %{})
+      refused(view, %{}, "currency of this order was changed")
 
       assert selected?(view, "SEK")
     end
@@ -295,7 +297,7 @@ defmodule PhoenixKitBilling.Web.OrderFormCurrencyTest do
       view = edit(conn, order)
       changed_elsewhere(order, "USD")
 
-      refused(view, %{})
+      refused(view, %{}, "currency of this order was changed")
       save(view, %{"currency" => "EUR"})
 
       assert stored(order).currency == "EUR"
@@ -307,6 +309,80 @@ defmodule PhoenixKitBilling.Web.OrderFormCurrencyTest do
              live(conn, "/en/admin/billing/orders/#{Ecto.UUID.generate()}/edit")
 
     assert to =~ "/admin/billing/orders"
+  end
+
+  # A price typed under one currency must not be saved as a price in another.
+  describe "amounts typed in a form opened before the currency changed" do
+    @changed "currency of this order was changed"
+
+    defp priced_order(user) do
+      {:ok, order} =
+        Billing.create_order(user, %{
+          "subtotal" => "100.00",
+          "total" => "100.00",
+          "currency" => "EUR",
+          "billing_snapshot" => %{"email" => "g@example.com"},
+          "line_items" => [
+            %{"name" => "Item", "quantity" => 1, "unit_price" => "100.00", "total" => "100.00"}
+          ]
+        })
+
+      order
+    end
+
+    defp stale_form(conn, user) do
+      order = priced_order(user)
+      view = edit(conn, order)
+      {:ok, _} = Billing.update_order(Billing.get_order!(order.uuid), %{"currency" => "USD"})
+      {view, order}
+    end
+
+    defp submit(view, params), do: view |> form(@form, params) |> render_submit()
+
+    defp amounts(order) do
+      order = Billing.get_order!(order.uuid)
+      {Decimal.to_string(order.total), order.currency, order.notes}
+    end
+
+    test "are not saved, and what was typed stays for a second save", %{conn: conn, user: user} do
+      {view, order} = stale_form(conn, user)
+
+      html = submit(view, %{"line_item_0_price" => "120.00", "order" => %{"notes" => "typed"}})
+
+      assert html =~ @changed
+      assert amounts(order) == {"100.00", "USD", nil}
+      assert selected?(view, "USD")
+      assert has_element?(view, "input[name='line_item_0_price'][value='120.00']")
+      assert has_element?(view, "textarea[name='order[notes]']", "typed")
+
+      submit(view, %{})
+
+      assert amounts(order) == {"120.00", "USD", "typed"}
+    end
+
+    test "of a changed quantity alone are not saved either", %{conn: conn, user: user} do
+      {view, order} = stale_form(conn, user)
+
+      assert submit(view, %{"line_item_0_qty" => "2"}) =~ @changed
+
+      assert amounts(order) == {"100.00", "USD", nil}
+    end
+
+    test "are saved at once with a currency the operator picked", %{conn: conn, user: user} do
+      {view, order} = stale_form(conn, user)
+
+      submit(view, %{"line_item_0_price" => "120.00", "order" => %{"currency" => "GBP"}})
+
+      assert amounts(order) == {"120.00", "GBP", nil}
+    end
+
+    test "do not stand in the way of a note alone", %{conn: conn, user: user} do
+      {view, order} = stale_form(conn, user)
+
+      submit(view, %{"order" => %{"notes" => "a note"}})
+
+      assert amounts(order) == {"100.00", "USD", "a note"}
+    end
   end
 
   describe "a new order" do

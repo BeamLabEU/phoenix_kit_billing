@@ -5377,6 +5377,10 @@ msgstr "Teie tellimused ilmuvad siia pärast esimese tellimuse esitamist"
 msgid "This invoice has payments on it. Refund them before voiding it."
 msgstr "Sellel arvel on makseid. Tagastage need enne arve tühistamist."
 
+#: lib/phoenix_kit_billing/errors.ex
+msgid "The currency of this order was changed. Check the amounts and save again."
+msgstr "Selle tellimuse valuutat muudeti. Kontrollige summasid ja salvestage uuesti."
+
 #: lib/phoenix_kit_billing/errors.ex:267
 #, elixir-autogen, elixir-format
 msgid "The total and currency of this order cannot change while it has an open invoice. Void the invoice or move it to the trash first."

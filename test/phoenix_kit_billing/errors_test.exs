@@ -384,6 +384,11 @@ defmodule PhoenixKitBilling.ErrorsTest do
     test ":nothing_to_pay",
       do: assert(Errors.message(:nothing_to_pay) == "There is nothing left to pay.")
 
+    test ":order_currency_changed" do
+      assert Errors.message(:order_currency_changed) ==
+               "The currency of this order was changed. Check the amounts and save again."
+    end
+
     test ":order_amount_invoiced",
       do:
         assert(

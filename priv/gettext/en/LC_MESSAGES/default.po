@@ -5376,6 +5376,10 @@ msgstr "Your orders will appear here once you place one"
 msgid "This invoice has payments on it. Refund them before voiding it."
 msgstr "This invoice has payments on it. Refund them before voiding it."
 
+#: lib/phoenix_kit_billing/errors.ex
+msgid "The currency of this order was changed. Check the amounts and save again."
+msgstr "The currency of this order was changed. Check the amounts and save again."
+
 #: lib/phoenix_kit_billing/errors.ex:267
 #, elixir-autogen, elixir-format
 msgid "The total and currency of this order cannot change while it has an open invoice. Void the invoice or move it to the trash first."

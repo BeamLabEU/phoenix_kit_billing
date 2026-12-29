@@ -643,10 +643,38 @@ defmodule PhoenixKitBilling.Web.OrderForm do
     |> assign_currency_options()
   end
 
+  # New amounts were typed under the currency the form shows. When the operator
+  # did not pick another, the stored order still has to be in that one.
+  defp amounts_currency(%{assigns: %{shown_currency: shown}}, %{"total" => _} = params)
+       when is_binary(shown) and not is_map_key(params, "currency"),
+       do: [expected_currency: shown]
+
+  defp amounts_currency(_socket, _params), do: []
+
+  # Shows the stored currency and keeps what was typed, so a second save is a choice.
+  defp show_changed_currency(socket, params) do
+    case Billing.get_order(socket.assigns.order.uuid) do
+      nil ->
+        {:noreply,
+         socket
+         |> put_flash(:error, Errors.message(:not_found))
+         |> push_navigate(to: Routes.path("/admin/billing/orders"))}
+
+      stored ->
+        changeset = stored |> Billing.change_order(params) |> Map.put(:action, :validate)
+
+        {:noreply,
+         socket
+         |> after_refusal(params, changeset)
+         |> assign(:form, to_form(changeset))
+         |> put_flash(:error, Errors.message(:order_currency_changed))}
+    end
+  end
+
   defp save_order(socket, params) do
     result =
       if socket.assigns.order do
-        Billing.update_order(socket.assigns.order, params)
+        Billing.update_order(socket.assigns.order, params, amounts_currency(socket, params))
       else
         Billing.create_order(params)
       end
@@ -679,6 +707,9 @@ defmodule PhoenixKitBilling.Web.OrderForm do
          socket
          |> put_flash(:error, Errors.message(:not_found))
          |> push_navigate(to: Routes.path("/admin/billing/orders"))}
+
+      {:error, :order_currency_changed} ->
+        show_changed_currency(socket, params)
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply,
