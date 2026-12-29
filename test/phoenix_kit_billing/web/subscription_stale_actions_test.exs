@@ -1,13 +1,16 @@
 defmodule PhoenixKitBilling.Web.SubscriptionStaleActionsTest do
   @moduledoc """
   Extend and Cancel on a subscription that moved on while the page was open: a
-  renewal, another admin. Nothing is written over what the person did not see, and
-  the period never ends sooner than it did.
+  renewal, another admin. Nothing is written over what the person did not see, the
+  period never ends sooner than it did, and the page says only what happened to the
+  press just made.
   """
 
   use PhoenixKitBilling.LiveCase
 
+  alias Ecto.Adapters.SQL
   alias PhoenixKitBilling, as: Billing
+  alias PhoenixKitBilling.Events
   alias PhoenixKitBilling.Subscription
   alias PhoenixKitBilling.Test.Repo
 
@@ -106,6 +109,27 @@ defmodule PhoenixKitBilling.Web.SubscriptionStaleActionsTest do
       assert stored(subscription).current_period_end == @ends
     end
 
+    test "writes nothing once someone set it to cancel",
+         %{conn: conn, subscription: subscription} do
+      view = edit_page(conn, subscription)
+      change!(subscription, cancel_at_period_end: true)
+
+      assert extend(view) =~ @changed
+      assert stored(subscription).current_period_end == @ends
+    end
+
+    test "takes the notice of an earlier success away when it refuses",
+         %{conn: conn, subscription: subscription} do
+      view = edit_page(conn, subscription)
+      assert extend(view) =~ "Subscription extended"
+      renew!(subscription)
+
+      html = extend(view)
+
+      assert html =~ @changed
+      refute html =~ "Subscription extended"
+    end
+
     test "in a second window writes nothing over the first",
          %{conn: conn, subscription: subscription} do
       first = edit_page(conn, subscription)
@@ -156,6 +180,73 @@ defmodule PhoenixKitBilling.Web.SubscriptionStaleActionsTest do
 
       assert stored(subscription).subscription_type_uuid == other.uuid
     end
+  end
+
+  defp cancellations_logged(subscription) do
+    %{rows: [[count]]} =
+      SQL.query!(
+        Repo,
+        "SELECT count(*) FROM phoenix_kit_activities " <>
+          "WHERE action = 'billing.subscription_cancelled' AND resource_uuid::text = $1",
+        [subscription.uuid]
+      )
+
+    count
+  end
+
+  describe "what a refusal leaves behind" do
+    test "a Cancel already made in another window is not made again",
+         %{conn: conn, subscription: subscription} do
+      first = edit_page(conn, subscription)
+      second = edit_page(conn, subscription)
+      Events.subscribe_subscriptions()
+
+      render_hook(first, "cancel_subscription", %{})
+      assert_receive {:subscription_cancelled, _}
+      assert cancellations_logged(subscription) == 1
+
+      assert render_hook(second, "cancel_subscription", %{}) =~ @changed
+      refute_receive {:subscription_cancelled, _}, 100
+      assert cancellations_logged(subscription) == 1
+    end
+
+    test "no activity and no event", %{conn: conn, subscription: subscription} do
+      extending = edit_page(conn, subscription)
+      cancelling = edit_page(conn, subscription)
+      renew!(subscription)
+      Events.subscribe_subscriptions()
+
+      assert extend(extending) =~ @changed
+      assert render_hook(cancelling, "cancel_subscription", %{}) =~ @changed
+
+      refute_activity_logged("billing.subscription_extended", resource_uuid: subscription.uuid)
+      assert cancellations_logged(subscription) == 0
+      refute_receive {:subscription_cancelled, _}, 100
+    end
+
+    test "a subscription that is gone is not written",
+         %{conn: conn, subscription: subscription} do
+      view = edit_page(conn, subscription)
+      Repo.delete!(stored(subscription))
+
+      assert extend(view) =~ "Failed to extend"
+      assert {:error, :not_found} = Billing.extend_subscription(subscription, @extension)
+
+      assert {:error, :not_found} =
+               Billing.cancel_subscription(subscription, if_unchanged: true)
+
+      refute Repo.get(Subscription, subscription.uuid)
+    end
+  end
+
+  test "cancel_subscription without the option cancels the struct it is given",
+       %{subscription: subscription} do
+    renewed = renew!(subscription)
+
+    assert {:ok, _} = Billing.cancel_subscription(subscription)
+
+    assert %{cancel_at_period_end: true} = stored = stored(subscription)
+    assert stored.current_period_end == renewed.current_period_end
   end
 
   # Where each page's Cancel is, with whether it cancels at once.

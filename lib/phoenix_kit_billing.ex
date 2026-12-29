@@ -7840,9 +7840,8 @@ defmodule PhoenixKitBilling do
 
   - `immediately: true` - Cancel immediately instead of at period end
   - `if_unchanged: true` - Cancel only what the given struct shows: decided on the
-    stored row, under its lock, and if its status or period end has moved since (a
-    renewal ran, someone else changed it), or the pending cancellation the struct
-    shows was taken back, nothing is written and
+    stored row, under its lock, and if its status, period end or pending cancellation
+    has moved since (a renewal ran, someone else changed it), nothing is written and
     `{:error, :subscription_changed}` is returned. Without it the struct is written
     as given. For a person cancelling what a page showed them.
 
@@ -7874,8 +7873,8 @@ defmodule PhoenixKitBilling do
   @doc """
   Moves the end of the current period `days` later, as the given struct shows it.
 
-  Decided on the stored row, under its lock: if its status or period end has moved
-  since the struct was read (a renewal ran, someone else extended or cancelled it),
+  Decided on the stored row, under its lock: if its status, period end or pending
+  cancellation has moved since the struct was read (a renewal ran, someone else extended or cancelled it),
   nothing is written and `{:error, :subscription_changed}` is returned. The end only
   ever moves later.
 
@@ -7898,7 +7897,7 @@ defmodule PhoenixKitBilling do
   defp write_if_unchanged(%Subscription{} = shown, build) do
     unchanged? = fn stored ->
       stored.status == shown.status and stored.current_period_end == shown.current_period_end and
-        (not shown.cancel_at_period_end or stored.cancel_at_period_end)
+        stored.cancel_at_period_end == shown.cancel_at_period_end
     end
 
     transition_subscription(shown, unchanged?, :subscription_changed, build)

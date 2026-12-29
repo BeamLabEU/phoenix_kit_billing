@@ -138,6 +138,8 @@ defmodule PhoenixKitBilling.Web.Subscriptions do
 
   @impl true
   def handle_event("cancel_subscription", params, socket) do
+    socket = clear_flash(socket)
+
     Authz.authorize(socket, :manage_subscriptions, fn ->
       gated_event("cancel_subscription", params, socket)
     end)
