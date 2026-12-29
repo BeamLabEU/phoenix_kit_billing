@@ -405,8 +405,9 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
         %{assigns: %{subscription: %{current_period_end: nil}}} = socket
       ) do
     {:noreply,
-     assign(
-       socket,
+     socket
+     |> without_notices()
+     |> assign(
        :error,
        gettext("Cannot extend a subscription that has no current billing period.")
      )}

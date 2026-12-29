@@ -7874,12 +7874,17 @@ defmodule PhoenixKitBilling do
   Moves the end of the current period `days` later, as the given struct shows it.
 
   Decided on the stored row, under its lock: if its status, period end or pending
-  cancellation has moved since the struct was read (a renewal ran, someone else extended or cancelled it),
-  nothing is written and `{:error, :subscription_changed}` is returned. The end only
-  ever moves later.
+  cancellation has moved since the struct was read (a renewal ran, someone else
+  extended or cancelled it), nothing is written and `{:error, :subscription_changed}`
+  is returned. The end only ever moves later.
 
-  Returns `{:ok, subscription}`, `{:error, :subscription_changed}` or
-  `{:error, :not_found}`.
+  Refused with `{:error, :subscription_period_billed}` while the subscription is past
+  due, or its current period has an invoice, paid or not. The retry, the daily run and
+  the invoice all go by the end it has: moved, the period would never be collected, or
+  would be billed a second time. Mark the invoice paid and the period moves on.
+
+  Returns `{:ok, subscription}`, `{:error, :subscription_changed}`,
+  `{:error, :subscription_period_billed}` or `{:error, :not_found}`.
   """
   def extend_subscription(
         %Subscription{current_period_end: %DateTime{}} = subscription,
@@ -7887,10 +7892,20 @@ defmodule PhoenixKitBilling do
       )
       when is_integer(days) and days > 0 do
     write_if_unchanged(subscription, fn stored ->
-      period_end = DateTime.add(stored.current_period_end, days, :day)
-      Ecto.Changeset.change(stored, current_period_end: period_end)
+      if period_open?(stored) do
+        period_end = DateTime.add(stored.current_period_end, days, :day)
+        Ecto.Changeset.change(stored, current_period_end: period_end)
+      else
+        {:error, :subscription_period_billed}
+      end
     end)
   end
+
+  # Nothing has been billed for the current period, and no retry is waiting on it.
+  defp period_open?(%Subscription{status: "past_due"}), do: false
+
+  defp period_open?(%Subscription{} = stored),
+    do: is_nil(SubscriptionCharge.current_period_invoice(stored))
 
   # Writes over the row only while it is what the caller's struct shows. The lock also
   # waits out a renewal that is charging this subscription.

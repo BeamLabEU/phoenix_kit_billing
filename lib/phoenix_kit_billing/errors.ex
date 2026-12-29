@@ -119,6 +119,7 @@ defmodule PhoenixKitBilling.Errors do
           | :subscription_not_changeable
           | :subscription_not_pausable
           | :subscription_not_resumable
+          | :subscription_period_billed
           | :subscription_type_inactive
           | :subscription_type_interval_in_use
           | :subscription_type_not_found
@@ -327,6 +328,12 @@ defmodule PhoenixKitBilling.Errors do
 
   def message(:subscription_not_pausable),
     do: gettext("Only an active or trialing subscription can be paused.")
+
+  def message(:subscription_period_billed),
+    do:
+      gettext(
+        "This subscription cannot be extended while it is past due or its current period is already billed. Mark the invoice of the period as paid: the next period then starts by itself."
+      )
 
   def message(:subscription_not_resumable),
     do: gettext("Only a paused subscription or a pending cancellation can be resumed.")

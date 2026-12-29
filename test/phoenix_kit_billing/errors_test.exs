@@ -457,6 +457,13 @@ defmodule PhoenixKitBilling.ErrorsTest do
   end
 
   describe "message/1 for a subscription" do
+    test ":subscription_period_billed",
+      do:
+        assert(
+          Errors.message(:subscription_period_billed) =~
+            "cannot be extended while it is past due"
+        )
+
     test ":subscription_changed",
       do: assert(Errors.message(:subscription_changed) =~ "The subscription has changed")
 

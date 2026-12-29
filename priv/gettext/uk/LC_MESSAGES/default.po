@@ -5264,6 +5264,11 @@ msgstr "Відновити можна лише призупинену підпи
 
 #: lib/phoenix_kit_billing/errors.ex
 #, elixir-autogen, elixir-format
+msgid "This subscription cannot be extended while it is past due or its current period is already billed. Mark the invoice of the period as paid: the next period then starts by itself."
+msgstr "Підписку не можна продовжити, доки вона прострочена або на поточний період уже виставлено рахунок. Позначте рахунок періоду оплаченим: наступний період почнеться сам."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
 msgid "The subscription has changed since the page was opened. Check it and try again."
 msgstr "Підписка змінилася після відкриття сторінки. Перевірте її та повторіть."
 
