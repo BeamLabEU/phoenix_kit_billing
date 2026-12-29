@@ -1,0 +1,218 @@
+defmodule PhoenixKitBilling.Web.StalePagesTest do
+  @moduledoc """
+  An action on a page that has fallen behind: what it was asked of was changed or
+  deleted meanwhile. The page says so, shows what is stored (or goes to the list when
+  the record is gone) and does not crash.
+  """
+
+  use PhoenixKitBilling.LiveCase, async: false
+
+  alias PhoenixKit.Settings
+  alias PhoenixKitBilling, as: Billing
+  alias PhoenixKitBilling.{Currency, Invoice, Subscription, SubscriptionType}
+  alias PhoenixKitBilling.Test.Repo
+
+  setup %{conn: conn} do
+    Settings.update_setting("billing_enabled", "true")
+    user = fixture_user()
+
+    {:ok, conn: put_test_scope(conn, fake_scope(user_uuid: user.uuid, email: user.email)),
+     user: user}
+  end
+
+  defp type! do
+    {:ok, type} =
+      Billing.create_subscription_type(%{
+        name: "Stale plan",
+        slug: "plan-#{System.unique_integer([:positive])}",
+        price: Decimal.new("5.00"),
+        currency: "EUR",
+        trial_days: 14
+      })
+
+    type
+  end
+
+  defp open(conn, path) do
+    {:ok, view, _html} = live(conn, "/en/admin/billing" <> path)
+    view
+  end
+
+  describe "the types list, for a type deleted meanwhile" do
+    for {name, event} <- [
+          {"Delete", "delete_subscription_type"},
+          {"Deactivate", "toggle_active"},
+          {"Apply price", "apply_plan_price"}
+        ] do
+      test "#{name} says it is gone and drops the row", %{conn: conn} do
+        type = type!()
+        view = open(conn, "/subscription-types")
+        assert render(view) =~ type.name
+        Repo.delete!(type)
+
+        html = render_hook(view, unquote(event), %{"uuid" => type.uuid})
+
+        assert html =~ "Subscription type not found"
+        refute has_element?(view, ~s([phx-value-uuid="#{type.uuid}"]))
+      end
+    end
+  end
+
+  test "saving a type deleted meanwhile goes to the list", %{conn: conn} do
+    type = type!()
+    view = open(conn, "/subscription-types/#{type.uuid}/edit")
+    Repo.delete!(type)
+
+    render_hook(view, "save", %{"subscription_type" => %{"name" => "Renamed"}})
+
+    assert_redirect(view, "/en/admin/billing/subscription-types")
+    refute Repo.get(SubscriptionType, type.uuid)
+  end
+
+  describe "pause and resume" do
+    setup %{user: user} do
+      {:ok, subscription} =
+        Billing.create_subscription(user.uuid, %{subscription_type_uuid: type!().uuid})
+
+      %{subscription: Repo.get!(Subscription, subscription.uuid)}
+    end
+
+    for {page, path, event} <- [
+          {"the subscription page", "", "pause"},
+          {"the subscription page", "", "resume"},
+          {"the edit page", "/edit", "pause_subscription"},
+          {"the edit page", "/edit", "resume_subscription"}
+        ] do
+      test "#{event} on #{page} goes to the list when it is gone",
+           %{conn: conn, subscription: subscription} do
+        view = open(conn, "/subscriptions/#{subscription.uuid}" <> unquote(path))
+        Repo.delete!(subscription)
+
+        render_hook(view, unquote(event), %{})
+
+        assert_redirect(view, "/en/admin/billing/subscriptions")
+      end
+    end
+
+    for {page, path, event} <- [
+          {"the subscription page", "", "pause"},
+          {"the edit page", "/edit", "pause_subscription"}
+        ] do
+      test "#{event} on #{page} shows the stored status after a refusal",
+           %{conn: conn, subscription: subscription} do
+        view = open(conn, "/subscriptions/#{subscription.uuid}" <> unquote(path))
+        assert has_element?(view, ~s([phx-click="#{unquote(event)}"]))
+
+        subscription |> Ecto.Changeset.change(status: "cancelled") |> Repo.update!()
+        render_hook(view, unquote(event), %{})
+
+        refute has_element?(view, ~s([phx-click="#{unquote(event)}"]))
+      end
+    end
+  end
+
+  test "a receipt generated meanwhile appears on the invoice page",
+       %{conn: conn, user: user} do
+    {:ok, invoice} =
+      Billing.create_invoice(user.uuid, %{total: Decimal.new("30.00"), currency: "EUR"})
+
+    {:ok, sent} = invoice |> Invoice.status_changeset("sent") |> Repo.update()
+    {:ok, _} = Billing.record_payment(sent, %{amount: "30.00", payment_method: "bank"}, nil)
+
+    view = open(conn, "/invoices/#{invoice.uuid}")
+    assert has_element?(view, ~s(button[phx-click="generate_receipt"]))
+    {:ok, _} = Billing.generate_receipt(Repo.get!(Invoice, invoice.uuid))
+
+    html = render_hook(view, "generate_receipt", %{})
+
+    assert html =~ "A receipt has already been generated."
+    refute has_element?(view, ~s(button[phx-click="generate_receipt"]))
+  end
+
+  describe "the currencies page, for a currency deleted meanwhile" do
+    setup do
+      Repo.delete_all(Currency)
+
+      {:ok, _} =
+        Billing.create_currency(%{
+          code: "EUR",
+          name: "Euro",
+          symbol: "€",
+          is_default: true,
+          exchange_rate: "1.0"
+        })
+
+      {:ok, currency} =
+        Billing.create_currency(%{code: "SEK", name: "Krona", symbol: "kr", exchange_rate: "11.0"})
+
+      %{currency: currency}
+    end
+
+    for event <- ["toggle_enabled", "set_default", "delete_currency"] do
+      test "#{event} says it is gone and drops the row", %{conn: conn, currency: currency} do
+        view = open(conn, "/currencies")
+        Repo.delete!(currency)
+
+        html = render_hook(view, unquote(event), %{"uuid" => currency.uuid})
+
+        assert html =~ "The requested record was not found."
+        refute has_element?(view, ~s([phx-value-uuid="#{currency.uuid}"]))
+      end
+    end
+
+    test "saving its form closes it and drops the row", %{conn: conn, currency: currency} do
+      view = open(conn, "/currencies")
+      render_hook(view, "show_edit_form", %{"uuid" => currency.uuid})
+      Repo.delete!(currency)
+
+      html = render_hook(view, "save", %{"currency" => %{"name" => "Renamed"}})
+
+      assert html =~ "The requested record was not found."
+      refute has_element?(view, ~s([phx-value-uuid="#{currency.uuid}"]))
+      refute Repo.get(Currency, currency.uuid)
+    end
+
+    test "the context answers instead of raising", %{currency: currency} do
+      Repo.delete!(currency)
+
+      assert {:error, _} = Billing.update_currency(currency, %{name: "Renamed"})
+      assert {:error, _} = Billing.delete_currency(currency)
+      assert {:error, :not_found} = Billing.set_default_currency(currency)
+    end
+  end
+
+  describe "saving a billing profile deleted meanwhile" do
+    setup %{user: user} do
+      {:ok, profile} =
+        Billing.create_billing_profile(user.uuid, %{
+          "first_name" => "Ada",
+          "last_name" => "Lovelace",
+          "country" => "EE"
+        })
+
+      %{profile: profile}
+    end
+
+    for {page, path, list} <- [
+          {"the admin form", "/admin/billing/profiles", "/admin/billing/profiles"},
+          {"the customer's form", "/dashboard/billing-profiles", "/dashboard/billing-profiles"}
+        ] do
+      test "on #{page} goes to the list", %{conn: conn, profile: profile} do
+        {:ok, view, _html} = live(conn, "/en" <> unquote(path) <> "/#{profile.uuid}/edit")
+        Repo.delete!(profile)
+
+        render_hook(view, "save", %{"billing_profile" => %{"first_name" => "Grace"}})
+
+        assert_redirect(view, "/en" <> unquote(list))
+        refute Billing.get_billing_profile(profile.uuid)
+      end
+    end
+
+    test "the context answers instead of raising", %{profile: profile} do
+      Repo.delete!(profile)
+
+      assert {:error, %Ecto.Changeset{}} =
+               Billing.update_billing_profile(profile, %{"first_name" => "Grace"})
+    end
+  end
+end
