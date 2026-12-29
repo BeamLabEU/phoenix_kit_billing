@@ -67,7 +67,7 @@ defmodule PhoenixKitBilling.Web.StalePagesTest do
 
     render_hook(view, "save", %{"subscription_type" => %{"name" => "Renamed"}})
 
-    assert_redirect(view, "/en/admin/billing/subscription-types")
+    assert_redirect(view, "/admin/billing/subscription-types")
     refute Repo.get(SubscriptionType, type.uuid)
   end
 
@@ -92,7 +92,7 @@ defmodule PhoenixKitBilling.Web.StalePagesTest do
 
         render_hook(view, unquote(event), %{})
 
-        assert_redirect(view, "/en/admin/billing/subscriptions")
+        assert_redirect(view, "/admin/billing/subscriptions")
       end
     end
 
@@ -102,6 +102,8 @@ defmodule PhoenixKitBilling.Web.StalePagesTest do
         ] do
       test "#{event} on #{page} shows the stored status after a refusal",
            %{conn: conn, subscription: subscription} do
+        # A trial has no Pause button.
+        subscription |> Ecto.Changeset.change(status: "active") |> Repo.update!()
         view = open(conn, "/subscriptions/#{subscription.uuid}" <> unquote(path))
         assert has_element?(view, ~s([phx-click="#{unquote(event)}"]))
 
@@ -119,7 +121,8 @@ defmodule PhoenixKitBilling.Web.StalePagesTest do
       Billing.create_invoice(user.uuid, %{total: Decimal.new("30.00"), currency: "EUR"})
 
     {:ok, sent} = invoice |> Invoice.status_changeset("sent") |> Repo.update()
-    {:ok, _} = Billing.record_payment(sent, %{amount: "30.00", payment_method: "bank"}, nil)
+    # Paid in part: the payment that pays in full issues the receipt itself.
+    {:ok, _} = Billing.record_payment(sent, %{amount: "10.00", payment_method: "bank"}, nil)
 
     view = open(conn, "/invoices/#{invoice.uuid}")
     assert has_element?(view, ~s(button[phx-click="generate_receipt"]))
@@ -439,7 +442,7 @@ defmodule PhoenixKitBilling.Web.StalePagesTest do
 
         render_hook(view, "save", %{"billing_profile" => %{"first_name" => "Grace"}})
 
-        assert_redirect(view, "/en" <> unquote(list))
+        assert_redirect(view, unquote(list))
         refute Billing.get_billing_profile(profile.uuid)
       end
     end

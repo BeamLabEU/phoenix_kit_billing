@@ -248,7 +248,10 @@ defmodule PhoenixKitBilling.Web.SubscriptionStaleActionsTest do
       view = edit_page(conn, subscription)
       Repo.delete!(stored(subscription))
 
-      assert extend(view) =~ "Failed to extend"
+      extend(view)
+      flash = assert_redirect(view, "/admin/billing/subscriptions")
+      assert flash["error"] == "Subscription not found"
+
       assert {:error, :not_found} = Billing.extend_subscription(subscription, @extension)
 
       assert {:error, :not_found} =
