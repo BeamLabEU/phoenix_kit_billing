@@ -57,7 +57,13 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
   use Oban.Worker,
     queue: :billing,
     max_attempts: 3,
-    unique: [period: 3600, keys: [:subscription_uuid]]
+    # Written out, without `:suspended`: an Oban schema before version 14 does not have
+    # it, and there the insert of a job with the default states fails.
+    unique: [
+      period: 3600,
+      keys: [:subscription_uuid],
+      states: [:available, :scheduled, :executing, :retryable, :completed]
+    ]
 
   import Ecto.Query
 

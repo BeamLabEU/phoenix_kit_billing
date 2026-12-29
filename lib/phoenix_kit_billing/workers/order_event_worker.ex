@@ -11,7 +11,13 @@ defmodule PhoenixKitBilling.Workers.OrderEventWorker do
   use Oban.Worker,
     queue: :billing,
     max_attempts: 20,
-    unique: [keys: [:event_uuid, :handler], period: :infinity]
+    # Written out, without `:suspended`: an Oban schema before version 14 does not have
+    # it, and there the insert of a job with the default states fails.
+    unique: [
+      keys: [:event_uuid, :handler],
+      period: :infinity,
+      states: [:available, :scheduled, :executing, :retryable, :completed]
+    ]
 
   alias PhoenixKitBilling.OrderEvents
 

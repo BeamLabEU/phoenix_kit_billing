@@ -50,7 +50,13 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
   use Oban.Worker,
     queue: :billing,
     max_attempts: 5,
-    unique: [period: 3600, keys: [:subscription_uuid, :period_end]]
+    # Written out, without `:suspended`: an Oban schema before version 14 does not have
+    # it, and there the insert of a job with the default states fails.
+    unique: [
+      period: 3600,
+      keys: [:subscription_uuid, :period_end],
+      states: [:available, :scheduled, :executing, :retryable, :completed]
+    ]
 
   alias PhoenixKit.RepoHelper
   alias PhoenixKit.Settings
@@ -304,14 +310,14 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
   # try or the end. Stopping here on the last attempt left the subscription past due
   # for good, and `active?/1` counts that as in service.
   #
-  # States are the worker's default (`:successful`) without `:executing`. The retry
+  # States are the worker's own without `:executing`. The retry
   # queued when the period's invoice is paid is inserted and runs at once, and this
   # schedules the next day while that job is still executing. Counting `:executing`
   # drops the insert: the running job conflicts with itself, and when it was the only
   # one queued the subscription stays past due. A job that is waiting, held or already
   # finished still keeps the slot, so a second retry is not queued beside it.
   defp schedule_next_retry(%Subscription{} = subscription) do
-    states = Oban.Job.unique_states(:successful) -- [:executing]
+    states = [:available, :scheduled, :retryable, :completed]
 
     %{
       subscription_uuid: subscription.uuid,
