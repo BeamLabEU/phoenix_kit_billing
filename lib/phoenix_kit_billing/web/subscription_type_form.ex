@@ -260,7 +260,9 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
         {:error, Map.put(changeset, :action, :validate)}
 
       socket.assigns.mode == :new ->
-        Billing.create_subscription_type(params)
+        # A currency the params lack is the one the form holds, not the database's.
+        currency = Ecto.Changeset.get_field(changeset, :currency)
+        Billing.create_subscription_type(Map.put_new(params, "currency", currency))
 
       true ->
         Billing.update_subscription_type(socket.assigns.subscription_type, params)

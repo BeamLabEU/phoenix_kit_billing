@@ -154,6 +154,17 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeCurrencyTest do
     assert {:ok, %{currency: "USD"}} = Billing.get_subscription_type(type.uuid)
   end
 
+  test "an empty currency leaves a new type in the base one", %{conn: conn} do
+    make_base("SEK")
+    {:ok, view, _html} = live(conn, "/en/admin/billing/subscription-types/new")
+
+    render_hook(view, "save", %{
+      "subscription_type" => %{"name" => "New", "slug" => "nn", "price" => "5", "currency" => ""}
+    })
+
+    assert [%{currency: "SEK"}] = Billing.list_subscription_types()
+  end
+
   test "a new type starts in a base currency the list does not have", %{conn: conn} do
     make_base("SEK")
 
