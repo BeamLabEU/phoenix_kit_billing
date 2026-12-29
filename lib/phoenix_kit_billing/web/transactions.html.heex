@@ -214,6 +214,7 @@
                   base_path={PhoenixKit.Utils.Routes.path("/admin/billing/transactions")}
                   params={
                     %{
+                      "per_page" => @per_page,
                       "search" => @search,
                       "type" => @type_filter,
                       "payment_method" => @payment_method_filter

@@ -67,8 +67,8 @@ defmodule PhoenixKitBilling.Web.BillingProfiles do
 
   defp apply_params(socket, params) do
     page = ListParams.page(params["page"])
-    search = params["search"] || ""
-    type = params["type"] || "all"
+    search = ListParams.text(params["search"])
+    type = ListParams.text(params["type"], "all")
 
     socket
     |> assign(:page, page)
@@ -88,17 +88,24 @@ defmodule PhoenixKitBilling.Web.BillingProfiles do
     ]
 
     {profiles, total_count} = Billing.list_billing_profiles_with_count(opts)
-    total_pages = ceil(total_count / per_page)
+    last_page = ListParams.last_page(total_count, per_page)
 
-    socket
-    |> assign(:profiles, profiles)
-    |> assign(:total_count, total_count)
-    |> assign(:total_pages, max(1, total_pages))
-    |> assign(:loading, false)
+    if page > last_page do
+      # The list got shorter, or the address asks past its end.
+      load_profiles(assign(socket, :page, last_page))
+    else
+      socket
+      |> assign(:profiles, profiles)
+      |> assign(:total_count, total_count)
+      |> assign(:total_pages, last_page)
+      |> assign(:loading, false)
+    end
   end
 
   @impl true
   def handle_event("filter", params, socket) do
+    params = ListParams.event_params(params)
+
     query_params =
       %{
         "search" => params["search"] || socket.assigns.search,
@@ -128,13 +135,15 @@ defmodule PhoenixKitBilling.Web.BillingProfiles do
 
   @impl true
   def handle_event("page_change", %{"page" => page}, socket) do
+    page = ListParams.page(page)
+
     query_params =
       %{
         "search" => socket.assigns.search,
         "type" => socket.assigns.type_filter,
         "page" => page
       }
-      |> Enum.reject(fn {k, v} -> v == "" or v == "all" or (k == "page" and v == "1") end)
+      |> Enum.reject(fn {k, v} -> v == "" or v == "all" or (k == "page" and v == 1) end)
       |> URI.encode_query()
 
     path =

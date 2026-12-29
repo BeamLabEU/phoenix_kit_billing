@@ -11,6 +11,7 @@ defmodule PhoenixKitBilling.Web.Subscriptions do
   import PhoenixKitWeb.Components.Core.UserInfo
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitBilling.Web.Authz
+  alias PhoenixKitBilling.Web.ListParams
   import PhoenixKitWeb.Components.Core.Icon
   import PhoenixKitWeb.Components.Core.TableDefault
   import PhoenixKitWeb.Components.Core.TableRowMenu
@@ -54,8 +55,8 @@ defmodule PhoenixKitBilling.Web.Subscriptions do
 
   @impl true
   def handle_params(params, _url, socket) do
-    status = params["status"] || "all"
-    search = params["search"] || ""
+    status = ListParams.text(params["status"], "all")
+    search = ListParams.text(params["search"])
 
     socket =
       socket
@@ -118,7 +119,7 @@ defmodule PhoenixKitBilling.Web.Subscriptions do
      push_patch(socket,
        to:
          Routes.path("/admin/billing/subscriptions") <>
-           build_query_string(status, socket.assigns.search)
+           build_query_string(ListParams.text(status, "all"), socket.assigns.search)
      )}
   end
 
@@ -131,7 +132,7 @@ defmodule PhoenixKitBilling.Web.Subscriptions do
      push_patch(socket,
        to:
          Routes.path("/admin/billing/subscriptions") <>
-           build_query_string(socket.assigns.status_filter, search),
+           build_query_string(socket.assigns.status_filter, ListParams.text(search)),
        replace: true
      )}
   end

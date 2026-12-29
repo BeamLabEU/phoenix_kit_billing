@@ -195,6 +195,16 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
 
   def normalize_count(_), do: 1
 
+  # The amount the preview shows, nil for none. A rejected field keeps what was
+  # typed: "Infinity" among it, which formatting raises on.
+  @doc false
+  def preview_price(value) do
+    case Number.parse_decimal(value) do
+      {:ok, price} -> price
+      {:error, _reason} -> nil
+    end
+  end
+
   # The day count of the preview's trial badge, nil for no badge. A rejected field
   # keeps what was typed, so this sees any string.
   @doc false

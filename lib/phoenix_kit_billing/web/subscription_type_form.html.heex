@@ -219,9 +219,9 @@
 
             <div class="mt-4">
               <div class="text-3xl font-bold">
-                <%= if @form[:price].value do %>
+                <%= if price = preview_price(@form[:price].value) do %>
                   <.currency_amount
-                    amount={@form[:price].value}
+                    amount={price}
                     currency={@form[:currency].value || "EUR"}
                   />
                 <% else %>

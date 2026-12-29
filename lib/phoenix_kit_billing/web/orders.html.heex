@@ -284,6 +284,7 @@
                   total_pages={@total_pages}
                   base_path={PhoenixKit.Utils.Routes.path("/admin/billing/orders")}
                   params={%{
+                    "per_page" => @per_page,
                     "search" => @search,
                     "status" => @status_filter,
                     "trash" => if(@trash_view, do: "1", else: "")

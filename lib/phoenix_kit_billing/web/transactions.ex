@@ -89,9 +89,9 @@ defmodule PhoenixKitBilling.Web.Transactions do
   defp apply_params(socket, params) do
     page = ListParams.page(params["page"])
     per_page = ListParams.per_page(params["per_page"], @default_per_page)
-    search = params["search"] || ""
-    type = params["type"] || "all"
-    payment_method = params["payment_method"] || "all"
+    search = ListParams.text(params["search"])
+    type = ListParams.text(params["type"], "all")
+    payment_method = ListParams.text(params["payment_method"], "all")
 
     socket
     |> assign(:page, page)
@@ -120,13 +120,18 @@ defmodule PhoenixKitBilling.Web.Transactions do
     ]
 
     {transactions, total_count} = Billing.list_transactions_with_count(opts)
-    total_pages = ceil(total_count / per_page)
+    last_page = ListParams.last_page(total_count, per_page)
 
-    socket
-    |> assign(:transactions, transactions)
-    |> assign(:total_count, total_count)
-    |> assign(:total_pages, max(1, total_pages))
-    |> assign(:loading, false)
+    if page > last_page do
+      # The list got shorter, or the address asks past its end.
+      load_transactions(assign(socket, :page, last_page))
+    else
+      socket
+      |> assign(:transactions, transactions)
+      |> assign(:total_count, total_count)
+      |> assign(:total_pages, last_page)
+      |> assign(:loading, false)
+    end
   end
 
   @impl true
@@ -135,6 +140,7 @@ defmodule PhoenixKitBilling.Web.Transactions do
   # search string backwards a few characters at a time instead of leaving
   # the page. Matches the subscriptions list.
   def handle_event("filter", params, socket) do
+    params = ListParams.event_params(params)
     new_params = build_url_params(socket.assigns, params)
 
     {:noreply,
@@ -156,6 +162,7 @@ defmodule PhoenixKitBilling.Web.Transactions do
 
   @impl true
   def handle_event("page_change", %{"page" => page}, socket) do
+    page = ListParams.page(page)
     new_params = build_url_params(socket.assigns, %{"page" => page})
     {:noreply, push_patch(socket, to: Routes.path("/admin/billing/transactions?#{new_params}"))}
   end

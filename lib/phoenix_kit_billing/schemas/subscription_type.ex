@@ -70,6 +70,9 @@ defmodule PhoenixKitBilling.SubscriptionType do
 
   @max_trial_days 365
 
+  # The widest the price column holds, `numeric(15, 2)`.
+  @max_price Decimal.new("9999999999999.99")
+
   @doc "The largest `trial_days` a type or a sign-up can be given."
   def max_trial_days, do: @max_trial_days
 
@@ -109,7 +112,14 @@ defmodule PhoenixKitBilling.SubscriptionType do
     ])
     |> validate_required([:name, :slug, :price])
     |> validate_inclusion(:interval, @intervals)
-    |> validate_number(:price, greater_than_or_equal_to: 0)
+    |> validate_number(:price,
+      greater_than_or_equal_to: 0,
+      less_than_or_equal_to: @max_price
+    )
+    |> validate_number(:sort_order,
+      greater_than_or_equal_to: -2_147_483_648,
+      less_than_or_equal_to: 2_147_483_647
+    )
     |> validate_number(:interval_count,
       greater_than: 0,
       less_than_or_equal_to: @max_interval_count
