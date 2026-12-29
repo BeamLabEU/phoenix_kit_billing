@@ -129,7 +129,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
   # The reason of the mark made before the provider is asked (`inspect/1` of the atom
   # `put_payment_uncertain/3` is given), and how old it is once nobody can still be on
-  # that charge: the charge's own transaction starts at once after the mark.
+  # that charge. A live charge holds the subscription's lock from just after the mark to
+  # its commit, so another run sees its mark only in between. The ten minutes are still
+  # far above the longest charge: PayPal makes three requests, each at most Req's 30 s
+  # to connect and 15 s to answer and none repeated, EveryPay one of 30 s each, and the
+  # charging jobs set no timeout of their own.
   @started ":charge_started"
   @abandoned_after_seconds 600
 
@@ -765,6 +769,17 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       {{:error, reason}, %{} = charge} ->
         if not_recorded(invoice, charge) != :not_held, do: release(invoice, mark)
         {:error, {:charged_not_recorded, ledger_reason(reason)}}
+
+      # The provider may have the money and that could not be noted. Not retried: the
+      # mark made before the charge is still on the invoice.
+      {{:error, reason}, :in_doubt} ->
+        Logger.error(
+          "A charge for invoice #{invoice.invoice_number} (#{invoice.uuid}) may have gone " <>
+            "through and could not be noted: #{inspect(reason)}. Check the provider."
+        )
+
+        _ = Notifications.payment_failed(invoice, :payment_uncertain)
+        {:ok, :payment_uncertain}
     end
   end
 
@@ -839,6 +854,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         record(locked, invoice, amount, charge_result, opts[:description], repo)
 
       {:error, {:payment_uncertain, provider_reason} = reason} ->
+        # From here on a failure must not fail the job: the money may be gone.
+        Process.put(@charged, :in_doubt)
+
         {:ok, _flagged} =
           Billing.put_payment_uncertain(invoice, locked.payment_method.provider, provider_reason)
 
