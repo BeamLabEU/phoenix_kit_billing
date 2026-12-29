@@ -157,6 +157,10 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
       {:error, {:charged_not_recorded, _reason}} ->
         SubscriptionCharge.mark_past_due_after_charge(subscription)
 
+      # Another run is on this charge, or one died on it a moment ago: ask again.
+      {:ok, :charge_in_progress} ->
+        {:snooze, 600}
+
       other ->
         other
     end

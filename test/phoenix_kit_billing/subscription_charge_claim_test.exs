@@ -207,7 +207,9 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
 
       assert [%{}] = asked()
       assert mark(subscription) == nil
-      assert [%{"reason" => "currency_mismatch"}] = Invoice.unbooked_payments(invoice(subscription))
+
+      assert [%{"reason" => "currency_mismatch"}] =
+               Invoice.unbooked_payments(invoice(subscription))
     end
 
     test "carries no mark at Stripe, which answers a repeat with the same payment" do

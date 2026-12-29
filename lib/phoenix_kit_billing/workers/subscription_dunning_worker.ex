@@ -104,6 +104,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
       SubscriptionCharge.period_paid?(subscription) ->
         settle_paid_period(subscription)
 
+      # A charge is in progress, or its process died: `SubscriptionCharge` waits for it
+      # or hands it to an admin. Neither the cap nor the grace period ends it first.
+      SubscriptionCharge.period_charge_started?(subscription) ->
+        retry_charge(subscription)
+
       # The last charge may have gone through: an admin checks the provider before
       # anything charges or ends this subscription - the attempts cap and the grace
       # period do not overrule the flag. No retry is queued here;
@@ -223,6 +228,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
       # either would charge it again.
       {:error, {:charged_not_recorded, _reason} = outcome} ->
         {:ok, outcome}
+
+      {:ok, :charge_in_progress} ->
+        {:snooze, 600}
 
       # Held since it was looked at.
       {:ok, :payment_under_review} ->
