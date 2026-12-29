@@ -224,7 +224,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         end
 
       {:error, {:charged_not_recorded, _reason}} = error ->
-        {:ok, _past_due} = mark_past_due(subscription)
+        {:ok, _past_due} = mark_past_due(subscription, also_paused: true)
         error
 
       # A brand-new invoice carries no flag; kept for the shape's sake.
@@ -322,25 +322,80 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   Ends the subscription now and voids what it still has open: nothing is owed for a
   period that was not given. An invoice with money on it is left for an operator
   (`:invoice_has_payments`).
+
+  Only the subscription as given is ended (`cancel_subscription/2` with
+  `if_unchanged`): a job reads it before it asks the provider. One that moved on
+  meanwhile is left as it is stored and returned so; if it was cancelled, what it
+  has open is still voided.
   """
   @spec end_subscription(Subscription.t(), String.t()) ::
-          {:ok, Subscription.t()} | {:error, Ecto.Changeset.t()}
+          {:ok, Subscription.t()} | {:error, term()}
   def end_subscription(%Subscription{} = subscription, reason) do
-    with {:ok, cancelled} <- Billing.cancel_subscription(subscription, immediately: true) do
-      void_open_invoices(cancelled, reason)
-      {:ok, cancelled}
+    opts = [immediately: true, if_unchanged: true]
+
+    case Billing.cancel_subscription(subscription, opts) do
+      {:ok, cancelled} ->
+        void_open_invoices(cancelled, reason)
+        {:ok, cancelled}
+
+      {:error, :subscription_changed} ->
+        left_as_found(subscription, reason)
+
+      {:error, _reason} = error ->
+        error
     end
+  end
+
+  defp left_as_found(%Subscription{uuid: uuid}, reason) do
+    stored = RepoHelper.repo().get!(Subscription, uuid)
+
+    Logger.info(
+      "Subscription #{uuid} is #{stored.status} now, not what this job read: " <>
+        "not ended (#{reason})"
+    )
+
+    if Subscription.cancelled?(stored), do: void_open_invoices(stored, reason)
+    {:ok, stored}
   end
 
   @doc """
   Moves the subscription to `past_due`, with the grace period starting now, which also
   keeps the daily renewal run from charging it.
+
+  Written only while the stored row is still `active`, `trialing` or `past_due`, in
+  the period the given struct shows: a job reads it before it asks the provider. A
+  cancelled one is never brought back, or dunning would charge it again. With
+  `also_paused: true` a paused one is marked too: for money taken that the ledger
+  refused, where a resume would have the period charged a second time.
+
+  Returns `{:ok, subscription}` as it is now stored, marked or left as found.
   """
-  @spec mark_past_due(Subscription.t()) :: {:ok, Subscription.t()} | {:error, Ecto.Changeset.t()}
-  def mark_past_due(%Subscription{} = subscription) do
-    subscription
-    |> Subscription.past_due_changeset(DateTime.add(UtilsDate.utc_now(), grace_days(), :day))
-    |> RepoHelper.repo().update()
+  @spec mark_past_due(Subscription.t(), keyword()) :: {:ok, Subscription.t()} | {:error, term()}
+  def mark_past_due(%Subscription{} = subscription, opts \\ []) do
+    from =
+      if opts[:also_paused],
+        do: ~w(active trialing past_due paused),
+        else: ~w(active trialing past_due)
+
+    case under_lock(subscription, &write_past_due(&1, subscription, from)) do
+      :skipped -> {:error, :not_found}
+      result -> result
+    end
+  end
+
+  defp write_past_due(%Subscription{} = stored, %Subscription{} = read, from) do
+    if stored.status in from and stored.current_period_end == read.current_period_end do
+      stored
+      |> Subscription.past_due_changeset(DateTime.add(UtilsDate.utc_now(), grace_days(), :day))
+      |> RepoHelper.repo().update()
+    else
+      Logger.info(
+        "Subscription #{stored.uuid} is #{stored.status} now, not what this job read: " <>
+          "not marked past due"
+      )
+
+      {:ok, stored}
+    end
   end
 
   # Called after the provider was asked, so it must not raise. Kept between no grace
