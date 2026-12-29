@@ -149,9 +149,9 @@ defmodule PhoenixKitBilling.Web.OrderFormCurrencyTest do
       refute "EURO" in offered(view)
     end
 
-    test "has its currency selected when the page is loaded again", %{conn: conn, user: user} do
-      # The form has no phx-change, so a rejoin after a lost connection renders it
-      # from the stored order.
+    # The form has no phx-change, so a rejoin after a lost connection renders it
+    # from the stored order, as a second visit does.
+    test "has its currency selected on a second visit", %{conn: conn, user: user} do
       currency = create_currency("SEK")
       order = order_in(user, "SEK")
       disable(currency)
@@ -161,6 +161,152 @@ defmodule PhoenixKitBilling.Web.OrderFormCurrencyTest do
 
       assert selected?(view, "SEK")
     end
+
+    test "written in lowercase is offered apart from the listed one", %{conn: conn, user: user} do
+      order = order_in(user, "eur")
+
+      view = edit(conn, order)
+
+      assert has_element?(view, "#{@select} option[value='eur']", "eur")
+      refute has_element?(view, "#{@select} option[value='eur']", "Euro")
+      save_notes(view)
+      assert Billing.get_order!(order.uuid).currency == "eur"
+    end
+  end
+
+  describe "a form opened before another admin changed the currency" do
+    # The order carries a discount, so that a line below it makes a save refused.
+    defp discounted_order(user) do
+      {:ok, order} =
+        Billing.create_order(user, %{
+          "total" => Decimal.new("5.00"),
+          "discount_amount" => Decimal.new("5.00"),
+          "currency" => "EUR",
+          "billing_snapshot" => %{"email" => "g@example.com"},
+          "line_items" => [%{"name" => "Item", "unit_price" => "10.00", "total" => "10.00"}]
+        })
+
+      order
+    end
+
+    defp changed_elsewhere(order, code) do
+      {:ok, _} = Billing.update_order(Billing.get_order!(order.uuid), %{"currency" => code})
+    end
+
+    defp save(view, order_params, price \\ "10.00") do
+      view
+      |> form(@form, %{"order" => order_params, "line_item_0_price" => price})
+      |> render_submit()
+    end
+
+    defp refused(view, order_params) do
+      html = save(view, order_params, "1.00")
+      assert html =~ "below zero"
+    end
+
+    defp stored(order), do: Billing.get_order!(order.uuid)
+
+    test "keeps the other admin's currency", %{conn: conn, user: user} do
+      order = discounted_order(user)
+      view = edit(conn, order)
+      changed_elsewhere(order, "USD")
+
+      save(view, %{"notes" => "a note"})
+
+      assert %{notes: "a note", currency: "USD"} = stored(order)
+    end
+
+    test "changes the currency the operator picked", %{conn: conn, user: user} do
+      order = discounted_order(user)
+      view = edit(conn, order)
+
+      save(view, %{"currency" => "GBP"})
+
+      assert stored(order).currency == "GBP"
+    end
+
+    test "keeps the picked currency through a refused save", %{conn: conn, user: user} do
+      order = discounted_order(user)
+      view = edit(conn, order)
+
+      refused(view, %{"currency" => "GBP"})
+      save(view, %{"notes" => "a note"})
+
+      assert %{notes: "a note", currency: "GBP"} = stored(order)
+    end
+
+    test "changes it back when picked so after a refused save", %{conn: conn, user: user} do
+      order = discounted_order(user)
+      view = edit(conn, order)
+
+      refused(view, %{"currency" => "GBP"})
+      changed_elsewhere(order, "USD")
+      save(view, %{"currency" => "EUR"})
+
+      assert stored(order).currency == "EUR"
+    end
+
+    # This refusal leaves the form as it was.
+    test "changes it back after a refusal over an open invoice", %{conn: conn, user: user} do
+      order = discounted_order(user)
+      {:ok, invoice} = Billing.create_invoice_from_order(Billing.get_order!(order.uuid))
+      view = edit(conn, order)
+
+      assert save(view, %{"currency" => "GBP"}) =~ "invoice"
+      assert stored(order).currency == "EUR"
+
+      {:ok, _} = Billing.void_invoice(invoice)
+      changed_elsewhere(order, "USD")
+      save(view, %{"currency" => "EUR"})
+
+      assert stored(order).currency == "EUR"
+    end
+
+    # The refused save shows the order as it is stored now.
+    test "shows the stored currency after a refused save, and keeps it",
+         %{conn: conn, user: user} do
+      order = discounted_order(user)
+      view = edit(conn, order)
+      changed_elsewhere(order, "USD")
+
+      refused(view, %{})
+      assert selected?(view, "USD")
+      save(view, %{"notes" => "a note"})
+
+      assert %{notes: "a note", currency: "USD"} = stored(order)
+    end
+
+    # The select could not show it with the options of the first load.
+    test "shows a currency disabled since, after a refused save", %{conn: conn, user: user} do
+      order = discounted_order(user)
+      view = edit(conn, order)
+      currency = create_currency("SEK")
+      changed_elsewhere(order, "SEK")
+      disable(currency)
+
+      refused(view, %{})
+
+      assert selected?(view, "SEK")
+    end
+
+    test "takes a currency picked over the one the refused save showed",
+         %{conn: conn, user: user} do
+      order = discounted_order(user)
+      view = edit(conn, order)
+      changed_elsewhere(order, "USD")
+
+      refused(view, %{})
+      save(view, %{"currency" => "EUR"})
+
+      assert stored(order).currency == "EUR"
+    end
+  end
+
+  test "an order that is not there leads back to the list", %{conn: conn} do
+    assert {:error, {:live_redirect, %{to: to}}} =
+             live(conn, "/en/admin/billing/orders/#{Ecto.UUID.generate()}/edit")
+
+    assert to =~ "/admin/billing/orders"
   end
 
   describe "a new order" do

@@ -78,6 +78,82 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeCurrencyTest do
     assert values == ~w(EUR USD GBP INR)
   end
 
+  describe "with no base currency" do
+    defp clear_base_currency do
+      import Ecto.Query
+
+      PhoenixKitBilling.Currency
+      |> where([c], c.is_default)
+      |> PhoenixKit.RepoHelper.repo().update_all(set: [is_default: false])
+
+      PhoenixKit.Cache.clear(:billing_currencies)
+    end
+
+    defp asks?(view), do: has_element?(view, "#{@select}[required] option[value='']")
+
+    defp new_view(conn) do
+      clear_base_currency()
+      {:ok, view, _html} = live(conn, "/en/admin/billing/subscription-types/new")
+      view
+    end
+
+    @fields %{"name" => "New", "slug" => "new-plan", "price" => "5"}
+
+    test "a new type keeps asking for one while the form is filled in", %{conn: conn} do
+      view = new_view(conn)
+      assert asks?(view)
+
+      view |> form(@form, %{"subscription_type" => @fields}) |> render_change()
+
+      assert asks?(view)
+      refute selected?(view, "EUR")
+    end
+
+    test "a new type is not created without one", %{conn: conn} do
+      view = new_view(conn)
+
+      view |> form(@form, %{"subscription_type" => @fields}) |> render_change()
+      view |> form(@form, %{"subscription_type" => @fields}) |> render_submit()
+
+      assert Billing.list_subscription_types() == []
+      assert has_element?(view, "#flash-error", "Select a currency...")
+      assert asks?(view)
+    end
+
+    test "a new type takes the one picked", %{conn: conn} do
+      view = new_view(conn)
+
+      view
+      |> form(@form, %{"subscription_type" => Map.put(@fields, "currency", "USD")})
+      |> render_submit()
+
+      assert [%{currency: "USD"}] = Billing.list_subscription_types()
+    end
+  end
+
+  test "an empty currency leaves the stored one", %{conn: conn} do
+    type = type_in("USD")
+    {:ok, view, _html} = live(conn, "/en/admin/billing/subscription-types/#{type.uuid}/edit")
+
+    render_hook(view, "save", %{
+      "subscription_type" => %{"name" => "Renamed", "price" => "10.00", "currency" => ""}
+    })
+
+    assert {:ok, %{name: "Renamed", currency: "USD"}} =
+             Billing.get_subscription_type(type.uuid)
+  end
+
+  test "a currency that is not a text is refused", %{conn: conn} do
+    type = type_in("USD")
+    {:ok, view, _html} = live(conn, "/en/admin/billing/subscription-types/#{type.uuid}/edit")
+
+    render_hook(view, "save", %{
+      "subscription_type" => %{"name" => "Renamed", "price" => "10.00", "currency" => ["EUR"]}
+    })
+
+    assert {:ok, %{currency: "USD"}} = Billing.get_subscription_type(type.uuid)
+  end
+
   test "a new type starts in a base currency the list does not have", %{conn: conn} do
     make_base("SEK")
 

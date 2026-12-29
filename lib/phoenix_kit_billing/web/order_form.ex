@@ -80,6 +80,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
        |> assign(:default_currency, nil)
        |> assign(:billing_profiles, [])
        |> assign(:order, nil)
+       |> assign(:shown_currency, nil)
        |> assign(:form, nil)
        |> assign(:line_items, [])
        |> assign(:selected_user_uuid, nil)
@@ -132,14 +133,14 @@ defmodule PhoenixKitBilling.Web.OrderForm do
     end
   end
 
-  # From the stored order, not from the form, whose value after a refused save is
-  # whatever was submitted.
+  # The order's own currency as the form last showed it from the database, not a
+  # value that was submitted.
   defp assign_currency_options(socket) do
     options = Enum.map(socket.assigns.currencies, &currency_option/1)
 
     kept =
-      case socket.assigns.order do
-        %Order{currency: code} when is_binary(code) -> own_currency_option(code)
+      case socket.assigns.shown_currency do
+        code when is_binary(code) -> own_currency_option(code)
         _ -> nil
       end
 
@@ -150,8 +151,8 @@ defmodule PhoenixKitBilling.Web.OrderForm do
   # has only its code.
   defp own_currency_option(code) do
     case Billing.get_currency_by_code(code) do
-      %Currency{} = currency -> {elem(currency_option(currency), 0), code}
-      nil -> {code, code}
+      %Currency{code: ^code} = currency -> {elem(currency_option(currency), 0), code}
+      _ -> {code, code}
     end
   end
 
@@ -169,6 +170,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
     |> assign(:tax_rate_unreadable?, TaxRate.configured() == :error)
     |> Trail.billing(gettext("New order"), [Trail.orders()])
     |> assign(:order, nil)
+    |> assign(:shown_currency, nil)
     |> assign(:form, to_form(changeset))
     |> assign(:line_items, [%{id: 0, name: "", description: "", quantity: 1, unit_price: "0.00"}])
     |> assign(:selected_user_uuid, nil)
@@ -211,6 +213,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
           Trail.crumb(order.order_number, Paths.order_detail(order.uuid))
         ])
         |> assign(:order, order)
+        |> assign(:shown_currency, order.currency)
         |> assign(:form, to_form(changeset))
         |> assign(:line_items, line_items)
         |> assign(:selected_user_uuid, order.user_uuid)
@@ -365,6 +368,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
           |> Map.take(fields)
           |> Map.filter(fn {_field, value} -> is_binary(value) end)
           |> put_user_uuid(socket)
+          |> drop_untouched_currency(socket)
           |> Map.put("billing_profile_uuid", socket.assigns.selected_billing_profile_uuid)
           |> price_and_save(socket, lines)
 
@@ -619,6 +623,26 @@ defmodule PhoenixKitBilling.Web.OrderForm do
   defp put_user_uuid(params, socket),
     do: Map.put(params, "user_uuid", socket.assigns.selected_user_uuid)
 
+  # The currency the form showed is not one the operator picked: the form may be from
+  # before another admin changed it. A new order shows none from the database.
+  defp drop_untouched_currency(%{"currency" => shown} = params, %{
+         assigns: %{shown_currency: shown}
+       }),
+       do: Map.delete(params, "currency")
+
+  defp drop_untouched_currency(params, _socket), do: params
+
+  # A refused save shows the order as stored now. A currency the operator did pick is
+  # sent from here on, whatever the select goes back to.
+  defp after_refusal(socket, %{"currency" => _picked}, _changeset),
+    do: assign(socket, :shown_currency, nil)
+
+  defp after_refusal(socket, _params, changeset) do
+    socket
+    |> assign(:shown_currency, Ecto.Changeset.get_field(changeset, :currency))
+    |> assign_currency_options()
+  end
+
   defp save_order(socket, params) do
     result =
       if socket.assigns.order do
@@ -660,11 +684,17 @@ defmodule PhoenixKitBilling.Web.OrderForm do
         {:noreply,
          socket
          |> flash_total_error(changeset)
+         |> after_refusal(params, changeset)
          |> assign(:form, to_form(changeset))}
 
       # A refusal that is not about a field: an order in the trash, or one that
       # can no longer be edited.
       {:error, reason} ->
+        socket =
+          if Map.has_key?(params, "currency"),
+            do: assign(socket, :shown_currency, nil),
+            else: socket
+
         {:noreply, put_flash(socket, :error, Errors.message(reason))}
     end
   rescue
