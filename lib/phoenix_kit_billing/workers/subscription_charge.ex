@@ -935,7 +935,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
   defp not_recorded(%Invoice{} = invoice, charge, reason) do
     Logger.error(
-      "Charged #{charge.amount} #{charge.currency} for invoice #{invoice.invoice_number} " <>
+      "Charged #{charge.amount} #{code(charge.currency || invoice.currency)} for invoice " <>
+        "#{invoice.invoice_number} " <>
         "(#{invoice.uuid}) but failed to record it: #{brief(reason)}. Charge " <>
         "#{inspect(charge.charge_id)}: reconcile it by hand; it will not be retried."
     )
@@ -1075,7 +1076,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       book(locked, invoice, amount, charge_result, description, repo)
     else
       Logger.error(
-        "Charged #{amount} #{charge_result.currency} for invoice #{invoice.invoice_number} " <>
+        "Charged #{amount} #{code(charge_result.currency)} for invoice #{invoice.invoice_number} " <>
           "(#{invoice.currency}): not booked, held for an admin. Refund it at the provider " <>
           "or record it by hand; it will not be retried."
       )

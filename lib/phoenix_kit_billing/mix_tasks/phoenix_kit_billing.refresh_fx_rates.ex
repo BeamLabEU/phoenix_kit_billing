@@ -85,6 +85,13 @@ defmodule Mix.Tasks.PhoenixKitBilling.RefreshFxRates do
     Mix.raise("fx_rate_provider exited: #{inspect(reason)}")
   end
 
+  defp render({:error, {:base_currency_changed, from, nil}}) do
+    Mix.raise(
+      "the base currency changed from #{from} to none while the rates were fetched — " <>
+        "nothing was written. Set a base currency and run the task again."
+    )
+  end
+
   defp render({:error, {:base_currency_changed, from, to}}) do
     Mix.raise(
       "the base currency changed from #{from} to #{to} while the rates were fetched — " <>

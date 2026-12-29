@@ -1701,7 +1701,9 @@ defmodule PhoenixKitBilling do
   rates are written, nothing is written, on a dry run too, and the answer is
   `{:error, {:base_currency_changed, asked_for, now}}`. The function is not
   called again here: a feed with the base fixed in its own settings would still
-  answer for the old one.
+  answer for the old one. A feed that asks billing for the base reads
+  `get_default_currency/0`: the cached `get_base_currency/0` can be behind a
+  change made on another node.
 
   ## Validation — refused WHOLE, nothing partially applied
 

@@ -258,6 +258,22 @@ defmodule PhoenixKitBilling.ProviderReplyLogsTest do
       assert log =~ "HTTP 500, code 4001"
     end
 
+    # The one reply that names a currency of its own choosing.
+    test "EveryPay, with a charge in something that is not a currency" do
+      subscription = due!("everypay")
+
+      answer(200, %{
+        "payment_state" => "settled",
+        "payment_reference" => "ref_1",
+        "currency" => @text
+      })
+
+      log = clean!(capture_log(fn -> renew(subscription) end))
+
+      assert log =~ "for invoice"
+      assert log =~ "(EUR): not booked, held for an admin"
+    end
+
     test "Razorpay, whose description is the reason it returns" do
       subscription = due!("razorpay")
       razorpay_error()

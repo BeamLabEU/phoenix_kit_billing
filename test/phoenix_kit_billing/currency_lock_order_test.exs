@@ -9,6 +9,8 @@ defmodule PhoenixKitBilling.CurrencyLockOrderTest do
 
   The deadlock needs one physical order of the rows: an `UPDATE` without a `WHERE`
   takes them as they lie, so `scattered!/1` lays them out and checks that it did.
+  It rewrites the table first: an update keeps a row on its page while that has
+  room, so rows lying on different pages cannot be reordered by updates.
   """
 
   use ExUnit.Case, async: false
@@ -83,7 +85,12 @@ defmodule PhoenixKitBilling.CurrencyLockOrderTest do
   defp currency(code), do: Repo.get_by!(Currency, code: code)
 
   # Lays the rows out as `codes`, each touch writing a new version of its row.
-  defp scattered!(codes, attempts \\ 20) do
+  defp scattered!(codes) do
+    Repo.query!("VACUUM FULL phoenix_kit_currencies")
+    lay_out!(codes, 20)
+  end
+
+  defp lay_out!(codes, attempts) do
     for code <- codes do
       Repo.query!("UPDATE phoenix_kit_currencies SET name = name WHERE code = $1", [code])
     end
@@ -95,7 +102,7 @@ defmodule PhoenixKitBilling.CurrencyLockOrderTest do
 
     cond do
       Enum.map(rows, &hd/1) == codes -> :ok
-      attempts > 0 -> scattered!(codes, attempts - 1)
+      attempts > 0 -> lay_out!(codes, attempts - 1)
       true -> flunk("the rows could not be laid out as #{inspect(codes)}")
     end
   end
@@ -175,6 +182,48 @@ defmodule PhoenixKitBilling.CurrencyLockOrderTest do
     assert Decimal.equal?(currency(@last).exchange_rate, Decimal.new("1.333333"))
   end
 
+  # The holder has the row the lock takes first, and the rows are laid out so that it
+  # lies last: a lock in any other order would hold some of the others by now.
+  test "the currency rows are locked by uuid, however they lie" do
+    [first | others] = Repo.all(from(c in Currency, order_by: c.uuid, select: c.code))
+    Application.put_env(:phoenix_kit_billing, :test_fx_rates, %{@first => 3, @last => 4})
+    scattered!(others ++ [first])
+
+    holder =
+      hold_open(fn ->
+        Repo.query!("SELECT 1 FROM phoenix_kit_currencies WHERE code = $1 FOR UPDATE", [first])
+      end)
+
+    refresh = call(fn -> Billing.refresh_rates_from_provider() end)
+    LockWait.wait_until_backends_wait_on_locks(1)
+
+    %{rows: free} =
+      Repo.query!(
+        "SELECT code FROM phoenix_kit_currencies WHERE code <> $1 FOR UPDATE SKIP LOCKED",
+        [first]
+      )
+
+    send(holder.pid, :commit)
+    assert {:ok, _} = Task.await(holder, 30_000)
+    assert {:ok, _} = Task.await(refresh, 30_000)
+
+    assert free |> Enum.map(&hd/1) |> Enum.sort() == Enum.sort(others)
+  end
+
+  # Past the context, as another node would leave this one's cache.
+  defp change_base_behind_the_cache(base, code) do
+    Repo.update_all(from(c in Currency, where: c.code == ^base), set: [is_default: false])
+    Repo.update_all(from(c in Currency, where: c.code == ^code), set: [is_default: true])
+  end
+
+  test "the base asked for is the stored one, not a cached one", %{base: base} do
+    assert Billing.get_base_currency().code == base.code
+    change_base_behind_the_cache(base.code, @first)
+    Application.put_env(:phoenix_kit_billing, :test_fx_rates, %{@last => 4})
+
+    assert {:ok, %{updated: [%{code: @last}]}} = Billing.refresh_rates_from_provider()
+  end
+
   defp stored_rates, do: Map.new(Repo.all(Currency), &{&1.code, &1.exchange_rate})
 
   # What a change of the base to `@first` (at 2.0) leaves of every stored rate.
@@ -221,6 +270,28 @@ defmodule PhoenixKitBilling.CurrencyLockOrderTest do
              {:error, {:base_currency_changed, base.code, @first}}
 
     assert_only_rebased(before)
+  end
+
+  test "a dry run is refused too", %{base: base} do
+    change_base_while_asked()
+
+    assert Billing.refresh_rates_from_provider(dry_run: true) ==
+             {:error, {:base_currency_changed, base.code, @first}}
+  end
+
+  test "the mix task says so when there is no base currency any more", %{base: base} do
+    Application.put_env(:phoenix_kit_billing, :test_fx_rates, fn ->
+      Repo.update_all(Currency, set: [is_default: false])
+      %{@first => 3, @last => 4}
+    end)
+
+    error =
+      assert_raise Mix.Error, fn ->
+        RefreshFxRates.run(["--apply"])
+      end
+
+    assert error.message =~ "from #{base.code} to none"
+    assert error.message =~ "Set a base currency"
   end
 
   test "the mix task says why nothing was written", %{base: base} do
