@@ -1040,7 +1040,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     %{
       provider: locked.payment_method.provider,
       charge_id: charge_result.provider_transaction_id || charge_result.id,
-      payment_intent_id: (charge_result.metadata || %{})[:payment_intent_id],
+      payment_intent_id: charge_result.metadata[:payment_intent_id],
       amount: amount,
       currency: reported_currency(charge_result.currency, invoice),
       event_id: nil
