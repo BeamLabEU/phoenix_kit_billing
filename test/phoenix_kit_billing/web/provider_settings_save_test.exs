@@ -56,6 +56,13 @@ defmodule PhoenixKitBilling.Web.ProviderSettingsSaveTest do
     assert Settings.get_setting("billing_everypay_mode") == "live"
   end
 
+  # Since PayPal lost its pay button the card must not read like a checkout option.
+  test "the PayPal card says it has no pay button", %{conn: conn} do
+    {:ok, view, _html} = live(conn, @path)
+
+    assert view |> element("#paypal-no-pay-button") |> render() =~ "no pay button"
+  end
+
   # A blank field keeps the stored value, so before this nothing in the UI could take
   # a credential out of the database (disabling left it stored).
   test "Clear credentials deletes the provider's credentials and switches it off", %{

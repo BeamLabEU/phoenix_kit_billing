@@ -165,7 +165,7 @@
               </div>
               <div>
                 <h2 class="card-title text-lg">PayPal</h2>
-                <p class="text-xs text-base-content/60">{gettext("PayPal, Venmo, Cards")}</p>
+                <p class="text-xs text-base-content/60">{gettext("Saved PayPal methods only")}</p>
               </div>
             </div>
             <label class="cursor-pointer">
@@ -176,6 +176,13 @@
                 phx-click="toggle_paypal"
               />
             </label>
+          </div>
+
+          <div id="paypal-no-pay-button" role="note" class="alert alert-warning text-sm mt-3">
+            <.icon name="hero-exclamation-triangle" class="w-5 h-5" />
+            <span>
+              {gettext("PayPal has no pay button: its checkout is not finished, so buyers cannot choose it to pay an invoice or an order. Switching it on only lets a PayPal method already saved for a customer be charged.")}
+            </span>
           </div>
 
           <div class="divider my-2"></div>

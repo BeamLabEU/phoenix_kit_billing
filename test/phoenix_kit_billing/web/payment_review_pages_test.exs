@@ -120,6 +120,10 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
       assert html =~ "Payment in USD held for review"
       refute has_element?(view, "button[phx-click=pay_with_provider]")
 
+      held = view |> element("#invoice-unbooked-payment-0") |> render()
+      assert held =~ "EveryPay"
+      refute held =~ "everypay ep_held"
+
       view
       |> element("#invoice-unbooked-payment-0 button[phx-click=resolve_unbooked_payment]")
       |> render_click()
@@ -216,6 +220,7 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
       {:ok, view, html} = live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}")
       assert has_element?(view, "#subscription-payment-uncertain")
       assert html =~ invoice.invoice_number
+      assert html =~ "may have gone through at EveryPay"
 
       view |> form("#subscription-confirm-no-payment", %{"checked" => "true"}) |> render_submit()
 

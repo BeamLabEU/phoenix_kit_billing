@@ -181,7 +181,8 @@
             <ul class="text-sm">
               <%= for payment <- PhoenixKitBilling.Invoice.payments_after_void(@invoice) do %>
                 <li>
-                  {payment["provider"]} {payment["charge_id"]} -
+                  {format_payment_method_name(payment["provider"])}
+                  <span class="font-mono">{payment["charge_id"]}</span> -
                   <%= if payment["amount_inferred"] do %>
                     {gettext("amount not reported by the provider — check the charge (invoice balance: %{amount} %{currency})",
                       amount: payment["amount"],
@@ -249,8 +250,10 @@
                       {gettext("Payment held for review: refund it at the provider or record it by hand.")}
                   <% end %>
                 </p>
-                <p class="font-mono">
-                  {payment["provider"]} {payment["charge_id"]} - {payment["amount"]} {payment["currency"]}
+                <p>
+                  {format_payment_method_name(payment["provider"])}
+                  <span class="font-mono">{payment["charge_id"]}</span>
+                  - {payment["amount"]} {payment["currency"]}
                   <span :if={payment["amount_inferred"]}>
                     ({gettext("amount not reported by the provider — check the charge")})
                   </span>
