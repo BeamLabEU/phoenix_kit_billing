@@ -6268,4 +6268,4 @@ msgstr "Закрыто: платёж учтён на счёте."
 
 #, elixir-autogen, elixir-format
 msgid "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here. An unpaid subscription invoice is then charged again: if that is not wanted, cancel the subscription first. Past the grace period, the retry cancels it."
-msgstr "Отметить этот платёж разобранным (возвращён у провайдера или записан вручную)? Здесь ничего не возвращается и не учитывается. Неоплаченный счёт подписки после этого спишут снова: если это не нужно, сначала отмените подписку. После льготного срока повторная попытка отменит её."
+msgstr "Отметить этот платёж разобранным (возвращён у провайдера или записан вручную)? Здесь ничего не возвращается и не учитывается. По неоплаченному счёту подписки после этого снова спишут деньги: если это не нужно, сначала отмените подписку. После льготного срока повторная попытка отменит её."

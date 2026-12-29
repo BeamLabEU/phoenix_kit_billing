@@ -234,8 +234,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         end
 
       {:error, {:charged_not_recorded, _reason}} = error ->
-        _ = mark_past_due_after_charge(subscription)
-        error
+        case mark_past_due_after_charge(subscription) do
+          # The provider's webhook booked it meanwhile: paid after all.
+          {:ok, %Subscription{status: "active"} = paid} -> {:ok, paid}
+          _past_due -> error
+        end
 
       # A brand-new invoice carries no flag; kept for the shape's sake.
       {:ok, waiting} when waiting in [:payment_uncertain, :payment_under_review] ->
@@ -248,9 +251,16 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   # well be good, so the subscription is not ended. It goes past due with the invoice
   # open, and dunning retries it like a failed renewal, attempts and grace included.
   # No immediate retry: only Stripe honours the idempotency key (see the moduledoc).
-  defp retry_first_charge(%Subscription{} = subscription, {:payment_uncertain, _} = reason) do
-    {:ok, _past_due} = mark_past_due(subscription)
+  # A provider's webhook may book the charge before this: `mark_past_due/2` then starts
+  # the next period, and the signup succeeded.
+  defp retry_first_charge(%Subscription{} = subscription, reason) do
+    case mark_past_due(subscription) do
+      {:ok, %Subscription{status: "active"} = paid} -> {:ok, paid}
+      {:ok, past_due} -> await_first_payment(past_due, reason)
+    end
+  end
 
+  defp await_first_payment(%Subscription{} = subscription, {:payment_uncertain, _} = reason) do
     Logger.warning(
       "First payment of subscription #{subscription.uuid} may have gone through at the " <>
         "provider: #{inspect(reason)}. Left past due for an admin, with no retry."
@@ -259,11 +269,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     {:error, reason}
   end
 
-  defp retry_first_charge(%Subscription{} = subscription, reason) do
-    {:ok, past_due} = mark_past_due(subscription)
-
+  defp await_first_payment(%Subscription{} = past_due, reason) do
     Logger.warning(
-      "First payment of subscription #{subscription.uuid} failed without a refusal: " <>
+      "First payment of subscription #{past_due.uuid} failed without a refusal: " <>
         "#{inspect(reason)}. Left past due for dunning."
     )
 
@@ -378,7 +386,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   `also_paused: true` a paused one is marked too: for money taken that the ledger
   refused, where a resume would have the period charged a second time.
 
-  Returns `{:ok, subscription}` as it is now stored, marked or left as found.
+  A period whose invoice is paid meanwhile (the provider's webhook) is not marked: an
+  `active`, `trialing` or `past_due` subscription moves to the next period instead,
+  and a paused one stays as it is.
+
+  Returns `{:ok, subscription}` as it is now stored, marked, moved or left as found.
   """
   @spec mark_past_due(Subscription.t(), keyword()) :: {:ok, Subscription.t()} | {:error, term()}
   def mark_past_due(%Subscription{} = subscription, opts \\ []) do
@@ -428,7 +440,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
       # The provider's webhook booked the charge while the job was on its way here.
       # Past due, nothing would start the next period.
-      period_paid?(stored) ->
+      # Without a plan there is no next period to start: past due, as before.
+      stored.subscription_type != nil and period_paid?(stored) ->
         keep_paid(stored)
 
       true ->
