@@ -1541,8 +1541,8 @@ msgstr "Tellimuse tüübi salvestamine ebaõnnestus: %{reason}"
 
 #: lib/phoenix_kit_billing/web/currencies.ex:338
 #, elixir-autogen, elixir-format
-msgid "Failed to set default currency"
-msgstr "Vaikimisi valuuta määramine ebaõnnestus"
+msgid "Failed to set default currency: %{reason}"
+msgstr "Vaikimisi valuuta määramine ebaõnnestus: %{reason}"
 
 #: lib/phoenix_kit_billing/web/user_billing_profiles.ex:66
 #, elixir-autogen, elixir-format
@@ -1551,8 +1551,8 @@ msgstr "Vaikimisi profiili määramine ebaõnnestus"
 
 #: lib/phoenix_kit_billing/web/currencies.ex:315
 #, elixir-autogen, elixir-format
-msgid "Failed to update currency"
-msgstr "Valuuta uuendamine ebaõnnestus"
+msgid "Failed to update currency: %{reason}"
+msgstr "Valuuta uuendamine ebaõnnestus: %{reason}"
 
 #: lib/phoenix_kit_billing/web/subscription_types.ex:139
 #, elixir-autogen, elixir-format
@@ -6287,3 +6287,7 @@ msgstr "Praegu on makse võtmine pooleli: proovige minuti pärast uuesti."
 #, elixir-autogen, elixir-format
 msgid "A charge is in progress at the provider. Reload the page in a minute."
 msgstr "Teenusepakkuja juures on makse võtmine pooleli. Laadige leht minuti pärast uuesti."
+
+#, elixir-autogen, elixir-format
+msgid "The exchange rate of this currency is missing or zero."
+msgstr "Selle valuuta kurss puudub või on null."

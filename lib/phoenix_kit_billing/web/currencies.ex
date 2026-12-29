@@ -400,8 +400,12 @@ defmodule PhoenixKitBilling.Web.Currencies do
          |> load_currencies()
          |> put_flash(:info, gettext("Currency updated"))}
 
-      {:error, _changeset} ->
-        {:noreply, refused(socket, gettext("Failed to update currency"))}
+      {:error, reason} ->
+        {:noreply,
+         refused(
+           socket,
+           gettext("Failed to update currency: %{reason}", reason: Errors.message(reason))
+         )}
     end
   end
 
@@ -421,8 +425,12 @@ defmodule PhoenixKitBilling.Web.Currencies do
          |> load_currencies()
          |> put_flash(:info, gettext("%{code} set as default currency", code: currency.code))}
 
-      {:error, _reason} ->
-        {:noreply, refused(socket, gettext("Failed to set default currency"))}
+      {:error, reason} ->
+        {:noreply,
+         refused(
+           socket,
+           gettext("Failed to set default currency: %{reason}", reason: Errors.message(reason))
+         )}
     end
   end
 

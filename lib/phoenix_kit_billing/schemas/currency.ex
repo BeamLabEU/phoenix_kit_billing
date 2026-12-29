@@ -109,6 +109,23 @@ defmodule PhoenixKitBilling.Currency do
     end
   end
 
+  @doc false
+  # The rule of `changeset/2` again, on the stored row: the struct the changes were made
+  # from may be older than the row. `nil` is a row that is gone, which the write says.
+  def check_default_stays_enabled(changeset, nil), do: changeset
+
+  def check_default_stays_enabled(changeset, %__MODULE__{} = stored) do
+    default? = Map.get(changeset.changes, :is_default, stored.is_default)
+    enabled? = Map.get(changeset.changes, :enabled, stored.enabled)
+
+    if default? == true and enabled? == false and
+         not Keyword.has_key?(changeset.errors, :enabled) do
+      add_error(changeset, :enabled, "the default currency cannot be disabled")
+    else
+      changeset
+    end
+  end
+
   # §5: charm rules are defined in cents. A 0- or 3-decimal currency with
   # `charm_99` would print "X.99" against its own `decimal_places`.
   defp validate_charm_needs_two_decimals(changeset) do

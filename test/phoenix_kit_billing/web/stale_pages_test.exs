@@ -328,6 +328,50 @@ defmodule PhoenixKitBilling.Web.StalePagesTest do
       assert %{enabled: [_]} = errors_on(changeset)
     end
 
+    test "the context does not disable one that became the default after it was read",
+         %{other: other} do
+      {:ok, _} = Billing.set_default_currency(other)
+
+      assert {:error, changeset} = Billing.update_currency(other, %{enabled: false})
+      assert %{enabled: [_]} = errors_on(changeset)
+      assert Repo.reload!(other).enabled
+    end
+
+    test "nor delete it", %{other: other} do
+      {:ok, _} = Billing.set_default_currency(other)
+
+      assert Billing.delete_currency(other) == {:error, :is_default}
+      assert Repo.reload!(other)
+    end
+
+    test "a refused Disable says why", %{conn: conn, other: other} do
+      {1, _} =
+        Currency
+        |> where([c], c.uuid == ^other.uuid)
+        |> Repo.update_all(set: [rounding_rule: "charm_99", decimal_places: 0])
+
+      view = open(conn, "/currencies")
+
+      assert press(view, other, "disable_currency") =~
+               "charm rules need exactly two decimal places"
+
+      assert Repo.reload!(other).enabled
+    end
+
+    test "a refused Set default says why", %{conn: conn, other: other} do
+      view = open(conn, "/currencies")
+
+      {1, _} =
+        Currency
+        |> where([c], c.uuid == ^other.uuid)
+        |> Repo.update_all(set: [exchange_rate: Decimal.new(0)])
+
+      assert press(view, other, "set_default") =~
+               "exchange rate of this currency is missing or zero"
+
+      refute Repo.reload!(other).is_default
+    end
+
     # A site may have this already: nothing stopped it before.
     test "a default that is already off can be edited and switched on",
          %{conn: conn, base: base} do

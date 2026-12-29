@@ -1541,7 +1541,7 @@ msgstr ""
 
 #: lib/phoenix_kit_billing/web/currencies.ex:338
 #, elixir-autogen, elixir-format
-msgid "Failed to set default currency"
+msgid "Failed to set default currency: %{reason}"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/user_billing_profiles.ex:66
@@ -1551,7 +1551,7 @@ msgstr ""
 
 #: lib/phoenix_kit_billing/web/currencies.ex:315
 #, elixir-autogen, elixir-format
-msgid "Failed to update currency"
+msgid "Failed to update currency: %{reason}"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/subscription_types.ex:139
@@ -6144,4 +6144,8 @@ msgstr ""
 
 #, elixir-autogen, elixir-format
 msgid "A charge is in progress at the provider. Reload the page in a minute."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "The exchange rate of this currency is missing or zero."
 msgstr ""

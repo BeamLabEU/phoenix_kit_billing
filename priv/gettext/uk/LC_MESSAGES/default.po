@@ -1542,8 +1542,8 @@ msgstr "Не вдалося зберегти тип підписки: %{reason}"
 
 #: lib/phoenix_kit_billing/web/currencies.ex:338
 #, elixir-autogen, elixir-format
-msgid "Failed to set default currency"
-msgstr "Не вдалося призначити валюту за замовчуванням"
+msgid "Failed to set default currency: %{reason}"
+msgstr "Не вдалося призначити валюту за замовчуванням: %{reason}"
 
 #: lib/phoenix_kit_billing/web/user_billing_profiles.ex:66
 #, elixir-autogen, elixir-format
@@ -1552,8 +1552,8 @@ msgstr "Не вдалося призначити профіль за замов�
 
 #: lib/phoenix_kit_billing/web/currencies.ex:315
 #, elixir-autogen, elixir-format
-msgid "Failed to update currency"
-msgstr "Не вдалося оновити валюту"
+msgid "Failed to update currency: %{reason}"
+msgstr "Не вдалося оновити валюту: %{reason}"
 
 #: lib/phoenix_kit_billing/web/subscription_types.ex:139
 #, elixir-autogen, elixir-format
@@ -6158,3 +6158,7 @@ msgstr "Зараз триває списання, спробуйте за хви
 #, elixir-autogen, elixir-format
 msgid "A charge is in progress at the provider. Reload the page in a minute."
 msgstr "У провайдера зараз триває списання. Оновіть сторінку за хвилину."
+
+#, elixir-autogen, elixir-format
+msgid "The exchange rate of this currency is missing or zero."
+msgstr "Курс цієї валюти не задано або він дорівнює нулю."
