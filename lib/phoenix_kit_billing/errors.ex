@@ -42,6 +42,7 @@ defmodule PhoenixKitBilling.Errors do
           | {:checkout_not_closed, term()}
           | :currency_in_use
           | :currency_too_precise
+          | :invalid_base_rate
           | :duplicate_event
           | :event_log_failed
           | :exceeds_paid_amount
@@ -171,6 +172,9 @@ defmodule PhoenixKitBilling.Errors do
     do: gettext("A new checkout was opened for this invoice meanwhile. Try again.")
 
   def message(:currency_in_use), do: gettext("This currency is in use and cannot be removed.")
+
+  def message(:invalid_base_rate),
+    do: gettext("The exchange rate of this currency is missing or zero.")
 
   def message(:currency_too_precise),
     do:

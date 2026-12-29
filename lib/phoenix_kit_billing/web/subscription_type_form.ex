@@ -256,6 +256,12 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply, assign(socket, :form, to_form(changeset))}
 
+      {:error, :subscription_type_not_found = reason} ->
+        {:noreply,
+         socket
+         |> put_flash(:error, Errors.message(reason))
+         |> push_navigate(to: Routes.path("/admin/billing/subscription-types"))}
+
       {:error, reason} ->
         {:noreply,
          put_flash(

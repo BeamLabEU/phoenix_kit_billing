@@ -337,12 +337,8 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
            |> put_flash(:info, gettext("Subscription paused"))}
 
         {:error, reason} ->
-          {:noreply,
-           assign(
-             socket,
-             :error,
-             gettext("Failed to pause: %{reason}", reason: Errors.message(reason))
-           )}
+          message = gettext("Failed to pause: %{reason}", reason: Errors.message(reason))
+          {:noreply, refused(socket, message)}
       end
     end)
   end
@@ -362,12 +358,8 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
            |> put_flash(:info, gettext("Subscription resumed"))}
 
         {:error, reason} ->
-          {:noreply,
-           assign(
-             socket,
-             :error,
-             gettext("Failed to resume: %{reason}", reason: Errors.message(reason))
-           )}
+          message = gettext("Failed to resume: %{reason}", reason: Errors.message(reason))
+          {:noreply, refused(socket, message)}
       end
     end)
   end
@@ -391,18 +383,11 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
            |> put_flash(:info, gettext("Subscription will be cancelled at period end"))}
 
         {:error, :subscription_changed} ->
-          {:noreply,
-           socket
-           |> read_again()
-           |> assign(:error, Errors.message(:subscription_changed))}
+          {:noreply, refused(socket, Errors.message(:subscription_changed))}
 
         {:error, reason} ->
-          {:noreply,
-           assign(
-             socket,
-             :error,
-             gettext("Failed to cancel: %{reason}", reason: Errors.message(reason))
-           )}
+          message = gettext("Failed to cancel: %{reason}", reason: Errors.message(reason))
+          {:noreply, refused(socket, message)}
       end
     end)
   end
@@ -442,18 +427,11 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
            )}
 
         {:error, :subscription_changed} ->
-          {:noreply,
-           socket
-           |> read_again()
-           |> assign(:error, Errors.message(:subscription_changed))}
+          {:noreply, refused(socket, Errors.message(:subscription_changed))}
 
         {:error, reason} ->
-          {:noreply,
-           assign(
-             socket,
-             :error,
-             gettext("Failed to extend: %{reason}", reason: Errors.message(reason))
-           )}
+          message = gettext("Failed to extend: %{reason}", reason: Errors.message(reason))
+          {:noreply, refused(socket, message)}
       end
     end)
   end
@@ -599,6 +577,20 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
 
   # A success or a refusal left from the press before would read as this one's.
   defp without_notices(socket), do: socket |> clear_flash() |> assign(:error, nil)
+
+  # A refusal means the page is behind: show what is stored, or leave for the list when
+  # the subscription is gone.
+  defp refused(socket, message) do
+    case Billing.get_subscription(socket.assigns.subscription.uuid) do
+      nil ->
+        socket
+        |> put_flash(:error, gettext("Subscription not found"))
+        |> push_navigate(to: Routes.path("/admin/billing/subscriptions"))
+
+      _stored ->
+        socket |> read_again() |> assign(:error, message)
+    end
+  end
 
   defp read_again(socket), do: read_again(socket, socket.assigns.subscription)
 

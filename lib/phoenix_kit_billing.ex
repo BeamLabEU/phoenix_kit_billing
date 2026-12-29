@@ -1158,10 +1158,32 @@ defmodule PhoenixKitBilling do
     currency
     |> Currency.changeset(attrs)
     |> stamp_rate_change(:update)
-    |> repo().update()
+    |> write_currency()
     |> maybe_invalidate_currency_cache()
     |> maybe_broadcast_currencies_changed()
   end
+
+  # A change of `enabled` or `is_default` is decided on the stored row, under its lock:
+  # the caller's struct may be older than the day the currency became the default.
+  defp write_currency(%Ecto.Changeset{changes: changes} = changeset)
+       when is_map_key(changes, :enabled) or is_map_key(changes, :is_default) do
+    repo().transaction(fn ->
+      stored = locked_currency(changeset.data.uuid)
+
+      changeset
+      |> Currency.check_default_stays_enabled(stored)
+      |> repo().update(stale_error_field: :uuid)
+      |> case do
+        {:ok, updated} -> updated
+        {:error, refused} -> repo().rollback(refused)
+      end
+    end)
+  end
+
+  defp write_currency(changeset), do: repo().update(changeset, stale_error_field: :uuid)
+
+  defp locked_currency(uuid),
+    do: Currency |> where([c], c.uuid == ^uuid) |> lock("FOR UPDATE") |> repo().one()
 
   # §6.2: `rate_updated_at` dates the RATE. On an UPDATE, stamp only when
   # the changeset really changes `exchange_rate` — otherwise the column
@@ -1248,7 +1270,9 @@ defmodule PhoenixKitBilling do
         #    checked against the CALLER's copy, is re-checked here against
         #    what the database currently holds — the value step 1 is about
         #    to divide every rate by.
-        fresh_before = repo().get_by!(Currency, uuid: currency.uuid)
+        fresh_before = repo().get_by(Currency, uuid: currency.uuid)
+
+        if is_nil(fresh_before), do: repo().rollback(:not_found)
 
         if is_nil(fresh_before.exchange_rate) or
              Decimal.compare(fresh_before.exchange_rate, 0) != :gt do
@@ -1596,18 +1620,27 @@ defmodule PhoenixKitBilling do
   The default currency and currencies referenced by orders cannot be deleted.
   """
   def delete_currency(%Currency{} = currency) do
+    repo().transaction(fn -> delete_locked_currency(currency) end)
+    |> maybe_invalidate_currency_cache()
+    |> maybe_broadcast_currencies_changed()
+  end
+
+  # Whether it is the default is read from the stored row: the struct may be older.
+  defp delete_locked_currency(%Currency{} = currency) do
+    stored = locked_currency(currency.uuid) || currency
+
     cond do
-      currency.is_default ->
-        {:error, :is_default}
+      stored.is_default ->
+        repo().rollback(:is_default)
 
       order_count_for_currency(currency.code) > 0 ->
-        {:error, :currency_in_use}
+        repo().rollback(:currency_in_use)
 
       true ->
-        currency
-        |> repo().delete()
-        |> maybe_invalidate_currency_cache()
-        |> maybe_broadcast_currencies_changed()
+        case repo().delete(currency, stale_error_field: :uuid) do
+          {:ok, deleted} -> deleted
+          {:error, changeset} -> repo().rollback(changeset)
+        end
     end
   end
 
@@ -2199,7 +2232,7 @@ defmodule PhoenixKitBilling do
     result =
       profile
       |> BillingProfile.changeset(attrs)
-      |> save_keeping_one_default(&repo().update(&1))
+      |> save_keeping_one_default(&repo().update(&1, stale_error_field: :uuid))
 
     case result do
       {:ok, updated_profile} ->

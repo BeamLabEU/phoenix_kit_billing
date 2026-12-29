@@ -124,6 +124,23 @@ defmodule PhoenixKitBilling.Web.UserBillingProfileForm do
   end
 
   defp save_profile(socket, params) do
+    if gone?(socket), do: to_list(socket), else: write_profile(socket, params)
+  end
+
+  # Another tab or admin may have deleted the profile since the form was opened.
+  defp gone?(%{assigns: %{profile: %{uuid: uuid}}}),
+    do: is_nil(Billing.get_billing_profile(uuid))
+
+  defp gone?(_socket), do: false
+
+  defp to_list(socket) do
+    {:noreply,
+     socket
+     |> put_flash(:error, gettext("Billing profile not found"))
+     |> push_navigate(to: Routes.path("/dashboard/billing-profiles"))}
+  end
+
+  defp write_profile(socket, params) do
     result =
       if socket.assigns.profile do
         Billing.update_billing_profile(socket.assigns.profile, params)
@@ -163,7 +180,9 @@ defmodule PhoenixKitBilling.Web.UserBillingProfileForm do
          |> push_navigate(to: redirect_path)}
 
       {:error, changeset} ->
-        {:noreply, assign(socket, :form, to_form(changeset))}
+        if gone?(socket),
+          do: to_list(socket),
+          else: {:noreply, assign(socket, :form, to_form(changeset))}
     end
   end
 

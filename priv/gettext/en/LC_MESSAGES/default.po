@@ -933,6 +933,9 @@ msgstr "Cannot delete subscription type with active subscriptions. Deactivate it
 msgid "Cannot delete the default currency"
 msgstr "Cannot delete the default currency"
 
+msgid "The default currency cannot be disabled"
+msgstr "The default currency cannot be disabled"
+
 #: lib/phoenix_kit_billing/web/provider_settings.html.heex:381
 #, elixir-autogen, elixir-format
 msgid "Card payments (Baltics)"
@@ -1537,8 +1540,8 @@ msgstr "Failed to save subscription type: %{reason}"
 
 #: lib/phoenix_kit_billing/web/currencies.ex:338
 #, elixir-autogen, elixir-format
-msgid "Failed to set default currency"
-msgstr "Failed to set default currency"
+msgid "Failed to set default currency: %{reason}"
+msgstr "Failed to set default currency: %{reason}"
 
 #: lib/phoenix_kit_billing/web/user_billing_profiles.ex:66
 #, elixir-autogen, elixir-format
@@ -1547,8 +1550,8 @@ msgstr "Failed to set default profile"
 
 #: lib/phoenix_kit_billing/web/currencies.ex:315
 #, elixir-autogen, elixir-format
-msgid "Failed to update currency"
-msgstr "Failed to update currency"
+msgid "Failed to update currency: %{reason}"
+msgstr "Failed to update currency: %{reason}"
 
 #: lib/phoenix_kit_billing/web/subscription_types.ex:139
 #, elixir-autogen, elixir-format
@@ -6283,3 +6286,7 @@ msgstr "A charge is in progress: try again in a minute."
 #, elixir-autogen, elixir-format
 msgid "A charge is in progress at the provider. Reload the page in a minute."
 msgstr "A charge is in progress at the provider. Reload the page in a minute."
+
+#, elixir-autogen, elixir-format
+msgid "The exchange rate of this currency is missing or zero."
+msgstr "The exchange rate of this currency is missing or zero."
