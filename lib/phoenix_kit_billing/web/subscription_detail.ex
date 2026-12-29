@@ -72,6 +72,8 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
   @impl true
   def handle_event("cancel_now", params, socket) do
+    socket = clear_flash(socket)
+
     Authz.authorize(socket, :manage_subscriptions, fn ->
       gated_event("cancel_now", params, socket)
     end)
@@ -79,6 +81,8 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
   @impl true
   def handle_event("cancel_at_period_end", params, socket) do
+    socket = clear_flash(socket)
+
     Authz.authorize(socket, :manage_subscriptions, fn ->
       gated_event("cancel_at_period_end", params, socket)
     end)
@@ -86,11 +90,14 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
   @impl true
   def handle_event("resume", params, socket) do
+    socket = clear_flash(socket)
+
     Authz.authorize(socket, :manage_subscriptions, fn -> gated_event("resume", params, socket) end)
   end
 
   @impl true
   def handle_event("pause", params, socket) do
+    socket = clear_flash(socket)
     Authz.authorize(socket, :manage_subscriptions, fn -> gated_event("pause", params, socket) end)
   end
 
@@ -119,6 +126,8 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
   @impl true
   def handle_event("change_subscription_type", params, socket) do
+    socket = clear_flash(socket)
+
     Authz.authorize(socket, :manage_subscriptions, fn ->
       gated_event("change_subscription_type", params, socket)
     end)
@@ -126,6 +135,8 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
   @impl true
   def handle_event("confirm_no_payment", params, socket) do
+    socket = clear_flash(socket)
+
     Authz.authorize(socket, :manage_subscriptions, fn ->
       gated_event("confirm_no_payment", params, socket)
     end)
