@@ -17,6 +17,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
   import PhoenixKitWeb.Components.Core.Checkbox
   import PhoenixKitWeb.Components.Core.UserInfo
   import PhoenixKitWeb.Components.Core.Icon
+  import PhoenixKitWeb.Components.Core.Input
   import PhoenixKitBilling.Web.Components.CurrencyDisplay
   import PhoenixKitBilling.Web.Components.SubscriptionHelpers
   import PhoenixKitWeb.Components.Core.TimeDisplay
@@ -247,12 +248,17 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
 
       pm_uuid = normalize_uuid(pm_uuid)
 
+      days_error = ticked_trial_error(socket.assigns)
+
       cond do
         is_nil(user) ->
           {:noreply, assign(socket, :error, gettext("Please select a customer"))}
 
         is_nil(type_uuid) ->
           {:noreply, assign(socket, :error, gettext("Please select a subscription type"))}
+
+        days_error ->
+          {:noreply, assign(socket, :error, days_error)}
 
         # Fast UX pre-check (create_subscription/2 enforces this too): the
         # selector only renders the user's own active methods, but
@@ -459,18 +465,51 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
     end
   end
 
-  # Blank, zero or not a whole number is no trial, as `first_charge_note/4` reads it.
-  defp parse_trial_days(days) when is_binary(days) do
-    case Integer.parse(String.trim(days)) do
-      {n, ""} when n > 0 -> n
-      _ -> 0
+  # The longest trial the form takes: the limit, or what the picked type already gives.
+  defp max_trial_days(types, type_uuid) do
+    type = Enum.find(types, &(to_string(&1.uuid) == to_string(type_uuid)))
+
+    max(SubscriptionType.max_trial_days(), (type && type.trial_days) || 0)
+  end
+
+  # The days as typed, spaces around them aside; `:error` for blank or anything else.
+  defp typed_days(text) do
+    case Integer.parse(String.trim(text)) do
+      {days, ""} -> {:ok, days}
+      _ -> :error
     end
   end
 
-  defp parse_trial_days(_), do: 0
+  # With the trial ticked the field needs a number of days, one at least. Neither zero
+  # nor blank, which a browser also sends for text a number input cannot read, is "no
+  # trial" there: the card would be charged at once, against the tick.
+  defp trial_days_error(types, type_uuid, text) do
+    max = max_trial_days(types, type_uuid)
 
-  # When the card is first charged, for the plan picked. A free plan never is. Blank or
-  # zero days are no trial, so the save would charge now.
+    case typed_days(text) do
+      {:ok, days} when days >= 1 and days <= max -> nil
+      _ -> gettext("Enter a whole number of days from 1 to %{max}", max: max)
+    end
+  end
+
+  defp ticked_trial_error(%{enable_trial: false}), do: nil
+
+  defp ticked_trial_error(assigns) do
+    trial_days_error(
+      assigns.subscription_types,
+      assigns.selected_subscription_type_uuid,
+      assigns.trial_days
+    )
+  end
+
+  # Only reached with days `trial_days_error/3` took.
+  defp parse_trial_days(text) do
+    {:ok, days} = typed_days(text)
+    days
+  end
+
+  # When the card is first charged, for the plan picked. A free plan never is, and
+  # nothing is said while the trial days would refuse the save.
   defp first_charge_note(types, type_uuid, enable_trial, trial_days) do
     type = Enum.find(types, &(to_string(&1.uuid) == to_string(type_uuid)))
 
@@ -478,7 +517,10 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
       is_nil(type) or not Decimal.positive?(type.price) ->
         nil
 
-      enable_trial and match?({days, ""} when days > 0, Integer.parse(trial_days)) ->
+      enable_trial && trial_days_error(types, type_uuid, trial_days) ->
+        nil
+
+      enable_trial ->
         gettext("The first charge comes when the trial ends.")
 
       true ->

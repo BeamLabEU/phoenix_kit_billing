@@ -399,7 +399,117 @@ defmodule PhoenixKitBilling.SubscriptionUnrecordedChargeTest do
     end
   end
 
+  describe "a subscription without a plan" do
+    test "with a paid period is past due, and the renewal does not crash" do
+      subscription = due!()
+      decline()
+      capture_log(fn -> renew(subscription) end)
+
+      # A period invoice from before the length was stored, and the plan deleted since.
+      noted = invoice(subscription)
+
+      noted
+      |> Ecto.Changeset.change(metadata: Map.drop(noted.metadata, ["interval", "interval_count"]))
+      |> Repo.update!()
+
+      {:ok, _} = book_by_webhook(subscription)
+
+      subscription
+      |> stored()
+      |> Ecto.Changeset.change(status: "active", subscription_type_uuid: nil)
+      |> Repo.update!()
+
+      period_end = stored(subscription).current_period_end
+
+      capture_log(fn -> assert {:ok, _} = renew(subscription) end)
+
+      assert stored(subscription).status == "past_due"
+      assert stored(subscription).current_period_end == period_end
+    end
+  end
+
+  describe "a first charge the webhook booked before the job was done with it" do
+    test "succeeds, with no retry queued" do
+      {:ok, type} =
+        Billing.create_subscription_type(%{
+          name: "Plan",
+          slug: "plan-#{System.unique_integer([:positive])}",
+          price: Decimal.new("5.00"),
+          currency: "EUR"
+        })
+
+      user = fixture_user()
+
+      {:ok, method} =
+        %PaymentMethod{}
+        |> PaymentMethod.changeset(%{
+          provider: "stripe",
+          provider_payment_method_id: "pm_first",
+          provider_customer_id: "cus_1",
+          user_uuid: user.uuid,
+          status: "active"
+        })
+        |> Repo.insert()
+
+      # The provider answers with an error after the webhook has booked the payment.
+      Req.Test.stub(__MODULE__, fn conn ->
+        noted = Repo.one!(from(i in Invoice, where: i.user_uuid == ^user.uuid))
+
+        {:ok, _} =
+          Billing.record_payment(
+            noted,
+            %{
+              amount: Decimal.new("5.00"),
+              payment_method: "stripe",
+              provider_transaction_id: "ch_1"
+            },
+            nil
+          )
+
+        conn
+        |> Plug.Conn.put_status(500)
+        |> Req.Test.json(%{"error" => %{"type" => "api_error", "message" => "Oops"}})
+      end)
+
+      capture_log(fn ->
+        assert {:ok, %Subscription{status: "active"}} =
+                 Billing.create_subscription(user.uuid, %{
+                   subscription_type_uuid: type.uuid,
+                   payment_method_uuid: method.uuid
+                 })
+      end)
+
+      assert all_enqueued(worker: SubscriptionDunningWorker) == []
+    end
+  end
+
   # -- charges that are recorded are asked for as before ------------------------
+
+  test "a second payment that was dealt with does not move the key" do
+    subscription = due!()
+    decline()
+    capture_log(fn -> renew(subscription) end)
+    noted = invoice(subscription)
+
+    {:ok, _} =
+      Billing.record_unbooked_payment(
+        noted,
+        %{
+          provider: "stripe",
+          charge_id: "ch_other",
+          amount: Decimal.new("5.00"),
+          currency: "EUR"
+        },
+        "second_payment"
+      )
+
+    {:ok, _} = Billing.resolve_unbooked_payment(invoice(subscription), 0)
+    Repo.delete_all(Oban.Job)
+    approve()
+    capture_log(fn -> dun(subscription) end)
+
+    assert keys() == [["#{noted.uuid}-1"]]
+  end
 
   # A retry after a lost connection has to carry the key of the attempt, or Stripe takes
   # the money twice.

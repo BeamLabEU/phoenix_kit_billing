@@ -152,16 +152,19 @@ defmodule PhoenixKitBilling.Web.SubscriptionPricingLvsTest do
       refute html =~ "The first period is charged when you create"
     end
 
-    test "says a trial of no days is charged now, because the save would", %{conn: conn} do
+    test "says nothing of a charge while the ticked trial has no days", %{conn: conn} do
       type = plan()
       {:ok, view, _html} = live(conn, "/en/admin/billing/subscriptions/new")
       pick_plan(view, type)
 
-      assert render_click(view, "toggle_trial", %{"enable" => "true"}) =~
-               "The first period is charged when you create"
+      # Ticked and still empty: nothing is created, so nothing is said of a charge.
+      html = render_click(view, "toggle_trial", %{"enable" => "true"})
+      assert html =~ "Enter a whole number of days"
+      refute html =~ "The first period is charged when you create"
 
-      assert render_click(view, "update_trial_days", %{"days" => "0"}) =~
-               "The first period is charged when you create"
+      html = render_click(view, "update_trial_days", %{"days" => "0"})
+      assert html =~ "Enter a whole number of days"
+      refute html =~ "The first period is charged when you create"
 
       assert render_click(view, "update_trial_days", %{"days" => "7"}) =~
                "The first charge comes when the trial ends"

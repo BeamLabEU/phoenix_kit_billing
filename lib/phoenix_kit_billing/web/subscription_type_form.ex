@@ -209,6 +209,11 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
 
   def preview_trial_days(_), do: nil
 
+  # A type stored with a longer trial than the limit keeps it: with the limit on the
+  # input the browser would not submit the form at all.
+  def max_trial_days(%{trial_days: stored}),
+    do: max(SubscriptionType.max_trial_days(), stored || 0)
+
   defp gated_event("save", %{"subscription_type" => params}, socket) do
     params = process_params(params, socket.assigns.features_input)
 
