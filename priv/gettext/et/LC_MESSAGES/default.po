@@ -6229,3 +6229,24 @@ msgstr "Arveldusintervalli ei saa muuta, kuni tellimused kasutavad seda tüüpi.
 
 msgid "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
 msgstr "Selle tellimuse tüübi tingimused on pärast lehe avamist muutunud. Kontrollige hinda ja arveldusintervalli ning kinnitage uuesti."
+
+msgid "Tax rate must be a number from 0 to 100"
+msgstr "Maksumäär peab olema arv vahemikus 0 kuni 100"
+
+msgid "The saved tax rate cannot be read, so subscriptions and checkout charge no tax. Enter a number from 0 to 100."
+msgstr "Salvestatud maksumäära ei saa lugeda, seetõttu tellimustel ja kassas maksu ei arvestata. Sisestage arv vahemikus 0 kuni 100."
+
+msgid "The default tax rate in billing settings cannot be read. Nothing was saved."
+msgstr "Arvelduse seadetes olevat vaikimisi maksumäära ei saa lugeda. Midagi ei salvestatud."
+
+msgid "The default tax rate in billing settings cannot be read"
+msgstr "Arvelduse seadetes olevat vaikimisi maksumäära ei saa lugeda"
+
+msgid "Open billing settings"
+msgstr "Ava arvelduse seaded"
+
+msgid "Enter a whole number of days from 1 to %{max}"
+msgstr "Sisestage täisarv päevi vahemikus 1 kuni %{max}"
+
+msgid "Tax rate takes at most two decimal places"
+msgstr "Maksumääral võib olla kuni kaks komakohta"

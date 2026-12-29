@@ -6243,3 +6243,24 @@ msgstr "Расчётный интервал нельзя изменить, по�
 
 msgid "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
 msgstr "Условия этого типа подписки изменились после открытия страницы. Проверьте цену и расчётный интервал и подтвердите ещё раз."
+
+msgid "Tax rate must be a number from 0 to 100"
+msgstr "Налоговая ставка должна быть числом от 0 до 100"
+
+msgid "The saved tax rate cannot be read, so subscriptions and checkout charge no tax. Enter a number from 0 to 100."
+msgstr "Сохранённую налоговую ставку нельзя прочитать, поэтому в подписках и при оформлении заказа налог не начисляется. Введите число от 0 до 100."
+
+msgid "The default tax rate in billing settings cannot be read. Nothing was saved."
+msgstr "Налоговую ставку по умолчанию в настройках биллинга нельзя прочитать. Ничего не сохранено."
+
+msgid "The default tax rate in billing settings cannot be read"
+msgstr "Налоговую ставку по умолчанию в настройках биллинга нельзя прочитать"
+
+msgid "Open billing settings"
+msgstr "Открыть настройки биллинга"
+
+msgid "Enter a whole number of days from 1 to %{max}"
+msgstr "Введите целое число дней от 1 до %{max}"
+
+msgid "Tax rate takes at most two decimal places"
+msgstr "В налоговой ставке не больше двух знаков после запятой"

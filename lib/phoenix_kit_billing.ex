@@ -69,6 +69,7 @@ defmodule PhoenixKitBilling do
   alias PhoenixKitBilling.PaymentOption
   alias PhoenixKitBilling.Providers
   alias PhoenixKitBilling.Providers.MinorUnits
+  alias PhoenixKitBilling.TaxRate
   alias PhoenixKitBilling.Transaction
   alias PhoenixKitBilling.Workers.SubscriptionCharge
   alias PhoenixKitBilling.Workers.SubscriptionDunningWorker
@@ -639,26 +640,23 @@ defmodule PhoenixKitBilling do
   @doc """
   Returns the default tax rate as a Decimal (e.g., Decimal.new("0.20") for 20%).
 
-  Uses the billing settings value. When company country is configured,
-  the suggested rate from BeamLabCountries can be applied via billing settings UI.
+  Uses the billing settings value, a percentage from 0 to 100 with a dot or a comma.
+  A value that cannot be read so is logged and taxes nothing. When company country is
+  configured, the suggested rate from BeamLabCountries can be applied via billing
+  settings UI.
   """
   def get_tax_rate do
-    if tax_enabled?() do
-      rate = Settings.get_setting_cached("billing_default_tax_rate", "0")
+    case TaxRate.configured() do
+      {:ok, rate} ->
+        rate
 
-      case Decimal.parse(rate) do
-        {decimal, _} ->
-          Decimal.div(decimal, Decimal.new("100"))
+      :error ->
+        Logger.warning(
+          "[Billing] billing_default_tax_rate #{inspect(TaxRate.stored())} cannot be read " <>
+            "as a percentage from 0 to 100; no tax applied"
+        )
 
-        :error ->
-          Logger.warning(
-            "[Billing] Invalid billing_default_tax_rate #{inspect(rate)}; falling back to 0"
-          )
-
-          Decimal.new("0")
-      end
-    else
-      Decimal.new("0")
+        Decimal.new("0")
     end
   end
 
@@ -675,26 +673,11 @@ defmodule PhoenixKitBilling do
   def tax_rate_for(_no_profile), do: get_tax_rate()
 
   @doc """
-  Returns the default tax rate as integer percentage (e.g., 20 for 20%).
+  Returns the default tax rate as integer percentage (e.g., 20 for 20%), the fraction
+  of a percent dropped.
   """
   def get_tax_rate_percent do
-    if tax_enabled?() do
-      rate = Settings.get_setting_cached("billing_default_tax_rate", "0")
-
-      case Integer.parse(rate) do
-        {value, _} ->
-          value
-
-        :error ->
-          Logger.warning(
-            "[Billing] Invalid billing_default_tax_rate #{inspect(rate)}; falling back to 0"
-          )
-
-          0
-      end
-    else
-      0
-    end
+    get_tax_rate() |> Decimal.mult(100) |> Decimal.round(0, :down) |> Decimal.to_integer()
   end
 
   @doc """

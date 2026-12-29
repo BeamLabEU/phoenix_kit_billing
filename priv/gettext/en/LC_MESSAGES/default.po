@@ -6228,3 +6228,24 @@ msgstr ""
 
 msgid "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
 msgstr ""
+
+msgid "Tax rate must be a number from 0 to 100"
+msgstr "Tax rate must be a number from 0 to 100"
+
+msgid "The saved tax rate cannot be read, so subscriptions and checkout charge no tax. Enter a number from 0 to 100."
+msgstr "The saved tax rate cannot be read, so subscriptions and checkout charge no tax. Enter a number from 0 to 100."
+
+msgid "The default tax rate in billing settings cannot be read. Nothing was saved."
+msgstr "The default tax rate in billing settings cannot be read. Nothing was saved."
+
+msgid "The default tax rate in billing settings cannot be read"
+msgstr "The default tax rate in billing settings cannot be read"
+
+msgid "Open billing settings"
+msgstr "Open billing settings"
+
+msgid "Enter a whole number of days from 1 to %{max}"
+msgstr "Enter a whole number of days from 1 to %{max}"
+
+msgid "Tax rate takes at most two decimal places"
+msgstr "Tax rate takes at most two decimal places"

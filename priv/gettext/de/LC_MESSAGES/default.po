@@ -6087,3 +6087,24 @@ msgstr "Das Abrechnungsintervall kann nicht geändert werden, solange Abonnement
 
 msgid "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
 msgstr "Die Konditionen dieses Abonnementtyps haben sich seit dem Öffnen der Seite geändert. Prüfen Sie Preis und Abrechnungsintervall und bestätigen Sie erneut."
+
+msgid "Tax rate must be a number from 0 to 100"
+msgstr "Der Steuersatz muss eine Zahl von 0 bis 100 sein"
+
+msgid "The saved tax rate cannot be read, so subscriptions and checkout charge no tax. Enter a number from 0 to 100."
+msgstr "Der gespeicherte Steuersatz ist nicht lesbar, daher werden bei Abonnements und an der Kasse keine Steuern berechnet. Geben Sie eine Zahl von 0 bis 100 ein."
+
+msgid "The default tax rate in billing settings cannot be read. Nothing was saved."
+msgstr "Der Standardsteuersatz in den Abrechnungseinstellungen ist nicht lesbar. Es wurde nichts gespeichert."
+
+msgid "The default tax rate in billing settings cannot be read"
+msgstr "Der Standardsteuersatz in den Abrechnungseinstellungen ist nicht lesbar"
+
+msgid "Open billing settings"
+msgstr "Abrechnungseinstellungen öffnen"
+
+msgid "Enter a whole number of days from 1 to %{max}"
+msgstr "Geben Sie eine ganze Zahl von Tagen von 1 bis %{max} ein"
+
+msgid "Tax rate takes at most two decimal places"
+msgstr "Der Steuersatz darf höchstens zwei Nachkommastellen haben"
