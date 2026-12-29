@@ -128,12 +128,21 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   @charged {__MODULE__, :charged}
 
   # The reason of the mark made before the provider is asked (`inspect/1` of the atom
-  # `put_payment_uncertain/3` is given), and how old it is once nobody can still be on
-  # that charge. A live charge holds the subscription's lock from just after the mark to
-  # its commit, so another run sees its mark only in between. The ten minutes are still
-  # far above the longest charge: PayPal makes three requests, each at most Req's 30 s
-  # to connect and 15 s to answer and none repeated, EveryPay one of 30 s each, and the
-  # charging jobs set no timeout of their own.
+  # `put_payment_uncertain/3` is given).
+  #
+  # Three limits, each above the one before:
+  #
+  #   * the longest charge, about 150 s: PayPal's three requests, at most about 50 s
+  #     each (5 s for a pooled connection, 30 s to connect, 15 s for the answer, and a
+  #     POST is not repeated). Razorpay makes two, Stripe one, EveryPay one of 65 s;
+  #   * the charge's transaction, 180 s. The provider is asked inside it, and the
+  #     database's own 15 s would drop the connection under a slow answer: the money
+  #     taken, nothing committed. The charging jobs set no timeout of their own;
+  #   * the age at which another run gives the mark up, 600 s.
+  #
+  # The requests' limits are on each wait, not on a request as a whole, so an answer
+  # that trickles in can outlast them.
+  @charge_timeout_ms 180_000
   @started ":charge_started"
   @abandoned_after_seconds 600
 
@@ -728,14 +737,17 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
     result =
       keeping_the_charge(fn ->
-        repo.transaction(fn ->
-          locked = lock_subscription(subscription, repo)
-          due = locked && opts[:due?].(locked)
-          current = locked && lock_invoice(invoice, repo)
-          unmarked = current && take_off(current, mark)
+        repo.transaction(
+          fn ->
+            locked = lock_subscription(subscription, repo)
+            due = locked && opts[:due?].(locked)
+            current = locked && lock_invoice(invoice, repo)
+            unmarked = current && take_off(current, mark)
 
-          if due && unmarked, do: pay(locked, unmarked, opts, repo), else: :skipped
-        end)
+            if due && unmarked, do: pay(locked, unmarked, opts, repo), else: :skipped
+          end,
+          timeout: @charge_timeout_ms
+        )
       end)
 
     # After the commit: a notification reports a committed fact, and in a transaction
