@@ -1696,6 +1696,13 @@ defmodule PhoenixKitBilling do
   Absent config resolves to `{:error, :no_provider}` — an explicit
   answer, never a silent no-op success.
 
+  Each rate is in units of its currency per one unit of the base currency as
+  it is when the function is called. If the base is another one by the time the
+  rates are written, nothing is written, on a dry run too, and the answer is
+  `{:error, {:base_currency_changed, asked_for, now}}`. The function is not
+  called again here: a feed with the base fixed in its own settings would still
+  answer for the old one.
+
   ## Validation — refused WHOLE, nothing partially applied
 
   Every entry is checked BEFORE any write happens, against the SAME
@@ -1749,8 +1756,8 @@ defmodule PhoenixKitBilling do
   fully committed before this function reads anything, or it waits until this
   transaction ends, and neither can deadlock with it. The base currency is the
   `is_default` row among the locked ones, read as committed: a refresh that
-  waited for a change of the base sees the new base, and does not write its
-  rate. A lock-free read would not give that guarantee, and neither would a lock
+  waited for a change of the base sees the new base, and writes nothing (see
+  "The hook"). A lock-free read would not give that guarantee, and neither would a lock
   on the rows `WHERE is_default` alone: after a wait, the old base no longer
   matches and the new one is not returned either.
 
@@ -1820,10 +1827,19 @@ defmodule PhoenixKitBilling do
   @spec refresh_rates_from_provider(keyword()) :: {:ok, map()} | {:error, term()}
   def refresh_rates_from_provider(opts \\ []) do
     case Application.get_env(:phoenix_kit, :fx_rate_provider) do
-      {mod, fun} -> mod |> call_fx_rate_provider(fun) |> apply_provider_rates(opts)
-      _ -> {:error, :no_provider}
+      {mod, fun} ->
+        # The quotes are for the base of this moment, not of the moment they are written.
+        asked_for = stored_base_code()
+        mod |> call_fx_rate_provider(fun) |> apply_provider_rates(asked_for, opts)
+
+      _ ->
+        {:error, :no_provider}
     end
   end
+
+  # From the table, not the cache, which may be behind a change of the base.
+  defp stored_base_code,
+    do: repo().one(from(c in Currency, where: c.is_default, select: c.code))
 
   defp call_fx_rate_provider(mod, fun) do
     {:ok, apply(mod, fun, [])}
@@ -1833,17 +1849,17 @@ defmodule PhoenixKitBilling do
     :exit, reason -> {:error, {:provider_exited, reason}}
   end
 
-  defp apply_provider_rates({:error, _} = error, _opts), do: error
+  defp apply_provider_rates({:error, _} = error, _asked_for, _opts), do: error
 
-  defp apply_provider_rates({:ok, raw}, _opts) when not is_map(raw) do
+  defp apply_provider_rates({:ok, raw}, _asked_for, _opts) when not is_map(raw) do
     {:error, {:invalid_provider_response, raw}}
   end
 
-  defp apply_provider_rates({:ok, raw}, opts) do
+  defp apply_provider_rates({:ok, raw}, asked_for, opts) do
     dry_run? = Keyword.get(opts, :dry_run, false)
     normalized = normalize_provider_keys(raw)
 
-    fn -> classify_and_apply_provider_rates(normalized, dry_run?) end
+    fn -> classify_and_apply_provider_rates(normalized, asked_for, dry_run?) end
     |> repo().transaction()
     |> announce_committed_fx_rates()
   end
@@ -1871,9 +1887,10 @@ defmodule PhoenixKitBilling do
   # see the moduledoc's "Atomicity" section. Both the skip/accept/reject
   # decision below and (on the write path) the writes themselves are
   # backed by this same snapshot, locked before anything is decided.
-  defp classify_and_apply_provider_rates(normalized, dry_run?) do
+  defp classify_and_apply_provider_rates(normalized, asked_for, dry_run?) do
     currencies = lock_currencies!()
     base = Enum.find(currencies, & &1.is_default)
+    ensure_quoted_base!(base, asked_for)
     known_by_code = Map.new(currencies, &{&1.code, &1})
 
     classified = Enum.map(normalized, &classify_provider_entry(&1, base, known_by_code))
@@ -1887,6 +1904,14 @@ defmodule PhoenixKitBilling do
 
       apply_accepted_fx_rates(accepted, skipped_base, dry_run?)
     end
+  end
+
+  # Another base divides prices by another rate: these quotes would price them wrongly.
+  defp ensure_quoted_base!(base, asked_for) do
+    now = base && base.code
+
+    if now != asked_for,
+      do: repo().rollback({:base_currency_changed, asked_for, now})
   end
 
   defp apply_accepted_fx_rates(accepted, skipped_base, true = _dry_run?) do

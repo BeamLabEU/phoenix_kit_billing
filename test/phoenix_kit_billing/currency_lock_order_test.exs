@@ -18,15 +18,23 @@ defmodule PhoenixKitBilling.CurrencyLockOrderTest do
   import Ecto.Query
 
   alias Ecto.Adapters.SQL.Sandbox
+  alias Mix.Tasks.PhoenixKitBilling.RefreshFxRates
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.Currency
+  alias PhoenixKitBilling.Test.LockWait
   alias PhoenixKitBilling.Test.Repo
 
   # `first` sorts before `last`, the order the refresh writes them in.
   @first "ZAA"
   @last "ZCC"
 
-  def rates, do: Application.fetch_env!(:phoenix_kit_billing, :test_fx_rates)
+  # The quotes, or a function that answers them.
+  def rates do
+    case Application.fetch_env!(:phoenix_kit_billing, :test_fx_rates) do
+      feed when is_function(feed) -> feed.()
+      quotes -> quotes
+    end
+  end
 
   setup do
     Sandbox.mode(Repo, :auto)
@@ -124,28 +132,6 @@ defmodule PhoenixKitBilling.CurrencyLockOrderTest do
     end)
   end
 
-  defp wait_for_waiting(count, attempts \\ 200) do
-    %{rows: [[waiting]]} =
-      Repo.query!("""
-      SELECT count(*) FROM pg_stat_activity
-      WHERE datname = current_database() AND wait_event_type = 'Lock'
-      """)
-
-    cond do
-      waiting >= count ->
-        :ok
-
-      attempts == 0 ->
-        flunk("#{waiting} backends wait on a lock, not #{count}")
-
-      true ->
-        receive do
-        after
-          25 -> wait_for_waiting(count, attempts - 1)
-        end
-    end
-  end
-
   # One refresh holds the base and waits on the first rate it writes; a change of the
   # base comes in meanwhile.
   defp race(base, change) do
@@ -158,10 +144,10 @@ defmodule PhoenixKitBilling.CurrencyLockOrderTest do
       end)
 
     refresh = call(fn -> Billing.refresh_rates_from_provider() end)
-    wait_for_waiting(1)
+    LockWait.wait_until_backends_wait_on_locks(1)
 
     changing = call(change)
-    wait_for_waiting(2)
+    LockWait.wait_until_backends_wait_on_locks(2)
 
     send(holder.pid, :commit)
 
@@ -189,20 +175,62 @@ defmodule PhoenixKitBilling.CurrencyLockOrderTest do
     assert Decimal.equal?(currency(@last).exchange_rate, Decimal.new("1.333333"))
   end
 
-  test "a refresh that waited for a new base does not write that base's rate" do
+  defp stored_rates, do: Map.new(Repo.all(Currency), &{&1.code, &1.exchange_rate})
+
+  # What a change of the base to `@first` (at 2.0) leaves of every stored rate.
+  defp assert_only_rebased(before) do
+    for {code, rate} <- stored_rates() do
+      rebased = before[code] |> Decimal.div(2) |> Decimal.round(6)
+      assert Decimal.equal?(rate, rebased), "#{code} is #{rate}, not #{rebased}"
+    end
+  end
+
+  # The quotes are for the base of the moment the feed was asked.
+  test "a refresh that waited for a new base writes nothing", %{base: base} do
     target = currency(@first)
+    before = stored_rates()
     Application.put_env(:phoenix_kit_billing, :test_fx_rates, %{@first => 3, @last => 4})
 
     changing = hold_open(fn -> Billing.set_default_currency(target) end)
     refresh = call(fn -> Billing.refresh_rates_from_provider() end)
-    wait_for_waiting(1)
+    LockWait.wait_until_backends_wait_on_locks(1)
 
     send(changing.pid, :commit)
     assert {:ok, {:ok, _}} = Task.await(changing, 30_000)
 
-    assert {:ok, %{skipped_base: [@first], updated: [%{code: @last}]}} =
-             Task.await(refresh, 30_000)
+    assert Task.await(refresh, 30_000) ==
+             {:error, {:base_currency_changed, base.code, @first}}
 
-    assert Decimal.equal?(currency(@first).exchange_rate, 1)
+    assert_only_rebased(before)
+  end
+
+  defp change_base_while_asked do
+    target = currency(@first)
+
+    Application.put_env(:phoenix_kit_billing, :test_fx_rates, fn ->
+      {:ok, _} = Billing.set_default_currency(target)
+      %{@first => 3, @last => 4}
+    end)
+  end
+
+  test "a base changed while the feed was asked writes nothing", %{base: base} do
+    before = stored_rates()
+    change_base_while_asked()
+
+    assert Billing.refresh_rates_from_provider() ==
+             {:error, {:base_currency_changed, base.code, @first}}
+
+    assert_only_rebased(before)
+  end
+
+  test "the mix task says why nothing was written", %{base: base} do
+    change_base_while_asked()
+
+    error =
+      assert_raise Mix.Error, fn ->
+        RefreshFxRates.run(["--apply"])
+      end
+
+    assert error.message =~ "from #{base.code} to #{@first}"
   end
 end

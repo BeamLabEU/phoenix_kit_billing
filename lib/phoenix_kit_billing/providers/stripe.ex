@@ -491,7 +491,10 @@ defmodule PhoenixKitBilling.Providers.Stripe do
         {:ok, unexpected, _response} ->
           # A 2xx body need not be an object.
           id = if is_map(unexpected), do: unexpected["id"]
-          Logger.error("Stripe refund response missing an expected field (refund #{code(id)})")
+
+          Logger.error(
+            "Stripe refund response missing an expected field (refund #{provider_id(id)})"
+          )
 
           {:error, :unexpected_response}
 

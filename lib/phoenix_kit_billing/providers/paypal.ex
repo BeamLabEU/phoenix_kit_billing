@@ -546,7 +546,7 @@ defmodule PhoenixKitBilling.Providers.PayPal do
         {:ok, body}
 
       {:ok, %{status: status, body: body}} ->
-        Logger.error("PayPal API error: #{status}, #{brief(body)}")
+        Logger.error("PayPal API error: #{status}, #{brief(body)}#{debug_id(body)}")
         error_message = get_in(body, ["details", Access.at(0), "description"]) || "API error"
         {:error, error_message}
 
@@ -555,6 +555,10 @@ defmodule PhoenixKitBilling.Providers.PayPal do
         {:error, :request_failed}
     end
   end
+
+  # What PayPal asks for when a refusal is taken up with them.
+  defp debug_id(%{"debug_id" => id}), do: ", debug_id #{provider_id(id)}"
+  defp debug_id(_body), do: ""
 
   # ============================================
   # Helpers

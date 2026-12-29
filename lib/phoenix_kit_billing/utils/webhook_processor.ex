@@ -128,7 +128,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
              status not in ["paid", "no_payment_required"] ->
         Logger.info(
           "Checkout session #{inspect(data[:session_id])} completed with payment_status " <>
-            "#{inspect(status)}; waiting for the payment to settle"
+            "#{code(status)}; waiting for the payment to settle"
         )
 
         {:ok, :awaiting_payment}
@@ -357,7 +357,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
         Logger.error(
           "Payment for invoice #{invoice.invoice_number} (#{invoice.uuid}) not booked " <>
             "(#{reason}): #{Decimal.to_string(charge.amount)} " <>
-            "#{charge.currency}, charge #{inspect(charge.charge_id)}, event #{inspect(event_id)}"
+            "#{code(charge.currency)}, charge #{inspect(charge.charge_id)}, event #{inspect(event_id)}"
         )
 
         _ = Notifications.payment_failed(invoice, Map.fetch!(@held_reasons, reason))
@@ -396,11 +396,20 @@ defmodule PhoenixKitBilling.WebhookProcessor do
     :provider_payment_method_id,
     :error_code
   ]
+  # The ones that are codes a provider sent; the others are ids.
+  @log_code_keys [:mode, :payment_status, :error_code]
 
   # A normalized payload carries the customer's email (Stripe's checkout
   # session does): the log gets the ids only.
   defp log_ids(data) when is_map(data) do
-    data |> Map.take(@log_id_keys) |> Enum.reject(fn {_k, v} -> is_nil(v) end) |> inspect()
+    data
+    |> Map.take(@log_id_keys)
+    |> Enum.reject(fn {_k, v} -> is_nil(v) end)
+    |> Enum.map(fn
+      {key, value} when key in @log_code_keys -> {key, code(value)}
+      id -> id
+    end)
+    |> inspect()
   end
 
   defp log_ids(_data), do: "%{}"
@@ -707,7 +716,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
 
   defp unmatched_failure(%{refund_id: refund_id} = data) do
     Logger.error(
-      "#{data.provider} refund #{refund_id} #{data[:status]} " <>
+      "#{data.provider} refund #{refund_id} #{code(data[:status])} " <>
         "(#{code(data[:failure_reason])}): the customer did not get the money back, " <>
         "and no ledger row matches it (by refund id, or by charge and amount). " <>
         "Reconcile it by hand."
@@ -725,7 +734,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
 
       {:ok, reversal} ->
         Logger.error(
-          "#{data.provider} refund #{data.refund_id} #{data[:status]} " <>
+          "#{data.provider} refund #{data.refund_id} #{code(data[:status])} " <>
             "(#{code(data[:failure_reason])}): the customer did not get the money back. " <>
             "#{Decimal.to_string(reversal.amount)} #{reversal.currency} was put back on the invoice."
         )
@@ -994,7 +1003,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
         Logger.error(
           "Refund webhook for charge #{inspect(data[:charge_id])} (payment intent " <>
             "#{inspect(data[:payment_intent_id])}) reports #{total} in " <>
-            "#{inspect(data[:currency])}, which this shop's currency table cannot convert; " <>
+            "#{code(data[:currency])}, which this shop's currency table cannot convert; " <>
             "nothing was recorded and the event is failed so the provider can redeliver it."
         )
 
@@ -1265,7 +1274,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
 
           {:error, :unknown_currency} ->
             Logger.warning(
-              "[Billing] webhook amount currency #{currency} is not in this shop's " <>
+              "[Billing] webhook amount currency #{code(currency)} is not in this shop's " <>
                 "currency table; using the invoice's own balance instead of the " <>
                 "webhook's reported amount"
             )

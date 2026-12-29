@@ -84,6 +84,47 @@ defmodule PhoenixKitBilling.LogBriefTest do
     assert brief({:error, MapSet.new([@foreign])}) == "{:error, an unexpected answer}"
   end
 
+  test "keeps billing's own status of a record" do
+    assert brief({:invalid_status, "draft"}) == "{:invalid_status, draft}"
+    assert brief({:invalid_status, @foreign}) == "{:invalid_status, an unexpected answer}"
+  end
+
+  test "answers for a struct inside a reply" do
+    struct = URI.parse("https://example.com/")
+
+    assert brief(%{"error" => struct}) == "an unexpected answer"
+    assert brief(%{"body" => struct}) == "an unexpected answer"
+    assert brief(%{"details" => [struct]}) == "an unexpected answer"
+    assert brief({:api_error, 500, struct, @foreign}) == "HTTP 500"
+  end
+
+  test "names what a database error was" do
+    error = %Postgrex.Error{postgres: %{code: :deadlock_detected, message: @foreign}}
+
+    assert brief(error) == "Postgrex.Error :deadlock_detected"
+  end
+
+  test "passes on a raised kind only when it is one" do
+    assert brief({:raised, @foreign}) == "{:raised, a message from the provider}"
+  end
+
+  # Each of these was a rule no test held.
+  test "takes no name, no line of a text and no text reason for a kind" do
+    assert brief(%{"name" => "JANE"}) == "an unexpected answer"
+    assert brief(%{"code" => "failed\nCard of #{@foreign}"}) == "an unexpected answer"
+    assert brief(%Req.TransportError{reason: @foreign}) == "Req.TransportError"
+  end
+
+  test "passes on an id written as ids are" do
+    assert provider_id("re_1Nispe2eZvKYlo2Cd31jOCgZ") == "re_1Nispe2eZvKYlo2Cd31jOCgZ"
+    assert provider_id("7a1fa8fc3c5b7") == "7a1fa8fc3c5b7"
+    assert provider_id(nil) == "none"
+    assert provider_id(@foreign) == "an unexpected answer"
+    assert provider_id("jane@example.com") == "an unexpected answer"
+    assert provider_id("re_1\nJane") == "an unexpected answer"
+    assert provider_id(%{"id" => "re_1"}) == "an unexpected answer"
+  end
+
   test "names a changeset's fields, not their values" do
     changeset =
       {%{}, %{amount: :decimal, payload: :map}}

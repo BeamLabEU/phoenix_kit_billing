@@ -103,7 +103,8 @@ defmodule PhoenixKitBilling.ProviderReplyLogsTest do
     %{
       "name" => "UNPROCESSABLE_ENTITY",
       "message" => @text,
-      "details" => [%{"issue" => "INSTRUMENT_DECLINED", "description" => @text}]
+      "details" => [%{"issue" => "INSTRUMENT_DECLINED", "description" => @text}],
+      "debug_id" => "7a1fa8fc3c5b7"
     }
   end
 
@@ -176,6 +177,37 @@ defmodule PhoenixKitBilling.ProviderReplyLogsTest do
 
     {:ok, invoice, _} = Billing.send_invoice(invoice, send_email: false)
     invoice
+  end
+
+  defp paid_invoice! do
+    {:ok, _} =
+      Billing.record_payment(
+        invoice!(),
+        %{
+          amount: Decimal.new("5.00"),
+          payment_method: "stripe",
+          provider_transaction_id: "ch_paid"
+        },
+        nil
+      )
+      |> then(fn {:ok, transaction} ->
+        {:ok, Repo.get!(Invoice, transaction.invoice_uuid)}
+      end)
+  end
+
+  # A refund of everything that the provider accepted, so that it can fail later.
+  defp refunded!(invoice) do
+    {:ok, _} =
+      Billing.record_refund(
+        invoice,
+        %{
+          amount: Decimal.new("5.00"),
+          payment_method: "stripe",
+          provider_transaction_id: "re_1",
+          description: "r"
+        },
+        nil
+      )
   end
 
   defp clean!(log) do
@@ -317,7 +349,8 @@ defmodule PhoenixKitBilling.ProviderReplyLogsTest do
     end
 
     test "a refund answered with something else" do
-      answer(200, %{"object" => "refund", "id" => "re_1", "receipt_email" => @foreign})
+      id = "re_1Nispe2eZvKYlo2Cd31jOCgZ"
+      answer(200, %{"object" => "refund", "id" => id, "receipt_email" => @foreign})
 
       log =
         clean!(
@@ -329,7 +362,7 @@ defmodule PhoenixKitBilling.ProviderReplyLogsTest do
           end)
         )
 
-      assert log =~ "Stripe refund response missing an expected field (refund re_1)"
+      assert log =~ "Stripe refund response missing an expected field (refund #{id})"
     end
   end
 
@@ -393,7 +426,8 @@ defmodule PhoenixKitBilling.ProviderReplyLogsTest do
         )
 
       assert log =~
-               "PayPal API error: 422, name UNPROCESSABLE_ENTITY, issue INSTRUMENT_DECLINED"
+               "PayPal API error: 422, name UNPROCESSABLE_ENTITY, issue INSTRUMENT_DECLINED, " <>
+                 "debug_id 7a1fa8fc3c5b7"
     end
   end
 
@@ -434,22 +468,6 @@ defmodule PhoenixKitBilling.ProviderReplyLogsTest do
   end
 
   describe "a refund at the provider" do
-    defp paid_invoice! do
-      {:ok, _} =
-        Billing.record_payment(
-          invoice!(),
-          %{
-            amount: Decimal.new("5.00"),
-            payment_method: "stripe",
-            provider_transaction_id: "ch_paid"
-          },
-          nil
-        )
-        |> then(fn {:ok, transaction} ->
-          {:ok, Repo.get!(Invoice, transaction.invoice_uuid)}
-        end)
-    end
-
     test "that Stripe refused keeps the invoice number and the kind" do
       {:ok, invoice} = paid_invoice!()
       stripe_error(400)
@@ -537,6 +555,164 @@ defmodule PhoenixKitBilling.ProviderReplyLogsTest do
     end
   end
 
+  describe "a checkout session that stays open" do
+    defp session(id) do
+      %CheckoutSession{
+        id: id,
+        url: "https://checkout.stripe.test/#{id}",
+        provider: :stripe,
+        expires_at: DateTime.add(DateTime.utc_now(), 3600)
+      }
+    end
+
+    @stripe_kind "type api_error, code processing_error"
+
+    test "when a newer one replaced it" do
+      invoice = invoice!()
+      :ok = Billing.record_checkout_session(invoice, :stripe, session("cs_1"))
+      stripe_error(500)
+
+      log =
+        clean!(
+          capture_log(fn ->
+            stored = Repo.get!(Invoice, invoice.uuid)
+            assert :ok = Billing.record_checkout_session(stored, :stripe, session("cs_2"))
+          end)
+        )
+
+      assert log =~
+               "Checkout session cs_1 replaced by a newer one could not be closed at stripe: " <>
+                 @stripe_kind
+    end
+
+    test "when it could not be recorded" do
+      invoice = invoice!()
+
+      # The invoice is voided while the provider makes the session.
+      Req.Test.stub(__MODULE__, fn
+        %{method: "POST", request_path: "/v1/checkout/sessions"} = conn ->
+          Repo.update_all(from(i in Invoice, where: i.uuid == ^invoice.uuid),
+            set: [status: "void"]
+          )
+
+          Req.Test.json(conn, %{
+            "id" => "cs_1",
+            "url" => "https://checkout.stripe.test/cs_1",
+            "expires_at" => System.os_time(:second) + 3600
+          })
+
+        conn ->
+          conn |> Plug.Conn.put_status(500) |> Req.Test.json(%{"error" => stripe_reply()})
+      end)
+
+      opts = [success_url: "https://shop.test/ok", cancel_url: "https://shop.test/no"]
+
+      log =
+        clean!(
+          capture_log(fn ->
+            assert {:error, _} = Billing.create_checkout_session(invoice, :stripe, opts)
+          end)
+        )
+
+      assert log =~
+               "Checkout session cs_1 could not be recorded on its invoice and could not be " <>
+                 "closed: " <> @stripe_kind
+    end
+
+    test "when a full refund voided its invoice" do
+      invoice = invoice!()
+
+      {:ok, _} =
+        Billing.record_payment(
+          invoice,
+          %{
+            amount: Decimal.new("2.00"),
+            payment_method: "stripe",
+            provider_transaction_id: "ch_1"
+          },
+          nil
+        )
+
+      invoice = Repo.get!(Invoice, invoice.uuid)
+      :ok = Billing.record_checkout_session(invoice, :stripe, session("cs_1"))
+      stripe_error(500)
+
+      log =
+        clean!(
+          capture_log(fn ->
+            assert {:ok, _} =
+                     Billing.record_refund(
+                       invoice,
+                       %{amount: Decimal.new("2.00"), payment_method: "stripe", description: "r"},
+                       nil
+                     )
+          end)
+        )
+
+      assert log =~
+               "was voided by a full refund with its stripe checkout session cs_1 still open: " <>
+                 @stripe_kind
+    end
+
+    test "when its subscription ended" do
+      subscription = due!("stripe")
+      stripe_error()
+      capture_log(fn -> renew(subscription) end)
+
+      invoice = Repo.one!(from(i in Invoice, where: i.subscription_uuid == ^subscription.uuid))
+      :ok = Billing.record_checkout_session(invoice, :stripe, session("cs_1"))
+
+      Repo.update_all(from(s in Subscription, where: s.uuid == ^subscription.uuid),
+        set: [renewal_attempts: 99]
+      )
+
+      stripe_error(500)
+
+      log = clean!(capture_log(fn -> dun(subscription) end))
+
+      assert log =~
+               "Invoice #{invoice.invoice_number} left open on ended subscription " <>
+                 "#{subscription.uuid}: {:checkout_not_closed, " <> @stripe_kind <> "}"
+    end
+  end
+
+  # Telemetry handler: the invoice stops being paid right after the job looked at it.
+  def unpay_after_look(_event, _measurements, %{source: "phoenix_kit_invoices"}, config) do
+    :telemetry.detach(config.handler)
+
+    Repo.update_all(from(i in Invoice, where: i.uuid == ^config.uuid), set: [status: "sent"])
+  end
+
+  def unpay_after_look(_event, _measurements, _metadata, _config), do: :ok
+
+  describe "a period that stops being paid while the retry looks" do
+    test "keeps the provider's kind of the decline" do
+      subscription = due!("stripe")
+      stripe_error()
+      capture_log(fn -> renew(subscription) end)
+
+      invoice = Repo.one!(from(i in Invoice, where: i.subscription_uuid == ^subscription.uuid))
+      Repo.update_all(from(i in Invoice, where: i.uuid == ^invoice.uuid), set: [status: "paid"])
+
+      handler = {__MODULE__, subscription.uuid}
+
+      :telemetry.attach(
+        handler,
+        [:phoenix_kit_billing, :test, :repo, :query],
+        &__MODULE__.unpay_after_look/4,
+        %{handler: handler, uuid: invoice.uuid}
+      )
+
+      on_exit(fn -> :telemetry.detach(handler) end)
+
+      log = clean!(capture_log(fn -> dun(subscription) end))
+
+      assert log =~
+               "Subscription #{subscription.uuid} period is no longer paid: " <>
+                 "type api_error, code processing_error"
+    end
+  end
+
   # -- the webhooks ---------------------------------------------------------------
 
   describe "a webhook" do
@@ -557,6 +733,107 @@ defmodule PhoenixKitBilling.ProviderReplyLogsTest do
       log = clean!(capture_log(fn -> WebhookProcessor.process(event) end))
 
       assert log =~ "Payment failed for invoice #{invoice.uuid}: card_declined"
+    end
+
+    defp webhook(type, data) do
+      %WebhookEventData{
+        provider: :stripe,
+        event_id: "evt_#{System.unique_integer([:positive])}",
+        type: type,
+        data: data
+      }
+    end
+
+    defp logged(event), do: clean!(capture_log(fn -> WebhookProcessor.process(event) end))
+
+    test "with a text where a code goes writes none of it" do
+      invoice = invoice!()
+      # Some of these lines are information, below the level the tests log at.
+      Logger.put_module_level(WebhookProcessor, :info)
+      on_exit(fn -> Logger.delete_module_level(WebhookProcessor) end)
+
+      assert logged(webhook("payment.failed", %{invoice_uuid: invoice.uuid, error_code: @text})) =~
+               "Payment failed for invoice #{invoice.uuid}: an unexpected answer"
+
+      assert logged(
+               webhook("checkout.completed", %{
+                 mode: "payment",
+                 invoice_uuid: invoice.uuid,
+                 session_id: "cs_1",
+                 payment_status: @text
+               })
+             ) =~ "completed with payment_status an unexpected answer"
+
+      assert logged(webhook("checkout.completed", %{mode: @text, session_id: "cs_2"})) =~
+               "Unhandled checkout.completed mode: "
+
+      assert logged(
+               webhook("refund.failed", %{
+                 refund_id: "re_unknown",
+                 status: @text,
+                 failure_reason: "expired_or_canceled_card"
+               })
+             ) =~ "refund re_unknown an unexpected answer (expired_or_canceled_card)"
+
+      log =
+        logged(
+          webhook("payment.succeeded", %{
+            invoice_uuid: invoice.uuid,
+            charge_id: "ch_text_currency",
+            amount: 100,
+            currency: @text
+          })
+        )
+
+      assert log =~ "webhook amount currency an unexpected answer is not in this shop's"
+      assert log =~ "not booked (currency_mismatch): 5.00 an unexpected answer, charge "
+    end
+
+    test "of a refund total in a text for its currency writes none of it" do
+      {:ok, _invoice} = paid_invoice!()
+
+      event =
+        webhook("refund.created", %{
+          charge_id: "ch_paid",
+          amount_refunded_total: 100,
+          currency: @text
+        })
+
+      assert logged(event) =~ "reports 100 in an unexpected answer, which this shop's"
+    end
+
+    test "of a failed refund with a text for its status writes none of it" do
+      {:ok, invoice} = paid_invoice!()
+      refunded!(invoice)
+      answer(200, %{"object" => "charge", "amount_refunded" => 0, "currency" => "eur"})
+
+      event =
+        webhook("refund.failed", %{
+          refund_id: "re_1",
+          charge_id: "ch_paid",
+          status: @text,
+          failure_reason: "expired_or_canceled_card"
+        })
+
+      assert logged(event) =~ "refund re_1 an unexpected answer (expired_or_canceled_card)"
+    end
+
+    test "of a failed refund whose payment cannot be read back keeps the kind" do
+      {:ok, invoice} = paid_invoice!()
+      refunded!(invoice)
+      stripe_error(500)
+
+      event =
+        webhook("refund.failed", %{
+          refund_id: "re_1",
+          charge_id: "ch_paid",
+          status: "failed",
+          failure_reason: "expired_or_canceled_card"
+        })
+
+      assert logged(event) =~
+               "the event is failed for a redelivery): " <>
+                 "{:error, type api_error, code processing_error}"
     end
 
     # EveryPay sends its processing errors as a list of maps.

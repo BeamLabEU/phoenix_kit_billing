@@ -15,10 +15,18 @@ defmodule PhoenixKitBilling.LogBrief do
   # One word in one case: a sentence, an address and a person's name are not codes.
   @code ~r/\A(?:[a-z][a-z0-9_]{0,63}|[A-Z][A-Z0-9_]{0,63})\z/
 
+  # An id mixes cases and may start with a digit; it has no space, dot or "@".
+  @id ~r/\A[A-Za-z0-9_-]{1,128}\z/
+
   @unexpected "an unexpected answer"
 
   @doc "The failure as a log line says it."
   def brief(%Ecto.Changeset{errors: errors}), do: inspect({:invalid, Keyword.keys(errors)})
+
+  # A database error: a deadlock reads as one.
+  def brief(%{__exception__: true, __struct__: name, postgres: %{code: code}})
+      when is_atom(code),
+      do: "#{inspect(name)} #{inspect(code)}"
 
   def brief(%{__exception__: true, __struct__: name} = exception) do
     case exception do
@@ -30,8 +38,9 @@ defmodule PhoenixKitBilling.LogBrief do
   # Any other struct: its fields are not a reply's, and it has no Access.
   def brief(%_{}), do: @unexpected
 
-  def brief({:raised, _name} = raised), do: inspect(raised)
   def brief({:unexpected_state, state}), do: "{:unexpected_state, #{code(state)}}"
+
+  def brief({:invalid_status, status}), do: "{:invalid_status, #{code(status)}}"
 
   def brief({:api_error, status, error, _message}) when is_integer(status),
     do: Enum.join(["HTTP #{status}" | codes(error)], ", ")
@@ -63,7 +72,16 @@ defmodule PhoenixKitBilling.LogBrief do
   def code(nil), do: "none"
   def code(_value), do: @unexpected
 
-  # The codes of a reply and of the error inside it.
+  @doc "An id a provider sent, or words that say it is not one."
+  def provider_id(value) when is_binary(value),
+    do: if(Regex.match?(@id, value), do: value, else: @unexpected)
+
+  def provider_id(nil), do: "none"
+  def provider_id(_value), do: @unexpected
+
+  # The codes of a reply and of the error inside it. A struct is not a reply.
+  defp codes(%_{}), do: []
+
   defp codes(%{} = reply) do
     own = Enum.flat_map(@code_keys, &named(&1, Map.get(reply, &1)))
     own ++ codes(reply["body"]) ++ codes(reply["error"]) ++ codes(first(reply["details"]))
