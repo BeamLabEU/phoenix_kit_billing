@@ -47,6 +47,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
   alias PhoenixKitBilling.Paths
   alias PhoenixKitBilling.TaxRate
   alias PhoenixKitBilling.Web.CurrencySelect
+  alias PhoenixKitBilling.Web.SelectOptions
   alias PhoenixKitBilling.Web.Trail
 
   @input_names %{name: "name", description: "desc", quantity: "qty", unit_price: "price"}
@@ -370,7 +371,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
           |> put_user_uuid(socket)
           |> drop_untouched_currency(socket)
           |> Map.put("billing_profile_uuid", socket.assigns.selected_billing_profile_uuid)
-          |> price_and_save(socket, lines)
+          |> save_if_offered(socket, lines)
 
         :error ->
           {:noreply,
@@ -410,6 +411,28 @@ defmodule PhoenixKitBilling.Web.OrderForm do
       {:ok, lines} -> {:ok, Enum.reverse(lines)}
       :error -> :error
     end
+  end
+
+  # Only a currency the form offers is taken: the context checks the format alone.
+  defp save_if_offered(params, socket, line_items) do
+    code = Map.get(params, "currency", "")
+
+    if code != "" and CurrencySelect.unlisted?(socket.assigns.currency_options, code),
+      do: refuse_currency(params, socket),
+      else: price_and_save(params, socket, line_items)
+  end
+
+  defp refuse_currency(params, socket) do
+    changeset =
+      (socket.assigns.order || %Order{})
+      |> Billing.change_order(params)
+      |> Ecto.Changeset.add_error(:currency, "is invalid")
+      |> Map.put(:action, :validate)
+
+    {:noreply,
+     socket
+     |> after_refusal(params, changeset)
+     |> assign(:form, to_form(changeset))}
   end
 
   defp price_and_save(params, socket, line_items) do
@@ -777,9 +800,9 @@ defmodule PhoenixKitBilling.Web.OrderForm do
      |> assign(:country_vat_percent, country_vat_percent)}
   end
 
-  # The select offers the customer's own profiles and nothing else (no empty
-  # option), so any other value changes nothing: a forged event cannot put
-  # another customer's address on the order.
+  # Only one of the customer's own profiles is taken, so any other value (the
+  # empty option too) changes nothing: a forged event cannot put another
+  # customer's address on the order.
   defp handle_billing_profile_selection(profile_uuid, socket) do
     case Enum.find(socket.assigns.billing_profiles, &(&1.uuid == profile_uuid)) do
       nil ->
@@ -795,6 +818,13 @@ defmodule PhoenixKitBilling.Web.OrderForm do
          |> assign(:country_name, country_name)
          |> assign(:country_vat_percent, vat_percent)}
     end
+  end
+
+  # An order can have a customer and no profile: the select then shows none.
+  defp unlisted_profile?(profiles, uuid) do
+    profiles
+    |> Enum.map(&{nil, to_string(&1.uuid)})
+    |> SelectOptions.unlisted?(to_string(uuid))
   end
 
   defp parse_decimal(value) do

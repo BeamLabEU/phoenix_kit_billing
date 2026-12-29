@@ -253,7 +253,10 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
     do: max(SubscriptionType.max_trial_days(), stored || 0)
 
   defp save_type(socket, params) do
-    changeset = form_changeset(socket.assigns.subscription_type, params)
+    changeset =
+      socket.assigns.subscription_type
+      |> form_changeset(params)
+      |> require_offered_currency(socket.assigns.currency_options)
 
     cond do
       Keyword.has_key?(changeset.errors, :currency) ->
@@ -267,6 +270,13 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
       true ->
         Billing.update_subscription_type(socket.assigns.subscription_type, params)
     end
+  end
+
+  # Only a currency the form offers is taken: the context checks the format alone.
+  defp require_offered_currency(changeset, options) do
+    Ecto.Changeset.validate_change(changeset, :currency, fn :currency, code ->
+      if CurrencySelect.unlisted?(options, code), do: [currency: "is invalid"], else: []
+    end)
   end
 
   defp gated_event("save", %{"subscription_type" => params}, socket) do

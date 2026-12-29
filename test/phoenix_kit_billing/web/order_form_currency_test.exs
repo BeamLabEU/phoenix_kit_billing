@@ -385,6 +385,30 @@ defmodule PhoenixKitBilling.Web.OrderFormCurrencyTest do
     end
   end
 
+  describe "a currency the form does not offer" do
+    test "is not saved on a stored order", %{conn: conn, user: user} do
+      "SEK" |> create_currency() |> disable()
+      order = order_in(user, "EUR")
+
+      for code <- ["XTS", "SEK"] do
+        view = edit(conn, order)
+        render_hook(view, "save", %{"order" => %{"currency" => code, "notes" => "forged"}})
+
+        assert %{currency: "EUR", notes: nil} = Billing.get_order!(order.uuid)
+      end
+    end
+
+    test "creates no order", %{conn: conn, user: user} do
+      {:ok, view, _html} = live(conn, "/en/admin/billing/orders/new")
+      view |> element("select[name='user_uuid']") |> render_change(%{"user_uuid" => user.uuid})
+
+      render_hook(view, "save", %{"order" => %{"currency" => "XTS"}})
+
+      assert Billing.list_user_orders(user.uuid) == []
+      assert has_element?(view, "label.select-error")
+    end
+  end
+
   describe "a new order" do
     defp new_order_view(conn, user) do
       {:ok, view, _html} = live(conn, "/en/admin/billing/orders/new")
