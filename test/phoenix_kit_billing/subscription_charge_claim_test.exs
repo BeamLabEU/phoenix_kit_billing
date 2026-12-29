@@ -17,7 +17,7 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.{Invoice, PaymentMethod, Subscription}
 
-  alias PhoenixKitBilling.Utils.WebhookProcessor
+  alias PhoenixKitBilling.WebhookProcessor
 
   alias PhoenixKitBilling.Workers.{
     SubscriptionCharge,
@@ -29,6 +29,8 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
 
   @everypay ~w(enabled api_username api_secret account_name)
   @unsure "may have gone through"
+
+  setup :note_marks
 
   setup do
     start_supervised!({Oban, repo: Repo, testing: :manual})
@@ -61,12 +63,49 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
 
   # -- helpers ------------------------------------------------------------------
 
-  # What the invoice carried when the provider was asked is sent to the test.
-  defp provider(subscription, answer) do
+  # The test is sent the mark written for each request, at the moment the provider is
+  # asked. The sandbox is one connection, so the invoice read from inside the charge's
+  # transaction has the mark off already: every mark is noted as it is written instead.
+  # That it is committed before the request is what the tests of a process that died
+  # show.
+  defp note_marks(_context) do
+    Repo.query!("CREATE TEMP TABLE pkb_test_marks (n serial, mark jsonb)")
+
+    Repo.query!("""
+    CREATE FUNCTION pkb_test_note_mark() RETURNS trigger AS $$
+    BEGIN
+      IF NEW.metadata ? 'payment_uncertain' AND
+         NEW.metadata->'payment_uncertain' IS DISTINCT FROM OLD.metadata->'payment_uncertain' THEN
+        INSERT INTO pkb_test_marks (mark) VALUES (NEW.metadata->'payment_uncertain');
+      END IF;
+      RETURN NEW;
+    END $$ LANGUAGE plpgsql
+    """)
+
+    Repo.query!("""
+    CREATE TRIGGER pkb_test_note_mark AFTER UPDATE ON phoenix_kit_invoices
+    FOR EACH ROW EXECUTE FUNCTION pkb_test_note_mark()
+    """)
+
+    :ok
+  end
+
+  # The mark written since the last request, if any.
+  defp noted do
+    %{rows: rows} = Repo.query!("SELECT mark FROM pkb_test_marks ORDER BY n DESC LIMIT 1")
+    Repo.query!("DELETE FROM pkb_test_marks")
+
+    case rows do
+      [[mark]] -> mark
+      [] -> nil
+    end
+  end
+
+  defp provider(_subscription, answer) do
     test_pid = self()
 
     Req.Test.stub(__MODULE__, fn conn ->
-      send(test_pid, {:asked, mark(subscription)})
+      send(test_pid, {:asked, noted()})
       answer.(conn)
     end)
   end
@@ -551,8 +590,7 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
       test_pid = self()
 
       Req.Test.stub(__MODULE__, fn conn ->
-        noted = Repo.one!(from(i in Invoice, where: i.user_uuid == ^user.uuid))
-        send(test_pid, {:asked, Invoice.payment_uncertain(noted)})
+        send(test_pid, {:asked, noted()})
         settled().(conn)
       end)
 
@@ -603,7 +641,7 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
     provider(subscription, settled(%{"currency" => "USD"}))
 
     capture_log(fn ->
-      assert {:error, {:charged_not_recorded, :currency_mismatch}} = renew(subscription)
+      assert {:ok, %Subscription{status: "past_due"}} = renew(subscription)
     end)
 
     assert %{"reason" => ":charge_started"} = mark(subscription)

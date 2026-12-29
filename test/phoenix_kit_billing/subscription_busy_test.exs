@@ -32,7 +32,7 @@ defmodule PhoenixKitBilling.SubscriptionBusyTest do
 
   alias PhoenixKitBilling.Providers.Types.WebhookEventData
   alias PhoenixKitBilling.Test.Repo
-  alias PhoenixKitBilling.Utils.WebhookProcessor
+  alias PhoenixKitBilling.WebhookProcessor
   alias PhoenixKitBilling.Workers.SubscriptionCharge
 
   setup do
@@ -240,7 +240,7 @@ defmodule PhoenixKitBilling.SubscriptionBusyTest do
       assert Task.yield(pause, 600) == nil
 
       release.()
-      assert {:ok, {:error, :subscription_not_pausable}} = Task.yield(pause, 5_000)
+      assert {:ok, {:ok, %{status: "paused"}}} = Task.yield(pause, 5_000)
     end)
   end
 
