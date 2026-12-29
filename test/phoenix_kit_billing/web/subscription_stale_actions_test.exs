@@ -142,6 +142,25 @@ defmodule PhoenixKitBilling.Web.SubscriptionStaleActionsTest do
     end
   end
 
+  describe "Extend on a past due subscription" do
+    test "is not offered, and the page says why and what to do",
+         %{conn: conn, subscription: subscription} do
+      change!(subscription, status: "past_due")
+      view = edit_page(conn, subscription)
+
+      refute has_element?(view, @extend)
+      assert render(view) =~ "cannot be extended while it is past due"
+    end
+
+    test "is refused if pressed anyway", %{conn: conn, subscription: subscription} do
+      change!(subscription, status: "past_due")
+      view = edit_page(conn, subscription)
+
+      assert render_hook(view, "extend_subscription", %{}) =~ "Failed to extend"
+      assert stored(subscription).current_period_end == @ends
+    end
+  end
+
   # The edit page's Save writes what its selects show: after another action they must
   # show the plan stored now, or Save would put the old one back.
   describe "Save after another action, with the plan changed meanwhile" do
