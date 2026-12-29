@@ -19,6 +19,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypes do
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.Activity
   alias PhoenixKitBilling.Errors
+  alias PhoenixKitBilling.LockWait
   alias PhoenixKitBilling.Web.Authz
   alias PhoenixKitBilling.Web.Trail
 
@@ -76,7 +77,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypes do
   defp gated_event("apply_plan_price", %{"uuid" => uuid}, socket) do
     type = Enum.find(socket.assigns.subscription_types, &(&1.uuid == uuid))
 
-    case type && Billing.apply_plan_price(type) do
+    case type && LockWait.short(fn -> Billing.apply_plan_price(type) end) do
       nil ->
         {:noreply, put_flash(socket, :error, gettext("Subscription type not found"))}
 

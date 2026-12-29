@@ -55,7 +55,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
   alias PhoenixKit.RepoHelper
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Date, as: UtilsDate
-  alias PhoenixKitBilling.{PaymentMethod, Subscription}
+  alias PhoenixKitBilling.{Invoice, PaymentMethod, Subscription}
   alias PhoenixKitBilling.Workers.SubscriptionCharge
 
   require Logger
@@ -104,6 +104,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
       SubscriptionCharge.period_paid?(subscription) ->
         settle_paid_period(subscription)
 
+      # A charge is in progress, or its process died: `SubscriptionCharge` waits for it
+      # or hands it to an admin. Neither the cap nor the grace period ends it first.
+      SubscriptionCharge.period_charge_started?(subscription) ->
+        take_up_charge(subscription)
+
       # The last charge may have gone through: an admin checks the provider before
       # anything charges or ends this subscription - the attempts cap and the grace
       # period do not overrule the flag. No retry is queued here;
@@ -130,6 +135,29 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
 
       true ->
         attempt_payment_retry(subscription)
+    end
+  end
+
+  # Charges nothing. A mark gone by now is a charge that has ended, maybe in a decline:
+  # the next try is the next one in line, not one in a minute on the same card, and it
+  # looks at the cap and the grace period again.
+  defp take_up_charge(%Subscription{} = subscription) do
+    taken_up =
+      case SubscriptionCharge.current_period_invoice(subscription) do
+        %Invoice{} = invoice -> SubscriptionCharge.take_up_charge(invoice)
+        nil -> :none
+      end
+
+    case taken_up do
+      :charge_in_progress ->
+        {:snooze, 600}
+
+      :interrupted ->
+        {:ok, :payment_uncertain}
+
+      :none ->
+        schedule_next_retry(subscription)
+        {:ok, :charge_ended}
     end
   end
 
@@ -223,6 +251,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
       # either would charge it again.
       {:error, {:charged_not_recorded, _reason} = outcome} ->
         {:ok, outcome}
+
+      {:ok, :charge_in_progress} ->
+        {:snooze, 600}
 
       # Held since it was looked at.
       {:ok, :payment_under_review} ->

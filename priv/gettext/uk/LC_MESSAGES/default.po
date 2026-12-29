@@ -6147,3 +6147,11 @@ msgstr "Закрито: платіж враховано в рахунку."
 #, elixir-autogen, elixir-format
 msgid "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here. An unpaid subscription invoice is then charged again: if that is not wanted, cancel the subscription first. Past the grace period, the retry cancels it."
 msgstr "Позначити цей платіж розібраним (повернений у провайдера або записаний вручну)? Тут нічого не повертається і не враховується. За неоплаченим рахунком підписки після цього знову спишуть кошти: якщо це не потрібно, спершу скасуйте підписку. Після пільгового строку повторна спроба скасує її."
+
+#, elixir-autogen, elixir-format
+msgid "A charge is in progress: try again in a minute."
+msgstr "Зараз триває списання, спробуйте за хвилину."
+
+#, elixir-autogen, elixir-format
+msgid "A charge is in progress at the provider. Reload the page in a minute."
+msgstr "У провайдера зараз триває списання. Оновіть сторінку за хвилину."
