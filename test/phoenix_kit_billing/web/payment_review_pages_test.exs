@@ -251,16 +251,17 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
   describe "the EveryPay account currency setting" do
     @path "/en/admin/settings/billing/providers"
 
+    # Submitted as raw params: the menu would not let a test pick a value it lacks.
     defp save(view, currency) do
       view
-      |> form("form[phx-submit=save_everypay]", %{
+      |> element("form[phx-submit=save_everypay]")
+      |> render_submit(%{
         "mode" => "test",
         "api_username" => "",
         "api_secret" => "",
         "account_name" => "",
         "account_currency" => currency
       })
-      |> render_submit()
     end
 
     test "is stored upper-cased, refused when not a code, and blank removes it", %{conn: conn} do
@@ -273,6 +274,17 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
       assert Settings.get_setting("billing_everypay_account_currency") == "USD"
 
       save(view, "")
+      assert Settings.get_setting("billing_everypay_account_currency", "") == ""
+    end
+
+    # A typo would make EveryPay unavailable for every invoice, without a word.
+    test "offers the site's currencies and refuses a code that is not one", %{conn: conn} do
+      {:ok, view, _html} = live(conn, @path)
+
+      assert has_element?(view, "select#everypay-account-currency option[value=EUR]")
+      refute has_element?(view, "input#everypay-account-currency")
+
+      assert save(view, "EUX") =~ "one of the site&#39;s currencies"
       assert Settings.get_setting("billing_everypay_account_currency", "") == ""
     end
   end

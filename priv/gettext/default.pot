@@ -11,8 +11,8 @@
 msgid ""
 msgstr ""
 
-#: lib/phoenix_kit_billing.ex:293
-#: lib/phoenix_kit_billing/web/settings.ex:34
+#: lib/phoenix_kit_billing.ex:296
+#: lib/phoenix_kit_billing/web/settings.ex:35
 #: lib/phoenix_kit_billing/web/trail.ex:33
 #: lib/phoenix_kit_billing/web/trail.ex:42
 #: lib/phoenix_kit_billing/web/trail.ex:79
@@ -24,8 +24,8 @@ msgstr ""
 msgid "Dashboard"
 msgstr ""
 
-#: lib/phoenix_kit_billing.ex:344
-#: lib/phoenix_kit_billing/web/orders.ex:40
+#: lib/phoenix_kit_billing.ex:347
+#: lib/phoenix_kit_billing/web/orders.ex:41
 #: lib/phoenix_kit_billing/web/orders.html.heex:4
 #: lib/phoenix_kit_billing/web/orders.html.heex:32
 #: lib/phoenix_kit_billing/web/trail.ex:72
@@ -33,8 +33,8 @@ msgstr ""
 msgid "Orders"
 msgstr ""
 
-#: lib/phoenix_kit_billing.ex:345
-#: lib/phoenix_kit_billing/web/invoices.ex:40
+#: lib/phoenix_kit_billing.ex:348
+#: lib/phoenix_kit_billing/web/invoices.ex:41
 #: lib/phoenix_kit_billing/web/invoices.html.heex:4
 #: lib/phoenix_kit_billing/web/invoices.html.heex:24
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:210
@@ -43,14 +43,14 @@ msgstr ""
 msgid "Invoices"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/transactions.ex:38
+#: lib/phoenix_kit_billing/web/transactions.ex:39
 #: lib/phoenix_kit_billing/web/transactions.html.heex:4
 #, elixir-autogen
 msgid "Transactions"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/index.html.heex:232
-#: lib/phoenix_kit_billing/web/subscriptions.ex:41
+#: lib/phoenix_kit_billing/web/subscriptions.ex:43
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:5
 #: lib/phoenix_kit_billing/web/trail.ex:74
 #, elixir-autogen
@@ -59,15 +59,15 @@ msgstr ""
 
 #: lib/phoenix_kit_billing/web/components/settings_tabs.ex:64
 #: lib/phoenix_kit_billing/web/index.html.heex:239
-#: lib/phoenix_kit_billing/web/settings.html.heex:361
-#: lib/phoenix_kit_billing/web/subscription_types.ex:32
+#: lib/phoenix_kit_billing/web/settings.html.heex:362
+#: lib/phoenix_kit_billing/web/subscription_types.ex:33
 #: lib/phoenix_kit_billing/web/subscription_types.html.heex:5
 #: lib/phoenix_kit_billing/web/trail.ex:75
 #, elixir-autogen
 msgid "Subscription Types"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/billing_profiles.ex:37
+#: lib/phoenix_kit_billing/web/billing_profiles.ex:38
 #: lib/phoenix_kit_billing/web/billing_profiles.html.heex:5
 #: lib/phoenix_kit_billing/web/index.html.heex:246
 #: lib/phoenix_kit_billing/web/trail.ex:76
@@ -75,9 +75,9 @@ msgstr ""
 msgid "Billing Profiles"
 msgstr ""
 
-#: lib/phoenix_kit_billing.ex:346
+#: lib/phoenix_kit_billing.ex:349
 #: lib/phoenix_kit_billing/web/components/settings_tabs.ex:58
-#: lib/phoenix_kit_billing/web/currencies.ex:37
+#: lib/phoenix_kit_billing/web/currencies.ex:38
 #: lib/phoenix_kit_billing/web/currencies.html.heex:5
 #, elixir-autogen
 msgid "Currencies"
@@ -86,7 +86,7 @@ msgstr ""
 #: lib/phoenix_kit_billing/web/components/settings_tabs.ex:52
 #: lib/phoenix_kit_billing/web/index.html.heex:260
 #: lib/phoenix_kit_billing/web/provider_settings.html.heex:5
-#: lib/phoenix_kit_billing/web/settings.html.heex:349
+#: lib/phoenix_kit_billing/web/settings.html.heex:350
 #, elixir-autogen
 msgid "Payment Providers"
 msgstr ""
@@ -140,7 +140,7 @@ msgid "Are you sure you want to delete this subscription type?"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/currencies.html.heex:134
-#: lib/phoenix_kit_billing/web/currencies.html.heex:253
+#: lib/phoenix_kit_billing/web/currencies.html.heex:258
 #, elixir-autogen, elixir-format
 msgid "Are you sure?"
 msgstr ""
@@ -156,25 +156,25 @@ msgid "Billing Settings"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/billing_profile_form.ex:45
-#: lib/phoenix_kit_billing/web/billing_profiles.ex:52
+#: lib/phoenix_kit_billing/web/billing_profiles.ex:53
 #: lib/phoenix_kit_billing/web/credit_note_print.ex:42
-#: lib/phoenix_kit_billing/web/currencies.ex:54
+#: lib/phoenix_kit_billing/web/currencies.ex:55
 #: lib/phoenix_kit_billing/web/index.ex:40
 #: lib/phoenix_kit_billing/web/invoice_detail.ex:55
 #: lib/phoenix_kit_billing/web/invoice_print.ex:63
-#: lib/phoenix_kit_billing/web/invoices.ex:53
+#: lib/phoenix_kit_billing/web/invoices.ex:54
 #: lib/phoenix_kit_billing/web/order_detail.ex:52
-#: lib/phoenix_kit_billing/web/order_form.ex:86
-#: lib/phoenix_kit_billing/web/orders.ex:53
+#: lib/phoenix_kit_billing/web/order_form.ex:95
+#: lib/phoenix_kit_billing/web/orders.ex:54
 #: lib/phoenix_kit_billing/web/payment_confirmation_print.ex:38
-#: lib/phoenix_kit_billing/web/provider_settings.ex:37
+#: lib/phoenix_kit_billing/web/provider_settings.ex:51
 #: lib/phoenix_kit_billing/web/receipt_print.ex:79
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:62
-#: lib/phoenix_kit_billing/web/subscription_form.ex:69
-#: lib/phoenix_kit_billing/web/subscription_type_form.ex:83
-#: lib/phoenix_kit_billing/web/subscription_types.ex:40
-#: lib/phoenix_kit_billing/web/subscriptions.ex:50
-#: lib/phoenix_kit_billing/web/transactions.ex:50
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:64
+#: lib/phoenix_kit_billing/web/subscription_form.ex:71
+#: lib/phoenix_kit_billing/web/subscription_type_form.ex:87
+#: lib/phoenix_kit_billing/web/subscription_types.ex:41
+#: lib/phoenix_kit_billing/web/subscriptions.ex:52
+#: lib/phoenix_kit_billing/web/transactions.ex:51
 #: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:26
 #: lib/phoenix_kit_billing/web/user_billing_profiles.ex:26
 #: lib/phoenix_kit_billing/web/user_orders.ex:33
@@ -183,28 +183,28 @@ msgid "Billing module is not enabled"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/billing_profile_form.html.heex:77
-#: lib/phoenix_kit_billing/web/currencies.html.heex:432
-#: lib/phoenix_kit_billing/web/currencies.html.heex:507
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:892
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1015
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1075
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1128
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1165
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1202
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1243
+#: lib/phoenix_kit_billing/web/currencies.html.heex:437
+#: lib/phoenix_kit_billing/web/currencies.html.heex:512
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:995
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1118
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1178
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1231
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1268
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1305
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1346
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:61
-#: lib/phoenix_kit_billing/web/order_form.html.heex:254
+#: lib/phoenix_kit_billing/web/order_form.html.heex:270
 #: lib/phoenix_kit_billing/web/subscription_detail.html.heex:48
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:59
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:380
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:213
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:229
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:238
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:337
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:197
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:64
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:428
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:221
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:239
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:248
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:352
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:200
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:189
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:291
-#: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:215
+#: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:234
 #, elixir-autogen, elixir-format
 msgid "Cancel"
 msgstr ""
@@ -220,7 +220,7 @@ msgid "Create First Order"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:6
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:201
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:204
 #: lib/phoenix_kit_billing/web/subscription_types.html.heex:13
 #, elixir-autogen, elixir-format
 msgid "Create Subscription Type"
@@ -232,7 +232,7 @@ msgid "Create an order first to generate invoices"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/index.html.heex:126
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:382
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:485
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:622
 #: lib/phoenix_kit_billing/web/orders.html.heex:132
 #: lib/phoenix_kit_billing/web/orders.html.heex:204
@@ -251,7 +251,7 @@ msgid "Deactivate"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/currencies.html.heex:136
-#: lib/phoenix_kit_billing/web/currencies.html.heex:255
+#: lib/phoenix_kit_billing/web/currencies.html.heex:260
 #: lib/phoenix_kit_billing/web/subscription_types.html.heex:86
 #: lib/phoenix_kit_billing/web/user_billing_profiles.ex:219
 #, elixir-autogen, elixir-format
@@ -259,7 +259,7 @@ msgid "Delete"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/currencies.html.heex:119
-#: lib/phoenix_kit_billing/web/currencies.html.heex:238
+#: lib/phoenix_kit_billing/web/currencies.html.heex:243
 #, elixir-autogen, elixir-format
 msgid "Disable"
 msgstr ""
@@ -276,13 +276,13 @@ msgstr ""
 #: lib/phoenix_kit_billing/web/billing_profiles.html.heex:121
 #: lib/phoenix_kit_billing/web/billing_profiles.html.heex:191
 #: lib/phoenix_kit_billing/web/currencies.html.heex:113
-#: lib/phoenix_kit_billing/web/currencies.html.heex:232
+#: lib/phoenix_kit_billing/web/currencies.html.heex:237
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:37
-#: lib/phoenix_kit_billing/web/order_form.ex:174
+#: lib/phoenix_kit_billing/web/order_form.ex:211
 #: lib/phoenix_kit_billing/web/orders.html.heex:193
 #: lib/phoenix_kit_billing/web/orders.html.heex:270
-#: lib/phoenix_kit_billing/web/subscription_form.ex:88
-#: lib/phoenix_kit_billing/web/subscription_type_form.ex:99
+#: lib/phoenix_kit_billing/web/subscription_form.ex:90
+#: lib/phoenix_kit_billing/web/subscription_type_form.ex:110
 #: lib/phoenix_kit_billing/web/subscription_types.html.heex:61
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:280
 #: lib/phoenix_kit_billing/web/user_billing_profiles.ex:200
@@ -291,7 +291,7 @@ msgid "Edit"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/currencies.html.heex:119
-#: lib/phoenix_kit_billing/web/currencies.html.heex:238
+#: lib/phoenix_kit_billing/web/currencies.html.heex:243
 #, elixir-autogen, elixir-format
 msgid "Enable"
 msgstr ""
@@ -388,8 +388,8 @@ msgid "Paid Revenue"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/index.html.heex:73
-#: lib/phoenix_kit_billing/web/order_form.ex:558
-#: lib/phoenix_kit_billing/web/order_form.ex:564
+#: lib/phoenix_kit_billing/web/order_form.ex:607
+#: lib/phoenix_kit_billing/web/order_form.ex:613
 #: lib/phoenix_kit_billing/web/orders.html.heex:154
 #, elixir-autogen, elixir-format
 msgid "Pending"
@@ -403,12 +403,12 @@ msgid "Print"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/credit_note_print.html.heex:388
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:446
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:549
 #, elixir-autogen, elixir-format
 msgid "Print Credit Note"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:467
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:570
 #, elixir-autogen, elixir-format
 msgid "Print Payment Confirmation"
 msgstr ""
@@ -442,40 +442,40 @@ msgstr ""
 msgid "Refresh"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:453
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1180
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1205
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:556
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1283
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1308
 #, elixir-autogen, elixir-format
 msgid "Send Credit Note"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:474
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1218
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:577
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1321
 #, elixir-autogen, elixir-format
 msgid "Send Payment Confirmation"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:216
-#: lib/phoenix_kit_billing/web/currencies.html.heex:220
+#: lib/phoenix_kit_billing/web/currencies.html.heex:221
+#: lib/phoenix_kit_billing/web/currencies.html.heex:225
 #: lib/phoenix_kit_billing/web/user_billing_profiles.ex:209
 #, elixir-autogen, elixir-format
 msgid "Set Default"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/currencies.html.heex:127
-#: lib/phoenix_kit_billing/web/currencies.html.heex:246
+#: lib/phoenix_kit_billing/web/currencies.html.heex:251
 #, elixir-autogen, elixir-format
 msgid "Set as Default"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/index.html.heex:253
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:164
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:167
 #: lib/phoenix_kit_billing/web/trail.ex:55
 #, elixir-autogen, elixir-format
 msgid "Settings"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.ex:629
+#: lib/phoenix_kit_billing/web/order_form.ex:735
 #, elixir-autogen, elixir-format
 msgid "Something went wrong. Please try again."
 msgstr ""
@@ -486,11 +486,11 @@ msgstr ""
 #: lib/phoenix_kit_billing/web/index.html.heex:178
 #: lib/phoenix_kit_billing/web/invoices.html.heex:194
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:229
-#: lib/phoenix_kit_billing/web/order_form.html.heex:212
+#: lib/phoenix_kit_billing/web/order_form.html.heex:228
 #: lib/phoenix_kit_billing/web/orders.html.heex:201
 #: lib/phoenix_kit_billing/web/project_billing_live.ex:112
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:292
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:432
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:333
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:448
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:89
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:197
 #: lib/phoenix_kit_billing/web/transactions.html.heex:59
@@ -507,9 +507,9 @@ msgstr ""
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:192
 #: lib/phoenix_kit_billing/web/index.html.heex:125
 #: lib/phoenix_kit_billing/web/index.html.heex:179
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:243
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:294
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:321
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:346
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:397
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:424
 #: lib/phoenix_kit_billing/web/invoices.html.heex:195
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:111
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:174
@@ -543,7 +543,7 @@ msgstr ""
 
 #: lib/phoenix_kit_billing/web/index.html.heex:100
 #: lib/phoenix_kit_billing/web/index.html.heex:162
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:314
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:417
 #, elixir-autogen, elixir-format
 msgid "View All"
 msgstr ""
@@ -556,22 +556,22 @@ msgstr ""
 msgid "View Invoice"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.ex:400
+#: lib/phoenix_kit_billing/web/currencies.ex:493
 #, elixir-autogen, elixir-format
 msgid "%{code} deleted"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.ex:335
+#: lib/phoenix_kit_billing/web/currencies.ex:426
 #, elixir-autogen, elixir-format
 msgid "%{code} set as default currency"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.ex:452
+#: lib/phoenix_kit_billing/web/currencies.ex:370
 #, elixir-autogen, elixir-format
 msgid "%{count} currencies imported"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:240
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:242
 #: lib/phoenix_kit_billing/web/subscription_types.html.heex:103
 #, elixir-autogen, elixir-format
 msgid "%{count} day trial"
@@ -579,7 +579,7 @@ msgid_plural "%{count} day trial"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:409
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:425
 #, elixir-autogen, elixir-format
 msgid "%{count} days"
 msgstr ""
@@ -599,24 +599,24 @@ msgstr ""
 msgid "%{count} total transactions"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.ex:454
+#: lib/phoenix_kit_billing/web/currencies.ex:372
 #, elixir-autogen, elixir-format
 msgid "%{ok} imported, %{fail} failed"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:457
+#: lib/phoenix_kit_billing/web/currencies.html.heex:462
 #, elixir-autogen, elixir-format
 msgid "%{selected} of %{total} selected"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:150
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:198
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:191
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:239
 #, elixir-autogen, elixir-format
 msgid "(%{count} days remaining)"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.html.heex:69
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:315
+#: lib/phoenix_kit_billing/web/order_form.html.heex:83
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:330
 #, elixir-autogen, elixir-format
 msgid "(Default)"
 msgstr ""
@@ -626,12 +626,12 @@ msgstr ""
 msgid "A brief description of this plan"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:427
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:488
 #, elixir-autogen, elixir-format
 msgid "API Secret"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:409
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:470
 #, elixir-autogen, elixir-format
 msgid "API Username"
 msgstr ""
@@ -641,24 +641,24 @@ msgstr ""
 msgid "Access denied"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:445
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:506
 #, elixir-autogen, elixir-format
 msgid "Account Name"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:507
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:610
 #, elixir-autogen, elixir-format
 msgid "Account:"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/currencies.html.heex:151
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:392
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:495
 #, elixir-autogen, elixir-format
 msgid "Actions"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:452
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:181
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:469
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:184
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:31
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:116
 #, elixir-autogen, elixir-format
@@ -672,12 +672,12 @@ msgstr ""
 
 #: lib/phoenix_kit_billing/web/currencies.html.heex:13
 #: lib/phoenix_kit_billing/web/currencies.html.heex:58
-#: lib/phoenix_kit_billing/web/currencies.html.heex:289
+#: lib/phoenix_kit_billing/web/currencies.html.heex:294
 #, elixir-autogen, elixir-format
 msgid "Add Currency"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.html.heex:109
+#: lib/phoenix_kit_billing/web/order_form.html.heex:123
 #, elixir-autogen, elixir-format
 msgid "Add Item"
 msgstr ""
@@ -697,7 +697,7 @@ msgstr ""
 msgid "Address Line 2"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.html.heex:241
+#: lib/phoenix_kit_billing/web/order_form.html.heex:257
 #, elixir-autogen, elixir-format
 msgid "Admin-only notes..."
 msgstr ""
@@ -712,7 +712,7 @@ msgstr ""
 msgid "All Methods"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:364
+#: lib/phoenix_kit_billing/web/settings.html.heex:365
 #, elixir-autogen, elixir-format
 msgid "All Modules"
 msgstr ""
@@ -729,14 +729,14 @@ msgstr ""
 msgid "All Types"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:452
+#: lib/phoenix_kit_billing/web/currencies.html.heex:457
 #, elixir-autogen, elixir-format
 msgid "All available currencies have already been added"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/credit_note_print.html.heex:504
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:386
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:848
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:489
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:951
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:487
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:625
 #: lib/phoenix_kit_billing/web/receipt_print.html.heex:658
@@ -753,7 +753,7 @@ msgstr ""
 msgid "Apartment, suite, etc."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:105
+#: lib/phoenix_kit_billing/web/settings.html.heex:106
 #, elixir-autogen, elixir-format
 msgid "Apply"
 msgstr ""
@@ -763,8 +763,8 @@ msgstr ""
 msgid "Are you sure you want to delete this billing profile?"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:501
-#: lib/phoenix_kit_billing/web/settings.html.heex:201
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:604
+#: lib/phoenix_kit_billing/web/settings.html.heex:202
 #, elixir-autogen, elixir-format
 msgid "Bank Details"
 msgstr ""
@@ -775,12 +775,12 @@ msgstr ""
 msgid "Bank Transfer"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:239
+#: lib/phoenix_kit_billing/web/settings.html.heex:240
 #, elixir-autogen, elixir-format
 msgid "Bank details not configured (optional)"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:504
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:607
 #: lib/phoenix_kit_billing/web/invoice_print.ex:109
 #, elixir-autogen, elixir-format
 msgid "Bank:"
@@ -802,7 +802,7 @@ msgstr ""
 msgid "Billing Address"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:637
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:740
 #, elixir-autogen, elixir-format
 msgid "Billing Details"
 msgstr ""
@@ -812,17 +812,17 @@ msgstr ""
 msgid "Billing Information"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:109
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:112
 #, elixir-autogen, elixir-format
 msgid "Billing Interval"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:130
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:171
 #, elixir-autogen, elixir-format
 msgid "Billing Period"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.html.heex:48
+#: lib/phoenix_kit_billing/web/order_form.html.heex:62
 #, elixir-autogen, elixir-format
 msgid "Billing Profile"
 msgstr ""
@@ -832,23 +832,25 @@ msgstr ""
 msgid "Billing email (can differ from account email)"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:156
+#: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:173
 #, elixir-autogen, elixir-format
 msgid "Billing profile created successfully"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/billing_profile_form.ex:66
+#: lib/phoenix_kit_billing/web/billing_profile_form.ex:189
 #: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:73
+#: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:139
 #, elixir-autogen, elixir-format
 msgid "Billing profile not found"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/billing_profile_form.ex:211
+#: lib/phoenix_kit_billing/web/billing_profile_form.ex:228
 #, elixir-autogen, elixir-format
 msgid "Billing profile saved successfully"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:155
+#: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:172
 #, elixir-autogen, elixir-format
 msgid "Billing profile updated successfully"
 msgstr ""
@@ -863,12 +865,12 @@ msgstr ""
 msgid "Business billing profile"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:463
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:547
 #, elixir-autogen, elixir-format
 msgid "Callback URL"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:67
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:72
 #, elixir-autogen, elixir-format
 msgid "Cancel Now"
 msgstr ""
@@ -884,30 +886,30 @@ msgid "Cancel subscription at period end?"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/subscription_detail.html.heex:46
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:65
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:70
 #, elixir-autogen, elixir-format
 msgid "Cancel subscription immediately?"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:57
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:62
 #, elixir-autogen, elixir-format
 msgid "Cancel subscription?"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:210
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:226
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:218
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:236
 #, elixir-autogen, elixir-format
 msgid "Cancel this subscription? It will end at the current period."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:215
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:256
 #, elixir-autogen, elixir-format
 msgid "Cancellation"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:392
 #: lib/phoenix_kit_billing/web/orders.html.heex:160
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:222
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:263
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:43
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:137
 #, elixir-autogen, elixir-format
@@ -919,25 +921,28 @@ msgstr ""
 msgid "Cancels at end"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.ex:410
+#: lib/phoenix_kit_billing/web/currencies.ex:500
 #, elixir-autogen, elixir-format
 msgid "Cannot delete currency — it is used by existing orders"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_types.ex:173
+#: lib/phoenix_kit_billing/web/subscription_types.ex:171
 #, elixir-autogen, elixir-format
 msgid "Cannot delete subscription type with active subscriptions. Deactivate it instead."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.ex:403
+#: lib/phoenix_kit_billing/web/currencies.ex:496
 #, elixir-autogen, elixir-format
 msgid "Cannot delete the default currency"
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/currencies.ex:385
+#: lib/phoenix_kit_billing/web/currencies.html.heex:205
+#, elixir-autogen
 msgid "The default currency cannot be disabled"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:381
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:439
 #, elixir-autogen, elixir-format
 msgid "Card payments (Baltics)"
 msgstr ""
@@ -953,8 +958,8 @@ msgid "Change"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/subscription_detail.html.heex:19
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:324
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:388
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:365
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:436
 #, elixir-autogen, elixir-format
 msgid "Change Subscription Type"
 msgstr ""
@@ -964,7 +969,7 @@ msgstr ""
 msgid "Change subscription type"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:354
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:397
 #: lib/phoenix_kit_billing/web/subscription_form.html.heex:134
 #, elixir-autogen, elixir-format
 msgid "Choose a subscription type..."
@@ -990,17 +995,17 @@ msgstr ""
 msgid "Clear Filters"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:181
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:208
 #, elixir-autogen, elixir-format
 msgid "Client ID"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:199
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:226
 #, elixir-autogen, elixir-format
 msgid "Client Secret"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:474
+#: lib/phoenix_kit_billing/web/currencies.html.heex:479
 #, elixir-autogen, elixir-format
 msgid "Code"
 msgstr ""
@@ -1008,12 +1013,12 @@ msgstr ""
 #: lib/phoenix_kit_billing/web/billing_profiles.html.heex:95
 #: lib/phoenix_kit_billing/web/components/billing_profile_fields.ex:68
 #: lib/phoenix_kit_billing/web/components/billing_profile_fields.ex:202
-#: lib/phoenix_kit_billing/web/settings.html.heex:137
+#: lib/phoenix_kit_billing/web/settings.html.heex:138
 #, elixir-autogen, elixir-format
 msgid "Company"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:123
+#: lib/phoenix_kit_billing/web/settings.html.heex:124
 #, elixir-autogen, elixir-format
 msgid "Company & Bank Information"
 msgstr ""
@@ -1028,7 +1033,7 @@ msgstr ""
 msgid "Company Name"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:194
+#: lib/phoenix_kit_billing/web/settings.html.heex:195
 #, elixir-autogen, elixir-format
 msgid "Company information not configured"
 msgstr ""
@@ -1038,7 +1043,7 @@ msgstr ""
 msgid "Configure online payment integrations"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:514
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:612
 #, elixir-autogen, elixir-format
 msgid "Configure webhook with events: CHECKOUT.ORDER.*, PAYMENT.*"
 msgstr ""
@@ -1050,8 +1055,8 @@ msgid "Confirm Order"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:376
-#: lib/phoenix_kit_billing/web/order_form.ex:558
-#: lib/phoenix_kit_billing/web/order_form.ex:565
+#: lib/phoenix_kit_billing/web/order_form.ex:607
+#: lib/phoenix_kit_billing/web/order_form.ex:614
 #: lib/phoenix_kit_billing/web/orders.html.heex:156
 #, elixir-autogen, elixir-format
 msgid "Confirmed"
@@ -1067,30 +1072,30 @@ msgstr ""
 msgid "Contact Email"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:515
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:613
 #, elixir-autogen, elixir-format
 msgid "Copy Webhook ID"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:535
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:633
 #, elixir-autogen, elixir-format
 msgid "Copy the processing account name (e.g. EUR3D1)"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:127
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:248
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:357
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:476
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:130
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:275
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:401
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:560
 #, elixir-autogen, elixir-format
 msgid "Copy to clipboard"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:526
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:624
 #, elixir-autogen, elixir-format
 msgid "Copy webhook secret"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:504
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:602
 #, elixir-autogen, elixir-format
 msgid "Copy webhook signing secret"
 msgstr ""
@@ -1100,7 +1105,7 @@ msgstr ""
 msgid "Country"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:434
+#: lib/phoenix_kit_billing/web/currencies.html.heex:439
 #, elixir-autogen, elixir-format
 msgid "Create"
 msgstr ""
@@ -1110,20 +1115,20 @@ msgstr ""
 msgid "Create First Subscription Type"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.html.heex:262
+#: lib/phoenix_kit_billing/web/order_form.html.heex:278
 #: lib/phoenix_kit_billing/web/orders.html.heex:107
 #, elixir-autogen, elixir-format
 msgid "Create Order"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/billing_profile_form.html.heex:81
-#: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:219
+#: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:238
 #, elixir-autogen, elixir-format
 msgid "Create Profile"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/subscription_form.html.heex:7
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:357
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:372
 #, elixir-autogen, elixir-format
 msgid "Create Subscription"
 msgstr ""
@@ -1143,7 +1148,7 @@ msgstr ""
 msgid "Create a new billing profile for a user"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:189
+#: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:208
 #, elixir-autogen, elixir-format
 msgid "Create a new billing profile for orders"
 msgstr ""
@@ -1158,27 +1163,27 @@ msgstr ""
 msgid "Create a new subscription type"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:523
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:621
 #, elixir-autogen, elixir-format
 msgid "Create account at razorpay.com"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:501
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:599
 #, elixir-autogen, elixir-format
 msgid "Create account at stripe.com"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:512
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:610
 #, elixir-autogen, elixir-format
 msgid "Create app at developer.paypal.com"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.html.heex:91
+#: lib/phoenix_kit_billing/web/order_form.html.heex:105
 #, elixir-autogen, elixir-format
 msgid "Create one now"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:525
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:623
 #, elixir-autogen, elixir-format
 msgid "Create webhook with events: payment.*, order.paid"
 msgstr ""
@@ -1190,48 +1195,48 @@ msgstr ""
 
 #: lib/phoenix_kit_billing/web/billing_profiles.html.heex:132
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:12
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:690
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:793
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:12
 #: lib/phoenix_kit_billing/web/subscription_detail.html.heex:13
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:298
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:339
 #, elixir-autogen, elixir-format
 msgid "Created"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:788
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:891
 #, elixir-autogen, elixir-format
 msgid "Credit Note Sent"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/currencies.html.heex:143
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:371
-#: lib/phoenix_kit_billing/web/order_form.html.heex:204
+#: lib/phoenix_kit_billing/web/order_form.html.heex:218
 #: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:89
 #, elixir-autogen, elixir-format
 msgid "Currency"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:295
+#: lib/phoenix_kit_billing/web/currencies.html.heex:300
 #, elixir-autogen, elixir-format
 msgid "Currency Code"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:274
+#: lib/phoenix_kit_billing/web/currencies.html.heex:279
 #, elixir-autogen, elixir-format
 msgid "Currency Configuration"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.ex:369
+#: lib/phoenix_kit_billing/web/currencies.ex:464
 #, elixir-autogen, elixir-format
 msgid "Currency created successfully"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.ex:312
+#: lib/phoenix_kit_billing/web/currencies.ex:401
 #, elixir-autogen, elixir-format
 msgid "Currency updated"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.ex:368
+#: lib/phoenix_kit_billing/web/currencies.ex:463
 #, elixir-autogen, elixir-format
 msgid "Currency updated successfully"
 msgstr ""
@@ -1241,7 +1246,7 @@ msgstr ""
 msgid "Current Period"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:329
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:370
 #, elixir-autogen, elixir-format
 msgid "Current Subscription Type"
 msgstr ""
@@ -1251,40 +1256,40 @@ msgstr ""
 msgid "Custom name to identify this profile"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:577
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:680
 #: lib/phoenix_kit_billing/web/invoices.html.heex:117
 #: lib/phoenix_kit_billing/web/invoices.html.heex:193
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:285
-#: lib/phoenix_kit_billing/web/order_form.html.heex:18
+#: lib/phoenix_kit_billing/web/order_form.html.heex:32
 #: lib/phoenix_kit_billing/web/orders.html.heex:121
 #: lib/phoenix_kit_billing/web/orders.html.heex:200
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:235
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:276
 #: lib/phoenix_kit_billing/web/subscription_form.html.heex:36
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:372
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:387
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:195
 #, elixir-autogen, elixir-format
 msgid "Customer"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:192
-#: lib/phoenix_kit_billing/web/order_form.html.heex:230
+#: lib/phoenix_kit_billing/web/order_form.html.heex:246
 #, elixir-autogen, elixir-format
 msgid "Customer Notes"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:111
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:114
 #, elixir-autogen, elixir-format
 msgid "Day"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/currencies.html.heex:75
 #: lib/phoenix_kit_billing/web/currencies.html.heex:145
-#: lib/phoenix_kit_billing/web/currencies.html.heex:359
+#: lib/phoenix_kit_billing/web/currencies.html.heex:364
 #, elixir-autogen, elixir-format
 msgid "Decimal Places"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:477
+#: lib/phoenix_kit_billing/web/currencies.html.heex:482
 #, elixir-autogen, elixir-format
 msgid "Decimals"
 msgstr ""
@@ -1294,7 +1299,7 @@ msgstr ""
 #: lib/phoenix_kit_billing/web/billing_profiles.html.heex:180
 #: lib/phoenix_kit_billing/web/currencies.html.heex:90
 #: lib/phoenix_kit_billing/web/currencies.html.heex:150
-#: lib/phoenix_kit_billing/web/currencies.html.heex:209
+#: lib/phoenix_kit_billing/web/currencies.html.heex:214
 #: lib/phoenix_kit_billing/web/user_billing_profiles.ex:161
 #, elixir-autogen, elixir-format
 msgid "Default"
@@ -1311,25 +1316,25 @@ msgid "Default profile updated"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/credit_note_print.html.heex:503
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:389
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:492
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:484
-#: lib/phoenix_kit_billing/web/order_form.html.heex:118
+#: lib/phoenix_kit_billing/web/order_form.html.heex:132
 #: lib/phoenix_kit_billing/web/receipt_print.html.heex:655
 #: lib/phoenix_kit_billing/web/receipt_print.html.heex:720
 #: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:58
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:216
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:219
 #: lib/phoenix_kit_billing/web/transactions.html.heex:124
 #, elixir-autogen, elixir-format
 msgid "Description"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:880
-#: lib/phoenix_kit_billing/web/order_form.html.heex:145
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:983
+#: lib/phoenix_kit_billing/web/order_form.html.heex:159
 #, elixir-autogen, elixir-format
 msgid "Description (optional)"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:464
+#: lib/phoenix_kit_billing/web/currencies.html.heex:469
 #, elixir-autogen, elixir-format
 msgid "Deselect All"
 msgstr ""
@@ -1345,7 +1350,7 @@ msgid "Discount"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/invoices.html.heex:150
-#: lib/phoenix_kit_billing/web/order_form.ex:563
+#: lib/phoenix_kit_billing/web/order_form.ex:612
 #: lib/phoenix_kit_billing/web/orders.html.heex:153
 #, elixir-autogen, elixir-format
 msgid "Draft"
@@ -1362,7 +1367,7 @@ msgstr ""
 msgid "Edit Billing Profile"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:289
+#: lib/phoenix_kit_billing/web/currencies.html.heex:294
 #, elixir-autogen, elixir-format
 msgid "Edit Currency"
 msgstr ""
@@ -1387,7 +1392,7 @@ msgstr ""
 msgid "Edit billing profile details"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:130
+#: lib/phoenix_kit_billing/web/settings.html.heex:131
 #, elixir-autogen, elixir-format
 msgid "Edit in Organization"
 msgstr ""
@@ -1407,10 +1412,10 @@ msgstr ""
 msgid "Email"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1115
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1152
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1188
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1229
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1218
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1255
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1291
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1332
 #, elixir-autogen, elixir-format
 msgid "Email Address"
 msgstr ""
@@ -1421,12 +1426,12 @@ msgid "Enable Tax"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/currencies.html.heex:87
-#: lib/phoenix_kit_billing/web/currencies.html.heex:427
+#: lib/phoenix_kit_billing/web/currencies.html.heex:432
 #, elixir-autogen, elixir-format
 msgid "Enabled"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:309
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:350
 #, elixir-autogen, elixir-format
 msgid "Ended"
 msgstr ""
@@ -1436,29 +1441,29 @@ msgstr ""
 msgid "Enter email address..."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:930
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1033
 #, elixir-autogen, elixir-format
 msgid "Enter refund amount"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.ex:261
+#: lib/phoenix_kit_billing/web/provider_settings.ex:269
 #, elixir-autogen, elixir-format
 msgid "EveryPay disabled"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.ex:261
+#: lib/phoenix_kit_billing/web/provider_settings.ex:269
 #, elixir-autogen, elixir-format
 msgid "EveryPay enabled"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.ex:280
+#: lib/phoenix_kit_billing/web/provider_settings.ex:314
 #, elixir-autogen, elixir-format
 msgid "EveryPay settings saved"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/currencies.html.heex:78
 #: lib/phoenix_kit_billing/web/currencies.html.heex:147
-#: lib/phoenix_kit_billing/web/currencies.html.heex:372
+#: lib/phoenix_kit_billing/web/currencies.html.heex:377
 #, elixir-autogen, elixir-format
 msgid "Exchange Rate"
 msgstr ""
@@ -1468,15 +1473,14 @@ msgstr ""
 msgid "Failed to cancel order: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:171
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:193
-#: lib/phoenix_kit_billing/web/subscription_form.ex:363
-#: lib/phoenix_kit_billing/web/subscriptions.ex:208
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:197
+#: lib/phoenix_kit_billing/web/subscription_form.ex:389
+#: lib/phoenix_kit_billing/web/subscriptions.ex:220
 #, elixir-autogen, elixir-format
 msgid "Failed to cancel: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:263
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:383
 #, elixir-autogen, elixir-format
 msgid "Failed to change subscription type: %{reason}"
 msgstr ""
@@ -1492,12 +1496,12 @@ msgstr ""
 msgid "Failed to create invoice: %{errors}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:289
+#: lib/phoenix_kit_billing/web/subscription_form.ex:316
 #, elixir-autogen, elixir-format
 msgid "Failed to create subscription: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.ex:414
+#: lib/phoenix_kit_billing/web/currencies.ex:503
 #, elixir-autogen, elixir-format
 msgid "Failed to delete currency"
 msgstr ""
@@ -1507,12 +1511,12 @@ msgstr ""
 msgid "Failed to delete profile"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_types.ex:183
+#: lib/phoenix_kit_billing/web/subscription_types.ex:180
 #, elixir-autogen, elixir-format
 msgid "Failed to delete subscription type: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:406
+#: lib/phoenix_kit_billing/web/subscription_form.ex:433
 #, elixir-autogen, elixir-format
 msgid "Failed to extend: %{reason}"
 msgstr ""
@@ -1522,24 +1526,24 @@ msgstr ""
 msgid "Failed to mark as paid: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:233
-#: lib/phoenix_kit_billing/web/subscription_form.ex:315
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:339
+#: lib/phoenix_kit_billing/web/subscription_form.ex:340
 #, elixir-autogen, elixir-format
 msgid "Failed to pause: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:213
-#: lib/phoenix_kit_billing/web/subscription_form.ex:338
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:323
+#: lib/phoenix_kit_billing/web/subscription_form.ex:361
 #, elixir-autogen, elixir-format
 msgid "Failed to resume: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.ex:235
+#: lib/phoenix_kit_billing/web/subscription_type_form.ex:312
 #, elixir-autogen, elixir-format
 msgid "Failed to save subscription type: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.ex:338
+#: lib/phoenix_kit_billing/web/currencies.ex:432
 #, elixir-autogen, elixir-format
 msgid "Failed to set default currency: %{reason}"
 msgstr ""
@@ -1549,23 +1553,23 @@ msgstr ""
 msgid "Failed to set default profile"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.ex:315
+#: lib/phoenix_kit_billing/web/currencies.ex:407
 #, elixir-autogen, elixir-format
 msgid "Failed to update currency: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_types.ex:139
+#: lib/phoenix_kit_billing/web/subscription_types.ex:138
 #, elixir-autogen, elixir-format
 msgid "Failed to update subscription type: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:470
+#: lib/phoenix_kit_billing/web/subscription_form.ex:547
 #, elixir-autogen, elixir-format
 msgid "Failed to update subscription: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:108
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:142
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:149
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:145
 #, elixir-autogen, elixir-format
 msgid "Features"
 msgstr ""
@@ -1575,17 +1579,17 @@ msgstr ""
 msgid "First Name"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:737
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:840
 #, elixir-autogen, elixir-format
 msgid "Fully Paid"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:825
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:928
 #, elixir-autogen, elixir-format
 msgid "Fully Refunded"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.ex:284
+#: lib/phoenix_kit_billing/web/settings.ex:353
 #, elixir-autogen, elixir-format
 msgid "General settings saved"
 msgstr ""
@@ -1608,27 +1612,27 @@ msgstr ""
 msgid "Generate Receipt"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:538
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:641
 #, elixir-autogen, elixir-format
 msgid "Generated"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:502
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:600
 #, elixir-autogen, elixir-format
 msgid "Get API keys from Dashboard → Developers"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:534
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:632
 #, elixir-autogen, elixir-format
 msgid "Get API username and secret from the EveryPay merchant portal"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:513
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:611
 #, elixir-autogen, elixir-format
 msgid "Get Client ID and Secret"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:524
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:622
 #, elixir-autogen, elixir-format
 msgid "Get Key ID and Secret from Settings → API Keys"
 msgstr ""
@@ -1638,19 +1642,19 @@ msgstr ""
 msgid "Get started by creating your first order"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:189
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:230
 #, elixir-autogen, elixir-format
 msgid "Grace Period"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:195
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:236
 #, elixir-autogen, elixir-format
 msgid "Grace period ends"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:510
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:613
 #: lib/phoenix_kit_billing/web/invoice_print.ex:110
-#: lib/phoenix_kit_billing/web/settings.html.heex:218
+#: lib/phoenix_kit_billing/web/settings.html.heex:219
 #, elixir-autogen, elixir-format
 msgid "IBAN:"
 msgstr ""
@@ -1668,17 +1672,17 @@ msgstr ""
 msgid "Import"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:514
+#: lib/phoenix_kit_billing/web/currencies.html.heex:519
 #, elixir-autogen, elixir-format
 msgid "Import %{count} Currencies"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:447
+#: lib/phoenix_kit_billing/web/currencies.html.heex:452
 #, elixir-autogen, elixir-format
 msgid "Import Currencies"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.ex:453
+#: lib/phoenix_kit_billing/web/currencies.ex:371
 #, elixir-autogen, elixir-format
 msgid "Import failed for %{count} currencies"
 msgstr ""
@@ -1688,7 +1692,7 @@ msgstr ""
 msgid "Inactive"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:272
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:313
 #, elixir-autogen, elixir-format
 msgid "India payments (UPI, Cards)"
 msgstr ""
@@ -1701,12 +1705,12 @@ msgid "Individual"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:198
-#: lib/phoenix_kit_billing/web/order_form.html.heex:239
+#: lib/phoenix_kit_billing/web/order_form.html.heex:255
 #, elixir-autogen, elixir-format
 msgid "Internal Notes"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:123
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:126
 #, elixir-autogen, elixir-format
 msgid "Interval Count"
 msgstr ""
@@ -1725,14 +1729,14 @@ msgstr ""
 msgid "Invoice %{number} created"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:233
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:336
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:469
 #, elixir-autogen, elixir-format
 msgid "Invoice Details"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:699
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:709
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:802
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:812
 #, elixir-autogen, elixir-format
 msgid "Invoice Sent"
 msgstr ""
@@ -1757,35 +1761,35 @@ msgid "Invoices are generated from orders"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:85
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:907
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1017
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1010
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1120
 #, elixir-autogen, elixir-format
 msgid "Issue Refund"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:909
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1012
 #, elixir-autogen, elixir-format
 msgid "Issue refund for invoice %{number}"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:174
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:240
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:343
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:108
 #, elixir-autogen, elixir-format
 msgid "Item"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.html.heex:132
+#: lib/phoenix_kit_billing/web/order_form.html.heex:146
 #, elixir-autogen, elixir-format
 msgid "Item name"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:290
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:334
 #, elixir-autogen, elixir-format
 msgid "Key ID"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:308
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:352
 #, elixir-autogen, elixir-format
 msgid "Key Secret"
 msgstr ""
@@ -1800,18 +1804,18 @@ msgstr ""
 msgid "Legal Address"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.html.heex:107
+#: lib/phoenix_kit_billing/web/order_form.html.heex:121
 #, elixir-autogen, elixir-format
 msgid "Line Items"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:144
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:147
 #, elixir-autogen, elixir-format
 msgid "List the features included in this plan (one per line)"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:175
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:403
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:202
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:464
 #, elixir-autogen, elixir-format
 msgid "Live (Production)"
 msgstr ""
@@ -1822,12 +1826,12 @@ msgstr ""
 msgid "Location"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:176
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:179
 #, elixir-autogen, elixir-format
 msgid "Lower numbers appear first"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:355
+#: lib/phoenix_kit_billing/web/settings.html.heex:356
 #, elixir-autogen, elixir-format
 msgid "Manage Currencies"
 msgstr ""
@@ -1862,7 +1866,7 @@ msgstr ""
 msgid "Mark as Paid"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:919
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1022
 #, elixir-autogen, elixir-format
 msgid "Max:"
 msgstr ""
@@ -1880,8 +1884,8 @@ msgstr ""
 msgid "Middle Name"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:169
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:399
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:196
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:460
 #, elixir-autogen, elixir-format
 msgid "Mode"
 msgstr ""
@@ -1891,7 +1895,7 @@ msgstr ""
 msgid "Modify order details"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:113
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:116
 #, elixir-autogen, elixir-format
 msgid "Month"
 msgstr ""
@@ -1902,11 +1906,11 @@ msgstr ""
 msgid "My Billing Profiles"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:319
-#: lib/phoenix_kit_billing/web/currencies.html.heex:475
-#: lib/phoenix_kit_billing/web/order_form.html.heex:117
+#: lib/phoenix_kit_billing/web/currencies.html.heex:324
+#: lib/phoenix_kit_billing/web/currencies.html.heex:480
+#: lib/phoenix_kit_billing/web/order_form.html.heex:131
 #: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:32
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:214
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:217
 #, elixir-autogen, elixir-format
 msgid "Name"
 msgstr ""
@@ -1943,7 +1947,7 @@ msgstr ""
 msgid "No Subscription Types Created"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:666
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:769
 #, elixir-autogen, elixir-format
 msgid "No billing details"
 msgstr ""
@@ -1954,7 +1958,7 @@ msgstr ""
 msgid "No billing information"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.html.heex:80
+#: lib/phoenix_kit_billing/web/order_form.html.heex:94
 #, elixir-autogen, elixir-format
 msgid "No billing profile found"
 msgstr ""
@@ -1969,14 +1973,14 @@ msgstr ""
 msgid "No billing profiles yet"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:220
+#: lib/phoenix_kit_billing/web/subscription_form.ex:224
 #, elixir-autogen, elixir-format
 msgid "No changes to save"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:602
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:705
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:300
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:252
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:293
 #, elixir-autogen, elixir-format
 msgid "No customer linked"
 msgstr ""
@@ -1998,8 +2002,8 @@ msgstr ""
 msgid "No orders found"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:280
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:307
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:321
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:322
 #, elixir-autogen, elixir-format
 msgid "No payment method"
 msgstr ""
@@ -2009,7 +2013,7 @@ msgstr ""
 msgid "No subscription type"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:121
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:162
 #, elixir-autogen, elixir-format
 msgid "No subscription type associated"
 msgstr ""
@@ -2024,7 +2028,7 @@ msgstr ""
 msgid "No transactions found"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:376
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:479
 #: lib/phoenix_kit_billing/web/user_orders.html.heex:60
 #, elixir-autogen, elixir-format
 msgid "No transactions recorded yet"
@@ -2045,14 +2049,14 @@ msgstr ""
 msgid "None configured"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:376
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:401
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:391
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:416
 #, elixir-autogen, elixir-format
 msgid "Not selected"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:138
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:154
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:179
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:195
 #, elixir-autogen, elixir-format
 msgid "Not set"
 msgstr ""
@@ -2062,31 +2066,31 @@ msgstr ""
 msgid "Not specified"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:520
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:623
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:659
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:189
-#: lib/phoenix_kit_billing/web/order_form.html.heex:224
+#: lib/phoenix_kit_billing/web/order_form.html.heex:240
 #: lib/phoenix_kit_billing/web/receipt_print.html.heex:753
 #, elixir-autogen, elixir-format
 msgid "Notes"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.html.heex:232
+#: lib/phoenix_kit_billing/web/order_form.html.heex:248
 #, elixir-autogen, elixir-format
 msgid "Notes visible to customer..."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:383
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:486
 #, elixir-autogen, elixir-format
 msgid "Number"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:183
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:186
 #, elixir-autogen, elixir-format
 msgid "Only active plans are shown to customers"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:295
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:310
 #, elixir-autogen, elixir-format
 msgid "Optional"
 msgstr ""
@@ -2096,7 +2100,7 @@ msgstr ""
 msgid "Options"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.html.heex:198
+#: lib/phoenix_kit_billing/web/order_form.html.heex:212
 #, elixir-autogen, elixir-format
 msgid "Order Settings"
 msgstr ""
@@ -2122,7 +2126,7 @@ msgid "Order marked as paid"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/order_detail.ex:63
-#: lib/phoenix_kit_billing/web/order_form.ex:150
+#: lib/phoenix_kit_billing/web/order_form.ex:187
 #, elixir-autogen, elixir-format
 msgid "Order not found"
 msgstr ""
@@ -2132,7 +2136,7 @@ msgstr ""
 msgid "Order number, customer..."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.ex:604
+#: lib/phoenix_kit_billing/web/order_form.ex:701
 #, elixir-autogen, elixir-format
 msgid "Order saved successfully"
 msgstr ""
@@ -2143,7 +2147,7 @@ msgid "Overdue"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:198
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:327
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:430
 #: lib/phoenix_kit_billing/web/invoices.html.heex:152
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:384
 #: lib/phoenix_kit_billing/web/orders.html.heex:158
@@ -2159,43 +2163,38 @@ msgid "Past Due"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/subscription_detail.html.heex:32
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:205
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:213
 #, elixir-autogen, elixir-format
 msgid "Pause"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:202
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:210
 #, elixir-autogen, elixir-format
 msgid "Pause this subscription? The customer will lose access."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/guest_invoice.ex:236
+#: lib/phoenix_kit_billing/web/guest_invoice.ex:247
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:77
 #, elixir-autogen, elixir-format
 msgid "Pay with %{provider}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.ex:198
+#: lib/phoenix_kit_billing/web/provider_settings.ex:213
 #, elixir-autogen, elixir-format
 msgid "PayPal disabled"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.ex:198
+#: lib/phoenix_kit_billing/web/provider_settings.ex:213
 #, elixir-autogen, elixir-format
 msgid "PayPal enabled"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.ex:217
+#: lib/phoenix_kit_billing/web/provider_settings.ex:231
 #, elixir-autogen, elixir-format
 msgid "PayPal settings saved"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:151
-#, elixir-autogen, elixir-format
-msgid "PayPal, Venmo, Cards"
-msgstr ""
-
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:718
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:821
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:638
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:360
 #: lib/phoenix_kit_billing/web/orders.html.heex:125
@@ -2205,43 +2204,43 @@ msgstr ""
 msgid "Payment"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:193
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:234
 #, elixir-autogen, elixir-format
 msgid "Payment Failed - Grace Period Active"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:492
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:595
 #, elixir-autogen, elixir-format
 msgid "Payment Information"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/credit_note_print.html.heex:456
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:867
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:970
 #: lib/phoenix_kit_billing/web/receipt_print.html.heex:588
 #: lib/phoenix_kit_billing/web/receipt_print.html.heex:640
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:260
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:294
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:416
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:301
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:309
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:432
 #, elixir-autogen, elixir-format
 msgid "Payment Method"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:495
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:598
 #, elixir-autogen, elixir-format
 msgid "Payment Terms"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:323
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:338
 #, elixir-autogen, elixir-format
 msgid "Payment method is optional for manually created subscriptions"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:243
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:253
 #, elixir-autogen, elixir-format
 msgid "Payment overdue — renewal will be retried automatically"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:886
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:989
 #, elixir-autogen, elixir-format
 msgid "Payment reference, notes..."
 msgstr ""
@@ -2251,7 +2250,7 @@ msgstr ""
 msgid "Payments"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:309
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:412
 #, elixir-autogen, elixir-format
 msgid "Payments & Transactions"
 msgstr ""
@@ -2261,14 +2260,14 @@ msgstr ""
 msgid "Period"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:143
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:262
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:184
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:272
 #, elixir-autogen, elixir-format
 msgid "Period End"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:133
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:252
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:174
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:262
 #, elixir-autogen, elixir-format
 msgid "Period Start"
 msgstr ""
@@ -2304,23 +2303,23 @@ msgstr ""
 msgid "Please log in to view your billing profiles"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.ex:312
-#: lib/phoenix_kit_billing/web/subscription_form.ex:248
+#: lib/phoenix_kit_billing/web/order_form.ex:350
+#: lib/phoenix_kit_billing/web/subscription_form.ex:256
 #, elixir-autogen, elixir-format
 msgid "Please select a customer"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:270
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:390
 #, elixir-autogen, elixir-format
 msgid "Please select a different subscription type"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:251
+#: lib/phoenix_kit_billing/web/subscription_form.ex:259
 #, elixir-autogen, elixir-format
 msgid "Please select a subscription type"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/billing_profile_form.ex:215
+#: lib/phoenix_kit_billing/web/billing_profile_form.ex:232
 #, elixir-autogen, elixir-format
 msgid "Please select a user"
 msgstr ""
@@ -2330,7 +2329,7 @@ msgstr ""
 msgid "Postal Code"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:211
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:214
 #, elixir-autogen, elixir-format
 msgid "Preview"
 msgstr ""
@@ -2378,80 +2377,80 @@ msgstr ""
 msgid "Profile not found"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:272
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:313
 #, elixir-autogen, elixir-format
 msgid "Provider:"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:78
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:81
 #, elixir-autogen, elixir-format
 msgid "Publishable Key"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:175
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:241
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:344
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:485
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:109
-#: lib/phoenix_kit_billing/web/order_form.html.heex:119
+#: lib/phoenix_kit_billing/web/order_form.html.heex:133
 #: lib/phoenix_kit_billing/web/receipt_print.html.heex:656
 #, elixir-autogen, elixir-format
 msgid "Qty"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:289
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:330
 #, elixir-autogen, elixir-format
 msgid "Quick Info"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.ex:230
+#: lib/phoenix_kit_billing/web/provider_settings.ex:245
 #, elixir-autogen, elixir-format
 msgid "Razorpay disabled"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.ex:230
+#: lib/phoenix_kit_billing/web/provider_settings.ex:245
 #, elixir-autogen, elixir-format
 msgid "Razorpay enabled"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.ex:248
+#: lib/phoenix_kit_billing/web/provider_settings.ex:256
 #, elixir-autogen, elixir-format
 msgid "Razorpay settings saved"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:937
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1040
 #, elixir-autogen, elixir-format
 msgid "Reason"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:943
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1046
 #, elixir-autogen, elixir-format
 msgid "Reason for refund (required)"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:535
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:747
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:638
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:850
 #, elixir-autogen, elixir-format
 msgid "Receipt Generated"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:758
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:861
 #, elixir-autogen, elixir-format
 msgid "Receipt Sent"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:45
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:840
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:894
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:943
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:997
 #, elixir-autogen, elixir-format
 msgid "Record Payment"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:842
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:945
 #, elixir-autogen, elixir-format
 msgid "Recording payment for invoice %{number}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:769
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:872
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:636
 #: lib/phoenix_kit_billing/web/user_orders.html.heex:78
 #, elixir-autogen, elixir-format
@@ -2459,12 +2458,12 @@ msgid "Refund"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/credit_note_print.html.heex:444
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:917
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1020
 #, elixir-autogen, elixir-format
 msgid "Refund Amount"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:951
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1054
 #, elixir-autogen, elixir-format
 msgid "Refund Method"
 msgstr ""
@@ -2480,7 +2479,7 @@ msgid "Refunds"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/components/print_document.ex:171
-#: lib/phoenix_kit_billing/web/settings.html.heex:149
+#: lib/phoenix_kit_billing/web/settings.html.heex:150
 #, elixir-autogen, elixir-format
 msgid "Reg. No:"
 msgstr ""
@@ -2502,93 +2501,93 @@ msgstr ""
 msgid "Registration Number"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:553
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:656
 #, elixir-autogen, elixir-format
 msgid "Related Order"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:343
+#: lib/phoenix_kit_billing/web/settings.html.heex:344
 #, elixir-autogen, elixir-format
 msgid "Related Settings"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:352
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:455
 #, elixir-autogen, elixir-format
 msgid "Remaining"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:850
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:953
 #, elixir-autogen, elixir-format
 msgid "Remaining:"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:202
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:243
 #, elixir-autogen, elixir-format
 msgid "Renewal attempts:"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:38
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1104
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1131
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1207
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1234
 #, elixir-autogen, elixir-format
 msgid "Resend Invoice"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1109
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1212
 #, elixir-autogen, elixir-format
 msgid "Resend invoice to customer's email address"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/subscription_detail.html.heex:28
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:52
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:221
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:57
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:231
 #, elixir-autogen, elixir-format
 msgid "Resume"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:513
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:616
 #, elixir-autogen, elixir-format
 msgid "SWIFT/BIC:"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/invoice_print.ex:111
-#: lib/phoenix_kit_billing/web/settings.html.heex:230
+#: lib/phoenix_kit_billing/web/settings.html.heex:231
 #, elixir-autogen, elixir-format
 msgid "SWIFT:"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:173
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:200
 #, elixir-autogen, elixir-format
 msgid "Sandbox (Test)"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:346
-#: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:219
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:361
+#: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:238
 #, elixir-autogen, elixir-format
 msgid "Save Changes"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:484
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:582
 #, elixir-autogen, elixir-format
 msgid "Save EveryPay"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:112
+#: lib/phoenix_kit_billing/web/settings.html.heex:113
 #, elixir-autogen, elixir-format
 msgid "Save General Settings"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:256
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:297
 #, elixir-autogen, elixir-format
 msgid "Save PayPal"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:365
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:423
 #, elixir-autogen, elixir-format
 msgid "Save Razorpay"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:135
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:152
 #, elixir-autogen, elixir-format
 msgid "Save Stripe"
 msgstr ""
@@ -2603,22 +2602,22 @@ msgstr ""
 msgid "Search by email..."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:60
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:63
 #, elixir-autogen, elixir-format
 msgid "Secret Key"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:461
+#: lib/phoenix_kit_billing/web/currencies.html.heex:466
 #, elixir-autogen, elixir-format
 msgid "Select All"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.html.heex:23
+#: lib/phoenix_kit_billing/web/order_form.html.heex:37
 #, elixir-autogen, elixir-format
 msgid "Select Customer"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:347
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:388
 #, elixir-autogen, elixir-format
 msgid "Select New Subscription Type"
 msgstr ""
@@ -2628,15 +2627,18 @@ msgstr ""
 msgid "Select User *"
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/currency_select.ex:29
+#: lib/phoenix_kit_billing/web/subscription_type_form.ex:320
+#, elixir-autogen
 msgid "Select a currency..."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.html.heex:31
+#: lib/phoenix_kit_billing/web/order_form.html.heex:45
 #, elixir-autogen, elixir-format
 msgid "Select a customer..."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:300
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:315
 #, elixir-autogen, elixir-format
 msgid "Select a saved payment method"
 msgstr ""
@@ -2656,41 +2658,41 @@ msgstr ""
 msgid "Select country..."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1246
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1349
 #, elixir-autogen, elixir-format
 msgid "Send Confirmation"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:38
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1104
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1131
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1207
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1234
 #, elixir-autogen, elixir-format
 msgid "Send Invoice"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:134
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1144
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1167
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1247
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1270
 #, elixir-autogen, elixir-format
 msgid "Send Receipt"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1182
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1285
 #, elixir-autogen, elixir-format
 msgid "Send credit note (refund document) to customer's email address"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1108
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1211
 #, elixir-autogen, elixir-format
 msgid "Send invoice to customer's email address"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1220
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1323
 #, elixir-autogen, elixir-format
 msgid "Send payment confirmation to customer's email address"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1146
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1249
 #, elixir-autogen, elixir-format
 msgid "Send payment receipt to customer's email address"
 msgstr ""
@@ -2700,18 +2702,18 @@ msgstr ""
 msgid "Sent"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:63
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:81
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:99
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:184
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:202
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:220
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:293
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:311
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:329
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:412
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:430
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:448
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:66
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:84
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:102
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:211
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:229
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:247
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:337
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:355
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:373
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:473
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:491
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:509
 #, elixir-autogen, elixir-format
 msgid "Set"
 msgstr ""
@@ -2721,17 +2723,17 @@ msgstr ""
 msgid "Set as default profile"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:536
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:634
 #, elixir-autogen, elixir-format
 msgid "Set the Callback URL in E-shop settings to the URL above"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:494
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:592
 #, elixir-autogen, elixir-format
 msgid "Setup Instructions"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:124
+#: lib/phoenix_kit_billing/web/settings.html.heex:125
 #, elixir-autogen, elixir-format
 msgid "Shown on invoices and receipts"
 msgstr ""
@@ -2746,8 +2748,8 @@ msgstr ""
 msgid "Slug:"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:415
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:171
+#: lib/phoenix_kit_billing/web/currencies.html.heex:420
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:174
 #, elixir-autogen, elixir-format
 msgid "Sort Order"
 msgstr ""
@@ -2762,7 +2764,7 @@ msgstr ""
 msgid "Start with trial period"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:303
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:344
 #, elixir-autogen, elixir-format
 msgid "Started"
 msgstr ""
@@ -2772,7 +2774,7 @@ msgstr ""
 msgid "State / Region"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:188
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:196
 #, elixir-autogen, elixir-format
 msgid "Status & Period"
 msgstr ""
@@ -2782,17 +2784,17 @@ msgstr ""
 msgid "Street address"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.ex:167
+#: lib/phoenix_kit_billing/web/provider_settings.ex:189
 #, elixir-autogen, elixir-format
 msgid "Stripe disabled"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.ex:167
+#: lib/phoenix_kit_billing/web/provider_settings.ex:189
 #, elixir-autogen, elixir-format
 msgid "Stripe enabled"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.ex:185
+#: lib/phoenix_kit_billing/web/provider_settings.ex:200
 #, elixir-autogen, elixir-format
 msgid "Stripe settings saved"
 msgstr ""
@@ -2809,42 +2811,44 @@ msgid "Subscription #%{uuid}"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/subscription_form.html.heex:116
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:384
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:399
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:196
 #, elixir-autogen, elixir-format
 msgid "Subscription Type"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:80
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:121
 #, elixir-autogen, elixir-format
 msgid "Subscription Type Details"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:164
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:244
 #, elixir-autogen, elixir-format
 msgid "Subscription cancelled immediately"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:275
+#: lib/phoenix_kit_billing/web/subscription_form.ex:286
 #, elixir-autogen, elixir-format
 msgid "Subscription created successfully"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:41
-#: lib/phoenix_kit_billing/web/subscription_form.ex:80
-#: lib/phoenix_kit_billing/web/subscriptions.ex:212
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:43
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:205
+#: lib/phoenix_kit_billing/web/subscription_form.ex:82
+#: lib/phoenix_kit_billing/web/subscription_form.ex:587
+#: lib/phoenix_kit_billing/web/subscriptions.ex:224
 #, elixir-autogen, elixir-format
 msgid "Subscription not found"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:226
-#: lib/phoenix_kit_billing/web/subscription_form.ex:308
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:336
+#: lib/phoenix_kit_billing/web/subscription_form.ex:337
 #, elixir-autogen, elixir-format
 msgid "Subscription paused"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:206
-#: lib/phoenix_kit_billing/web/subscription_form.ex:331
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:320
+#: lib/phoenix_kit_billing/web/subscription_form.ex:358
 #, elixir-autogen, elixir-format
 msgid "Subscription resumed"
 msgstr ""
@@ -2854,12 +2858,12 @@ msgstr ""
 msgid "Subscription type activated"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:256
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:375
 #, elixir-autogen, elixir-format
 msgid "Subscription type changed successfully"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.ex:158
+#: lib/phoenix_kit_billing/web/subscription_type_form.ex:186
 #, elixir-autogen, elixir-format
 msgid "Subscription type created successfully"
 msgstr ""
@@ -2869,36 +2873,36 @@ msgstr ""
 msgid "Subscription type deactivated"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_types.ex:166
+#: lib/phoenix_kit_billing/web/subscription_types.ex:165
 #, elixir-autogen, elixir-format
 msgid "Subscription type deleted"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.ex:77
-#: lib/phoenix_kit_billing/web/subscription_types.ex:81
-#: lib/phoenix_kit_billing/web/subscription_types.ex:145
-#: lib/phoenix_kit_billing/web/subscription_types.ex:189
+#: lib/phoenix_kit_billing/web/subscription_type_form.ex:81
+#: lib/phoenix_kit_billing/web/subscription_types.ex:82
+#: lib/phoenix_kit_billing/web/subscription_types.ex:144
+#: lib/phoenix_kit_billing/web/subscription_types.ex:186
 #, elixir-autogen, elixir-format
 msgid "Subscription type not found"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.ex:159
+#: lib/phoenix_kit_billing/web/subscription_type_form.ex:187
 #, elixir-autogen, elixir-format
 msgid "Subscription type updated successfully"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:462
+#: lib/phoenix_kit_billing/web/subscription_form.ex:538
 #, elixir-autogen, elixir-format
 msgid "Subscription updated successfully"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:356
-#: lib/phoenix_kit_billing/web/subscriptions.ex:201
+#: lib/phoenix_kit_billing/web/subscription_form.ex:383
+#: lib/phoenix_kit_billing/web/subscriptions.ex:207
 #, elixir-autogen, elixir-format
 msgid "Subscription will be cancelled at period end"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:186
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:263
 #, elixir-autogen, elixir-format
 msgid "Subscription will cancel at period end"
 msgstr ""
@@ -2908,41 +2912,41 @@ msgstr ""
 msgid "Subscriptions will appear here when customers subscribe to plans"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:270
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:373
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:135
 #, elixir-autogen, elixir-format
 msgid "Subtotal"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:98
+#: lib/phoenix_kit_billing/web/settings.html.heex:99
 #, elixir-autogen, elixir-format
 msgid "Suggested rate for selected country:"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:367
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:382
 #, elixir-autogen, elixir-format
 msgid "Summary"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/currencies.html.heex:144
-#: lib/phoenix_kit_billing/web/currencies.html.heex:338
-#: lib/phoenix_kit_billing/web/currencies.html.heex:476
+#: lib/phoenix_kit_billing/web/currencies.html.heex:343
+#: lib/phoenix_kit_billing/web/currencies.html.heex:481
 #, elixir-autogen, elixir-format
 msgid "Symbol"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:278
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:381
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:143
 #, elixir-autogen, elixir-format
 msgid "Tax"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:402
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:463
 #, elixir-autogen, elixir-format
 msgid "Test (Demo)"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:276
+#: lib/phoenix_kit_billing/web/currencies.html.heex:281
 #, elixir-autogen, elixir-format
 msgid "The default currency is used for all new orders. Exchange rates are how many units of a currency one unit of the default currency buys; setting a currency as default renormalizes all rates so its own reads 1.0. Enable only the currencies you plan to accept for billing."
 msgstr ""
@@ -2952,7 +2956,7 @@ msgstr ""
 msgid "The base currency's rate must be 1.0 — current value %{rate}. Use “Set as default” on it to renormalize."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.html.heex:82
+#: lib/phoenix_kit_billing/web/order_form.html.heex:96
 #, elixir-autogen, elixir-format
 msgid "This customer has no billing profile. A billing profile is required to create an order."
 msgstr ""
@@ -2962,12 +2966,12 @@ msgstr ""
 msgid "This profile will be used by default for new orders"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:218
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:259
 #, elixir-autogen, elixir-format
 msgid "This subscription will cancel at the end of the current billing period."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:674
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:777
 #, elixir-autogen, elixir-format
 msgid "Timeline"
 msgstr ""
@@ -2989,33 +2993,33 @@ msgstr ""
 msgid "Transactions will appear here when payments or refunds are recorded"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:98
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:100
 #, elixir-autogen, elixir-format
 msgid "Trial Days"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:175
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:216
 #, elixir-autogen, elixir-format
 msgid "Trial End"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:162
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:408
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:203
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:424
 #, elixir-autogen, elixir-format
 msgid "Trial Period"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:165
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:206
 #, elixir-autogen, elixir-format
 msgid "Trial Start"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:164
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:166
 #, elixir-autogen, elixir-format
 msgid "Trial days"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:450
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:467
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:35
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:123
 #, elixir-autogen, elixir-format
@@ -3034,7 +3038,7 @@ msgid "Try adjusting your filters or search terms"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/billing_profiles.html.heex:128
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:384
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:487
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:623
 #: lib/phoenix_kit_billing/web/transactions.html.heex:50
 #: lib/phoenix_kit_billing/web/transactions.html.heex:121
@@ -3048,36 +3052,36 @@ msgstr ""
 msgid "URL-friendly unique identifier"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:324
+#: lib/phoenix_kit_billing/web/currencies.html.heex:329
 #, elixir-autogen, elixir-format
 msgid "US Dollar"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:242
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:345
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:486
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:110
-#: lib/phoenix_kit_billing/web/order_form.html.heex:120
+#: lib/phoenix_kit_billing/web/order_form.html.heex:134
 #: lib/phoenix_kit_billing/web/receipt_print.html.heex:657
 #, elixir-autogen, elixir-format
 msgid "Unit Price"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:809
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:912
 #, elixir-autogen, elixir-format
 msgid "Unknown Event"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:155
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:158
 #, elixir-autogen, elixir-format
 msgid "Unlimited users\nPriority support\nAdvanced analytics\nCustom integrations"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:434
+#: lib/phoenix_kit_billing/web/currencies.html.heex:439
 #, elixir-autogen, elixir-format
 msgid "Update"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.html.heex:262
+#: lib/phoenix_kit_billing/web/order_form.html.heex:278
 #, elixir-autogen, elixir-format
 msgid "Update Order"
 msgstr ""
@@ -3087,17 +3091,17 @@ msgstr ""
 msgid "Update Profile"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:201
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:204
 #, elixir-autogen, elixir-format
 msgid "Update Subscription Type"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:187
+#: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:206
 #, elixir-autogen, elixir-format
 msgid "Update your billing information"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:537
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:635
 #, elixir-autogen, elixir-format
 msgid "Use Test mode against the demo gateway first"
 msgstr ""
@@ -3124,9 +3128,9 @@ msgstr ""
 #: lib/phoenix_kit_billing/web/billing_profiles.html.heex:159
 #: lib/phoenix_kit_billing/web/components/print_document.ex:174
 #: lib/phoenix_kit_billing/web/components/print_document.ex:200
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:644
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:747
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:324
-#: lib/phoenix_kit_billing/web/settings.html.heex:184
+#: lib/phoenix_kit_billing/web/settings.html.heex:185
 #: lib/phoenix_kit_billing/web/user_billing_profiles.ex:169
 #, elixir-autogen, elixir-format
 msgid "VAT:"
@@ -3142,9 +3146,9 @@ msgstr ""
 msgid "View Orders"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:589
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:692
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:295
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:247
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:288
 #, elixir-autogen, elixir-format
 msgid "View Profile"
 msgstr ""
@@ -3155,42 +3159,42 @@ msgid "View Receipt"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:108
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1090
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1193
 #, elixir-autogen, elixir-format
 msgid "Void"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:164
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:801
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:904
 #: lib/phoenix_kit_billing/web/invoices.html.heex:153
 #, elixir-autogen, elixir-format
 msgid "Voided"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:217
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:244
 #, elixir-autogen, elixir-format
 msgid "Webhook ID"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:96
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:326
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:99
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:370
 #, elixir-autogen, elixir-format
 msgid "Webhook Secret"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:114
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:235
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:344
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:117
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:262
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:388
 #, elixir-autogen, elixir-format
 msgid "Webhook URL"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:112
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:115
 #, elixir-autogen, elixir-format
 msgid "Week"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:114
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:117
 #, elixir-autogen, elixir-format
 msgid "Year"
 msgstr ""
@@ -3201,7 +3205,7 @@ msgstr ""
 msgid "Yes"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:131
+#: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:134
 #, elixir-autogen, elixir-format
 msgid "e.g. 3 months = interval \"month\", count 3"
 msgstr ""
@@ -3231,111 +3235,111 @@ msgstr ""
 msgid "must be a valid email address"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.ex:165
+#: lib/phoenix_kit_billing/web/subscription_type_form.ex:193
 #, elixir-autogen, elixir-format
 msgid "per %{count} days"
 msgid_plural "per %{count} days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.ex:175
+#: lib/phoenix_kit_billing/web/subscription_type_form.ex:203
 #, elixir-autogen, elixir-format
 msgid "per %{count} months"
 msgid_plural "per %{count} months"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.ex:170
+#: lib/phoenix_kit_billing/web/subscription_type_form.ex:198
 #, elixir-autogen, elixir-format
 msgid "per %{count} weeks"
 msgid_plural "per %{count} weeks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.ex:180
+#: lib/phoenix_kit_billing/web/subscription_type_form.ex:208
 #, elixir-autogen, elixir-format
 msgid "per %{count} years"
 msgid_plural "per %{count} years"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.ex:162
+#: lib/phoenix_kit_billing/web/subscription_type_form.ex:190
 #, elixir-autogen, elixir-format
 msgid "per day"
 msgid_plural "per day"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.ex:172
+#: lib/phoenix_kit_billing/web/subscription_type_form.ex:200
 #, elixir-autogen, elixir-format
 msgid "per month"
 msgid_plural "per month"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.ex:167
+#: lib/phoenix_kit_billing/web/subscription_type_form.ex:195
 #, elixir-autogen, elixir-format
 msgid "per week"
 msgid_plural "per week"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.ex:177
+#: lib/phoenix_kit_billing/web/subscription_type_form.ex:205
 #, elixir-autogen, elixir-format
 msgid "per year"
 msgid_plural "per year"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:46
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:88
 #, elixir-autogen, elixir-format
 msgid "Daily"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:47
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:89
 #, elixir-autogen, elixir-format
 msgid "Every %{count} days"
 msgid_plural "Every %{count} days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:41
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:83
 #, elixir-autogen, elixir-format
 msgid "Every %{count} months"
 msgid_plural "Every %{count} months"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:45
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:87
 #, elixir-autogen, elixir-format
 msgid "Every %{count} weeks"
 msgid_plural "Every %{count} weeks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:43
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:85
 #, elixir-autogen, elixir-format
 msgid "Every %{count} years"
 msgid_plural "Every %{count} years"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:40
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:82
 #, elixir-autogen, elixir-format
 msgid "Monthly"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:44
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:86
 #, elixir-autogen, elixir-format
 msgid "Weekly"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:42
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:84
 #, elixir-autogen, elixir-format
 msgid "Yearly"
 msgstr ""
 
-#: lib/phoenix_kit_billing.ex:295
+#: lib/phoenix_kit_billing.ex:298
 #, elixir-autogen, elixir-format
 msgid "Orders, invoices, billing profiles and multi-currency support"
 msgstr ""
@@ -3430,22 +3434,22 @@ msgstr ""
 msgid "Payment Received - {{confirmation_number}} - {{company_name}}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:407
+#: lib/phoenix_kit_billing/web/currencies.html.heex:412
 #, elixir-autogen, elixir-format
 msgid "Applies to prices converted into this currency and to cart snapshots — never to the base currency."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.ex:224
+#: lib/phoenix_kit_billing/web/currencies.ex:229
 #, elixir-autogen, elixir-format
 msgid "Charm .90 — nearest X.90"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.ex:223
+#: lib/phoenix_kit_billing/web/currencies.ex:228
 #, elixir-autogen, elixir-format
 msgid "Charm .99 — round down to X.99"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.ex:222
+#: lib/phoenix_kit_billing/web/currencies.ex:227
 #, elixir-autogen, elixir-format
 msgid "Exact — no psychological rounding"
 msgstr ""
@@ -3456,12 +3460,12 @@ msgstr ""
 msgid "Rounding"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.html.heex:387
+#: lib/phoenix_kit_billing/web/currencies.html.heex:392
 #, elixir-autogen, elixir-format
 msgid "Rounding rule"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.ex:225
+#: lib/phoenix_kit_billing/web/currencies.ex:230
 #, elixir-autogen, elixir-format
 msgid "Whole units — no minor units"
 msgstr ""
@@ -3481,7 +3485,7 @@ msgstr ""
 msgid "out of date"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:598
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:701
 #, elixir-autogen, elixir-format
 msgid "Guest payer — no account"
 msgstr ""
@@ -3496,22 +3500,22 @@ msgstr ""
 msgid "New billing profile"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.ex:135
+#: lib/phoenix_kit_billing/web/order_form.ex:171
 #, elixir-autogen, elixir-format
 msgid "New order"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:51
+#: lib/phoenix_kit_billing/web/subscription_form.ex:53
 #, elixir-autogen, elixir-format
 msgid "New subscription"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_type_form.ex:95
+#: lib/phoenix_kit_billing/web/subscription_type_form.ex:106
 #, elixir-autogen, elixir-format
 msgid "New subscription type"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.ex:29
+#: lib/phoenix_kit_billing/web/provider_settings.ex:43
 #, elixir-autogen, elixir-format
 msgid "Providers"
 msgstr ""
@@ -3859,8 +3863,8 @@ msgid "Amount Received"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/components/print_document.ex:125
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1273
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1297
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1376
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1400
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:429
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:473
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:515
@@ -3921,7 +3925,7 @@ msgstr ""
 msgid "Date:"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.ex:342
+#: lib/phoenix_kit_billing/web/settings.ex:412
 #, elixir-autogen, elixir-format
 msgid "Document settings saved"
 msgstr ""
@@ -3931,7 +3935,7 @@ msgstr ""
 msgid "Due Date:"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:300
+#: lib/phoenix_kit_billing/web/settings.html.heex:301
 #, elixir-autogen, elixir-format
 msgid "Footer Text"
 msgstr ""
@@ -3995,13 +3999,13 @@ msgstr ""
 msgid "Last Payment Date"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:264
-#: lib/phoenix_kit_billing/web/settings.html.heex:269
+#: lib/phoenix_kit_billing/web/settings.html.heex:265
+#: lib/phoenix_kit_billing/web/settings.html.heex:270
 #, elixir-autogen, elixir-format
 msgid "Logo"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:253
+#: lib/phoenix_kit_billing/web/settings.html.heex:254
 #, elixir-autogen, elixir-format
 msgid "On invoices, receipts, credit notes and payment confirmations, and in billing emails"
 msgstr ""
@@ -4143,7 +4147,7 @@ msgstr ""
 msgid "Print Receipt"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:251
+#: lib/phoenix_kit_billing/web/settings.html.heex:252
 #, elixir-autogen, elixir-format
 msgid "Printed Documents"
 msgstr ""
@@ -4234,22 +4238,22 @@ msgstr ""
 msgid "Remaining Balance"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:278
+#: lib/phoenix_kit_billing/web/settings.html.heex:279
 #, elixir-autogen, elixir-format
 msgid "Remove"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:319
+#: lib/phoenix_kit_billing/web/settings.html.heex:320
 #, elixir-autogen, elixir-format
 msgid "Save Document Settings"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:288
+#: lib/phoenix_kit_billing/web/settings.html.heex:289
 #, elixir-autogen, elixir-format
 msgid "Select Image"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:334
+#: lib/phoenix_kit_billing/web/settings.html.heex:335
 #, elixir-autogen, elixir-format
 msgid "Select Logo"
 msgstr ""
@@ -4321,27 +4325,27 @@ msgstr ""
 msgid "Transaction Number"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:498
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:504
 #: lib/phoenix_kit_billing/web/payment_confirmation_print.ex:61
 #, elixir-autogen, elixir-format
 msgid "Transaction is not a payment"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/credit_note_print.ex:65
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:450
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:456
 #, elixir-autogen, elixir-format
 msgid "Transaction is not a refund"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/credit_note_print.ex:72
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:447
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:495
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:453
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:501
 #: lib/phoenix_kit_billing/web/payment_confirmation_print.ex:68
 #, elixir-autogen, elixir-format
 msgid "Transaction not found"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:292
+#: lib/phoenix_kit_billing/web/settings.html.heex:293
 #, elixir-autogen, elixir-format
 msgid "Use a version that reads on white. Without one, the project logo is used, then the company name."
 msgstr ""
@@ -4508,39 +4512,39 @@ msgctxt "receipt status"
 msgid "Refunded"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.html.heex:310
+#: lib/phoenix_kit_billing/web/settings.html.heex:311
 #, elixir-autogen, elixir-format
 msgid "A few lines about the company: what it does, how to reach it, what the prices include. Printed as written, the same in every language, up to %{max} characters."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.ex:348
+#: lib/phoenix_kit_billing/web/settings.ex:418
 #, elixir-autogen, elixir-format
 msgid "Document settings could not be saved"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.ex:327
+#: lib/phoenix_kit_billing/web/settings.ex:397
 #, elixir-autogen, elixir-format
 msgid "The footer text is too long: at most %{max} characters."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1030
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1133
 #, elixir-autogen, elixir-format
 msgid "Void Invoice"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1032
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1135
 #, elixir-autogen, elixir-format
 msgid "Void invoice %{number}? This cannot be undone."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1054
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1157
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:416
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:502
 #, elixir-autogen, elixir-format
 msgid "Reason (optional)"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1061
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1164
 #, elixir-autogen, elixir-format
 msgid "Why is this invoice being voided?"
 msgstr ""
@@ -4572,7 +4576,7 @@ msgstr ""
 msgid "Voided on %{date}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:260
+#: lib/phoenix_kit_billing/errors.ex:281
 #, elixir-autogen, elixir-format
 msgid "This order has invoices and cannot be deleted."
 msgstr ""
@@ -4582,12 +4586,12 @@ msgstr ""
 msgid "Payment received after void — refund it at the payment provider"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:186
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:187
 #, elixir-autogen, elixir-format
 msgid "amount not reported by the provider — check the charge (invoice balance: %{amount} %{currency})"
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:214
+#: lib/phoenix_kit_billing/errors.ex:235
 #, elixir-autogen, elixir-format
 msgid "This invoice has not been voided."
 msgstr ""
@@ -4607,7 +4611,7 @@ msgstr ""
 msgid "By %{user}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:645
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:702
 #, elixir-autogen, elixir-format
 msgid "Failed to move the invoice to the trash: %{reason}"
 msgstr ""
@@ -4617,7 +4621,7 @@ msgstr ""
 msgid "Failed to move the order to the trash: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:676
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:733
 #, elixir-autogen, elixir-format
 msgid "Failed to restore the invoice: %{reason}"
 msgstr ""
@@ -4633,12 +4637,12 @@ msgstr ""
 msgid "In trash"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:636
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:693
 #, elixir-autogen, elixir-format
 msgid "Invoice moved to the trash"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:667
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:724
 #, elixir-autogen, elixir-format
 msgid "Invoice restored from the trash"
 msgstr ""
@@ -4653,7 +4657,7 @@ msgstr ""
 msgid "Orders you move to the trash are kept here until you restore them"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1262
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1365
 #, elixir-autogen, elixir-format
 msgid "Move invoice %{number} to the trash?"
 msgstr ""
@@ -4664,8 +4668,8 @@ msgid "Move order %{number} to the trash?"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:141
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1260
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1276
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1363
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1379
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:80
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:531
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:547
@@ -4678,7 +4682,7 @@ msgstr ""
 msgid "Moved to the trash"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1265
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1368
 #, elixir-autogen, elixir-format
 msgid "Nothing is deleted. The invoice number stays used and is never given to another invoice. Only a draft that was never sent can be moved to the trash; to cancel an issued invoice, void it instead."
 msgstr ""
@@ -4688,12 +4692,12 @@ msgstr ""
 msgid "Nothing is deleted. The order keeps its status and number and stays in the trash until you restore it."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:210
+#: lib/phoenix_kit_billing/errors.ex:231
 #, elixir-autogen, elixir-format
 msgid "Only a draft invoice that was never sent can be moved to the trash. Void an issued invoice instead."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:286
+#: lib/phoenix_kit_billing/errors.ex:310
 #, elixir-autogen, elixir-format
 msgid "Only a draft or cancelled order can be moved to the trash."
 msgstr ""
@@ -4709,8 +4713,8 @@ msgid "Order restored from the trash"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:22
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1289
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1300
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1392
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1403
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:22
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:560
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:571
@@ -4718,7 +4722,7 @@ msgstr ""
 msgid "Restore"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1291
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1394
 #, elixir-autogen, elixir-format
 msgid "Restore invoice %{number} from the trash?"
 msgstr ""
@@ -4739,32 +4743,32 @@ msgstr ""
 msgid "The trash is empty"
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:226
+#: lib/phoenix_kit_billing/errors.ex:247
 #, elixir-autogen, elixir-format
 msgid "This invoice is in the trash. Restore it to change it."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:223
+#: lib/phoenix_kit_billing/errors.ex:244
 #, elixir-autogen, elixir-format
 msgid "This invoice no longer matches its order. Void it and start the payment again."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:272
+#: lib/phoenix_kit_billing/errors.ex:293
 #, elixir-autogen, elixir-format
 msgid "This order has an invoice that is neither void nor in the trash."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:288
+#: lib/phoenix_kit_billing/errors.ex:312
 #, elixir-autogen, elixir-format
 msgid "This order is in the trash. Restore it to change it."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:140
+#: lib/phoenix_kit_billing/errors.ex:158
 #, elixir-autogen, elixir-format
 msgid "This record is already in the trash."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:256
+#: lib/phoenix_kit_billing/errors.ex:277
 #, elixir-autogen, elixir-format
 msgid "This record is not in the trash."
 msgstr ""
@@ -4789,108 +4793,108 @@ msgstr ""
 msgid "Trashed by"
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:263
+#: lib/phoenix_kit_billing/errors.ex:284
 #, elixir-autogen, elixir-format
 msgid "This order is cancelled and cannot take this invoice."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:295
+#: lib/phoenix_kit_billing/errors.ex:319
 #, elixir-autogen, elixir-format
 msgid "A receipt has already been generated."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:236
+#: lib/phoenix_kit_billing/errors.ex:257
 #, elixir-autogen, elixir-format
 msgid "A required reference is missing."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:304
+#: lib/phoenix_kit_billing/errors.ex:328
 #, elixir-autogen, elixir-format
 msgid "Additional action is required to complete the payment."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:292
+#: lib/phoenix_kit_billing/errors.ex:316
 #, elixir-autogen, elixir-format
 msgid "An error occurred while processing the payment."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:143
+#: lib/phoenix_kit_billing/errors.ex:161
 #, elixir-autogen, elixir-format
 msgid "Authentication with the payment provider failed."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:379
+#: lib/phoenix_kit_billing/web/subscription_form.ex:406
 #, elixir-autogen, elixir-format
 msgid "Cannot extend a subscription that has no current billing period."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:175
+#: lib/phoenix_kit_billing/errors.ex:196
 #, elixir-autogen, elixir-format
 msgid "Cannot proceed while there are active subscriptions."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:178
+#: lib/phoenix_kit_billing/errors.ex:199
 #, elixir-autogen, elixir-format
 msgid "Cannot proceed while there are existing subscriptions."
 msgstr ""
 
-#: lib/phoenix_kit_billing.ex:311
+#: lib/phoenix_kit_billing.ex:314
 #, elixir-autogen, elixir-format
 msgid "Create, edit and cancel orders and their transactions"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:130
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:131
 #, elixir-autogen, elixir-format
 msgid "Failed to create checkout session: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:166
+#: lib/phoenix_kit_billing/errors.ex:187
 #, elixir-autogen, elixir-format
 msgid "Failed to record the billing event."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:547
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:559
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:553
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:565
 #, elixir-autogen, elixir-format
 msgid "Failed to void invoice: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:199
+#: lib/phoenix_kit_billing/errors.ex:220
 #, elixir-autogen, elixir-format
 msgid "Invoice not found."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:536
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:542
 #, elixir-autogen, elixir-format
 msgid "Invoice voided"
 msgstr ""
 
-#: lib/phoenix_kit_billing.ex:316
+#: lib/phoenix_kit_billing.ex:319
 #, elixir-autogen, elixir-format
 msgid "Issue, edit and void invoices and credit notes"
 msgstr ""
 
-#: lib/phoenix_kit_billing.ex:325
+#: lib/phoenix_kit_billing.ex:328
 #, elixir-autogen, elixir-format
 msgid "Manage billing settings"
 msgstr ""
 
-#: lib/phoenix_kit_billing.ex:315
+#: lib/phoenix_kit_billing.ex:318
 #, elixir-autogen, elixir-format
 msgid "Manage invoices"
 msgstr ""
 
-#: lib/phoenix_kit_billing.ex:310
+#: lib/phoenix_kit_billing.ex:313
 #, elixir-autogen, elixir-format
 msgid "Manage orders"
 msgstr ""
 
-#: lib/phoenix_kit_billing.ex:320
+#: lib/phoenix_kit_billing.ex:323
 #, elixir-autogen, elixir-format
 msgid "Manage subscriptions"
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:237
+#: lib/phoenix_kit_billing/errors.ex:258
 #, elixir-autogen, elixir-format
 msgid "No charge identifier is available."
 msgstr ""
@@ -4900,47 +4904,47 @@ msgstr ""
 msgid "No invoices yet for this order"
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:238
+#: lib/phoenix_kit_billing/errors.ex:259
 #, elixir-autogen, elixir-format
 msgid "No payment method is available."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:240
+#: lib/phoenix_kit_billing/errors.ex:261
 #, elixir-autogen, elixir-format
 msgid "No plan is associated with this record."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:296
+#: lib/phoenix_kit_billing/errors.ex:320
 #, elixir-autogen, elixir-format
 msgid "No receipt has been generated yet."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:246
+#: lib/phoenix_kit_billing/errors.ex:267
 #, elixir-autogen, elixir-format
 msgid "No recipient email address is available."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:248
+#: lib/phoenix_kit_billing/errors.ex:269
 #, elixir-autogen, elixir-format
 msgid "No user is associated with this record."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:145
+#: lib/phoenix_kit_billing/errors.ex:163
 #, elixir-autogen, elixir-format
 msgid "Only draft records can be deleted."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:121
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:122
 #, elixir-autogen, elixir-format
 msgid "Payment provider %{provider} is not available"
 msgstr ""
 
-#: lib/phoenix_kit_billing.ex:327
+#: lib/phoenix_kit_billing.ex:330
 #, elixir-autogen, elixir-format
 msgid "Payment providers and their credentials, currencies and tax settings"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:67
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:68
 #, elixir-autogen, elixir-format
 msgid "Payment recorded successfully"
 msgstr ""
@@ -4950,267 +4954,267 @@ msgstr ""
 msgid "Please log in to view your orders"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:606
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:660
 #, elixir-autogen, elixir-format
 msgid "Receipt generated: %{number}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:306
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:307
 #, elixir-autogen, elixir-format
 msgid "Refund recorded successfully"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:258
+#: lib/phoenix_kit_billing/web/subscription_form.ex:269
 #, elixir-autogen, elixir-format
 msgid "Selected payment method is not available"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:398
+#: lib/phoenix_kit_billing/web/subscription_form.ex:426
 #, elixir-autogen, elixir-format
 msgid "Subscription extended by %{days} days"
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:314
+#: lib/phoenix_kit_billing/errors.ex:362
 #, elixir-autogen, elixir-format
 msgid "Subscription type not found."
 msgstr ""
 
-#: lib/phoenix_kit_billing.ex:321
+#: lib/phoenix_kit_billing.ex:324
 #, elixir-autogen, elixir-format
 msgid "Subscriptions and subscription types"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.ex:243
+#: lib/phoenix_kit_billing/web/settings.ex:263
 #, elixir-autogen, elixir-format
 msgid "Tax rate must be between 0 and 100"
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:167
+#: lib/phoenix_kit_billing/errors.ex:188
 #, elixir-autogen, elixir-format
 msgid "The amount exceeds the amount paid."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:172
+#: lib/phoenix_kit_billing/errors.ex:193
 #, elixir-autogen, elixir-format
 msgid "The amount exceeds the remaining balance."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:183
+#: lib/phoenix_kit_billing/errors.ex:204
 #, elixir-autogen, elixir-format
 msgid "The amount is invalid."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:146
+#: lib/phoenix_kit_billing/errors.ex:164
 #, elixir-autogen, elixir-format
 msgid "The card was declined."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:228
+#: lib/phoenix_kit_billing/errors.ex:249
 #, elixir-autogen, elixir-format
 msgid "The default item cannot be removed."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:185
+#: lib/phoenix_kit_billing/errors.ex:206
 #, elixir-autogen, elixir-format
 msgid "The format is invalid."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:290
+#: lib/phoenix_kit_billing/errors.ex:314
 #, elixir-autogen, elixir-format
 msgid "The payment method has expired."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:293
+#: lib/phoenix_kit_billing/errors.ex:317
 #, elixir-autogen, elixir-format
 msgid "The payment provider is not available."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:251
+#: lib/phoenix_kit_billing/errors.ex:272
 #, elixir-autogen, elixir-format
 msgid "The payment provider is not configured."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:190
+#: lib/phoenix_kit_billing/errors.ex:211
 #, elixir-autogen, elixir-format
 msgid "The payment provider returned an invalid response."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:294
+#: lib/phoenix_kit_billing/errors.ex:318
 #, elixir-autogen, elixir-format
 msgid "The payment provider was not found."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:301
+#: lib/phoenix_kit_billing/errors.ex:325
 #, elixir-autogen, elixir-format
 msgid "The request to the payment provider failed."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:252
+#: lib/phoenix_kit_billing/errors.ex:273
 #, elixir-autogen, elixir-format
 msgid "The requested record was not found."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:186
+#: lib/phoenix_kit_billing/errors.ex:207
 #, elixir-autogen, elixir-format
 msgid "The response was not valid JSON."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:317
+#: lib/phoenix_kit_billing/errors.ex:372
 #, elixir-autogen, elixir-format
 msgid "The webhook event type is not recognized."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:187
+#: lib/phoenix_kit_billing/errors.ex:208
 #, elixir-autogen, elixir-format
 msgid "The webhook payload is invalid."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:245
+#: lib/phoenix_kit_billing/errors.ex:266
 #, elixir-autogen, elixir-format
 msgid "The webhook request body is missing."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:306
+#: lib/phoenix_kit_billing/errors.ex:330
 #, elixir-autogen, elixir-format
 msgid "The webhook signature does not match."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:247
+#: lib/phoenix_kit_billing/errors.ex:268
 #, elixir-autogen, elixir-format
 msgid "The webhook signature header is missing."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:192
+#: lib/phoenix_kit_billing/errors.ex:213
 #, elixir-autogen, elixir-format
 msgid "The webhook signature is invalid."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:193
+#: lib/phoenix_kit_billing/errors.ex:214
 #, elixir-autogen, elixir-format
 msgid "The webhook timestamp is invalid."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:315
+#: lib/phoenix_kit_billing/errors.ex:370
 #, elixir-autogen, elixir-format
 msgid "The webhook timestamp is too old."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:239
+#: lib/phoenix_kit_billing/errors.ex:260
 #, elixir-autogen, elixir-format
 msgid "There are no payments to process."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:157
+#: lib/phoenix_kit_billing/errors.ex:175
 #, elixir-autogen, elixir-format
 msgid "This currency is in use and cannot be removed."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:234
+#: lib/phoenix_kit_billing/errors.ex:255
 #, elixir-autogen, elixir-format
 msgid "This event exceeded the maximum number of retries."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:165
+#: lib/phoenix_kit_billing/errors.ex:186
 #, elixir-autogen, elixir-format
 msgid "This event has already been processed."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:134
+#: lib/phoenix_kit_billing/errors.ex:152
 #, elixir-autogen, elixir-format
 msgid "This has already been paid."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:198
+#: lib/phoenix_kit_billing/errors.ex:219
 #, elixir-autogen, elixir-format
 msgid "This invoice can no longer be edited."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:203
+#: lib/phoenix_kit_billing/errors.ex:224
 #, elixir-autogen, elixir-format
 msgid "This invoice cannot be paid in its current state."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:206
+#: lib/phoenix_kit_billing/errors.ex:227
 #, elixir-autogen, elixir-format
 msgid "This invoice cannot be sent in its current state."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:217
+#: lib/phoenix_kit_billing/errors.ex:238
 #, elixir-autogen, elixir-format
 msgid "This invoice cannot be voided in its current state."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:200
+#: lib/phoenix_kit_billing/errors.ex:221
 #, elixir-autogen, elixir-format
 msgid "This invoice has not been paid."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:255
+#: lib/phoenix_kit_billing/errors.ex:276
 #, elixir-autogen, elixir-format
 msgid "This operation is not supported."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:277
+#: lib/phoenix_kit_billing/errors.ex:301
 #, elixir-autogen, elixir-format
 msgid "This order can no longer be edited."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:275
+#: lib/phoenix_kit_billing/errors.ex:296
 #, elixir-autogen, elixir-format
 msgid "This order cannot be cancelled in its current state."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:279
+#: lib/phoenix_kit_billing/errors.ex:303
 #, elixir-autogen, elixir-format
 msgid "This order cannot be paid in its current state."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:280
+#: lib/phoenix_kit_billing/errors.ex:304
 #, elixir-autogen, elixir-format
 msgid "This order cannot be refunded."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:135
+#: lib/phoenix_kit_billing/errors.ex:153
 #, elixir-autogen, elixir-format
 msgid "This payment has already been refunded."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:291
+#: lib/phoenix_kit_billing/errors.ex:315
 #, elixir-autogen, elixir-format
 msgid "This payment method cannot be used."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:299
+#: lib/phoenix_kit_billing/errors.ex:323
 #, elixir-autogen, elixir-format
 msgid "This receipt cannot be sent in its current state."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:253
+#: lib/phoenix_kit_billing/errors.ex:274
 #, elixir-autogen, elixir-format
 msgid "This record cannot be paid in its current state."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:254
+#: lib/phoenix_kit_billing/errors.ex:275
 #, elixir-autogen, elixir-format
 msgid "This record cannot be refunded."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:249
+#: lib/phoenix_kit_billing/errors.ex:270
 #, elixir-autogen, elixir-format
 msgid "This transaction is not a payment."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:250
+#: lib/phoenix_kit_billing/errors.ex:271
 #, elixir-autogen, elixir-format
 msgid "This transaction is not a refund."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:316
+#: lib/phoenix_kit_billing/errors.ex:371
 #, elixir-autogen, elixir-format
 msgid "Transaction not found."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:354
+#: lib/phoenix_kit_billing/errors.ex:443
 #, elixir-autogen, elixir-format
 msgid "Unexpected error: %{reason}"
 msgstr ""
@@ -5230,56 +5234,57 @@ msgstr ""
 msgid "Your orders will appear here once you place one"
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:220
+#: lib/phoenix_kit_billing/errors.ex:241
 #, elixir-autogen, elixir-format
 msgid "This invoice has payments on it. Refund them before voiding it."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex
+#: lib/phoenix_kit_billing/errors.ex:299
+#, elixir-autogen
 msgid "The currency of this order was changed. Check the amounts and save again."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:267
+#: lib/phoenix_kit_billing/errors.ex:288
 #, elixir-autogen, elixir-format
 msgid "The total and currency of this order cannot change while it has an open invoice. Void the invoice or move it to the trash first."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:278
+#: lib/phoenix_kit_billing/errors.ex:302
 #, elixir-autogen, elixir-format
 msgid "Order not found."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:309
+#: lib/phoenix_kit_billing/errors.ex:342
 #, elixir-autogen, elixir-format
 msgid "Only an active or trialing subscription can be paused."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:312
+#: lib/phoenix_kit_billing/errors.ex:351
 #, elixir-autogen, elixir-format
 msgid "Only a paused subscription or a pending cancellation can be resumed."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex
+#: lib/phoenix_kit_billing/errors.ex:346
 #, elixir-autogen, elixir-format
 msgid "This subscription cannot be extended while it is past due or its current period is already billed. If the customer has paid another way, mark the invoice of the period as paid: the next period then starts by itself."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex
+#: lib/phoenix_kit_billing/errors.ex:336
 #, elixir-autogen, elixir-format
 msgid "The subscription has changed since the page was opened. Check it and try again."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:231
+#: lib/phoenix_kit_billing/errors.ex:252
 #, elixir-autogen, elixir-format
 msgid "A payment for this order is already being started. Try again in a moment."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:181
+#: lib/phoenix_kit_billing/errors.ex:202
 #, elixir-autogen, elixir-format
 msgid "A payment cannot be started inside a database transaction."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:257
+#: lib/phoenix_kit_billing/errors.ex:278
 #, elixir-autogen, elixir-format
 msgid "There is nothing left to pay."
 msgstr ""
@@ -5304,22 +5309,22 @@ msgstr ""
 msgid "Move every running subscription of this type to its current price? They pay it from their next period, and nothing is sent to them."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_types.ex:96
+#: lib/phoenix_kit_billing/web/subscription_types.ex:97
 #, elixir-autogen, elixir-format
 msgid "Subscriptions moved to the current price: %{count}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:434
+#: lib/phoenix_kit_billing/web/subscription_form.ex:505
 #, elixir-autogen, elixir-format
 msgid "The first charge comes when the trial ends."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.ex:437
+#: lib/phoenix_kit_billing/web/subscription_form.ex:508
 #, elixir-autogen, elixir-format
 msgid "The first period is charged when you create this subscription. If the card is declined, the subscription does not start."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:326
+#: lib/phoenix_kit_billing/errors.ex:409
 #, elixir-autogen, elixir-format
 msgid "The payment was taken but could not be recorded. Reconcile it by hand."
 msgstr ""
@@ -5329,7 +5334,7 @@ msgstr ""
 msgid "This order has an open invoice. Mark that invoice as paid: it records the payment and settles the order."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:353
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:368
 #, elixir-autogen, elixir-format
 msgid "Creating..."
 msgstr ""
@@ -5339,7 +5344,7 @@ msgstr ""
 msgid "Failed to reinstate the order: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:283
+#: lib/phoenix_kit_billing/errors.ex:307
 #, elixir-autogen, elixir-format
 msgid "Only a cancelled order can be reinstated."
 msgstr ""
@@ -5371,7 +5376,7 @@ msgstr ""
 msgid "Why is this order being reinstated?"
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:155
+#: lib/phoenix_kit_billing/errors.ex:173
 #, elixir-autogen, elixir-format
 msgid "A new checkout was opened for this invoice meanwhile. Try again."
 msgstr ""
@@ -5381,7 +5386,7 @@ msgstr ""
 msgid "Amount due"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:615
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:718
 #, elixir-autogen, elixir-format
 msgid "Anyone with this link can view and pay the invoice. Send it only to the payer."
 msgstr ""
@@ -5391,77 +5396,77 @@ msgstr ""
 msgid "Due date:"
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:243
+#: lib/phoenix_kit_billing/errors.ex:264
 #, elixir-autogen, elixir-format
 msgid "Nothing on this invoice was paid through a payment provider."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/guest_invoice.ex:226
+#: lib/phoenix_kit_billing/web/guest_invoice.ex:237
 #, elixir-autogen, elixir-format
 msgid "Online payment is not available. Please use the payment details on the invoice."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:258
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:259
 #, elixir-autogen, elixir-format
 msgid "Only part of the refund was made: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:607
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:710
 #, elixir-autogen, elixir-format
 msgid "Payment link"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:281
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:282
 #, elixir-autogen, elixir-format
 msgid "Refund failed: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:246
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:247
 #, elixir-autogen, elixir-format
 msgid "Refund made at %{provider} and recorded"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/guest_invoice.ex:221
+#: lib/phoenix_kit_billing/web/guest_invoice.ex:229
 #, elixir-autogen, elixir-format
 msgid "Thank you! Your payment is being confirmed; this page updates when it is."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:170
+#: lib/phoenix_kit_billing/errors.ex:191
 #, elixir-autogen, elixir-format
 msgid "The amount exceeds what the provider payments can give back."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:150
+#: lib/phoenix_kit_billing/errors.ex:168
 #, elixir-autogen, elixir-format
 msgid "The customer has already paid through the open checkout; the payment is on its way."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:184
+#: lib/phoenix_kit_billing/errors.ex:205
 #, elixir-autogen, elixir-format
 msgid "The email address is invalid."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:330
+#: lib/phoenix_kit_billing/errors.ex:419
 #, elixir-autogen, elixir-format
 msgid "The open checkout could not be closed at the payment provider, so the invoice was not voided."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:966
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1069
 #, elixir-autogen, elixir-format
 msgid "The refund is made at %{provider} and returns the money to the customer (up to %{amount})."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1009
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1112
 #, elixir-autogen, elixir-format
 msgid "The refund is only recorded here: return the money yourself."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:336
+#: lib/phoenix_kit_billing/errors.ex:425
 #, elixir-autogen, elixir-format
 msgid "The refund was made at the provider but could not be recorded. Reconcile it by hand."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:268
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:269
 #, elixir-autogen, elixir-format
 msgid "The refund was made at the provider but could not be recorded; the provider's webhook will record it."
 msgstr ""
@@ -5492,269 +5497,269 @@ msgstr ""
 msgid "This payment method is not available."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:624
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:727
 #, elixir-autogen, elixir-format
 msgid "The link sent so far will stop working. Make a new one?"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:627
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:730
 #, elixir-autogen, elixir-format
 msgid "New link"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:580
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:586
 #, elixir-autogen, elixir-format
 msgid "The old payment link no longer works. Send the new one."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:161
+#: lib/phoenix_kit_billing/errors.ex:182
 #, elixir-autogen, elixir-format
 msgid "This currency has more than two decimal places, which billing's amounts cannot hold."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:207
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:208
 #, elixir-autogen, elixir-format
 msgid "A refund failed at the payment provider — the customer did not get the money back"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:212
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:213
 #, elixir-autogen, elixir-format
 msgid "%{amount} %{currency} through %{provider} was put back on this invoice. Refund it again or settle it by hand."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:221
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:222
 #, elixir-autogen, elixir-format
 msgid "The order is still marked refunded."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1071
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1174
 #, elixir-autogen, elixir-format
 msgid "The payment provider could not be reached to close the customer's open checkout. If you void anyway, the customer may still be able to pay through it; such a payment is kept on the void invoice for a refund."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1084
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1187
 #, elixir-autogen, elixir-format
 msgid "The customer's checkout may still be payable. Void the invoice anyway?"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1087
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1190
 #, elixir-autogen, elixir-format
 msgid "Void anyway"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:981
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1084
 #, elixir-autogen, elixir-format
 msgid "Already refunded at the provider — only record it"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:986
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1089
 #, elixir-autogen, elixir-format
 msgid "Refund id at the provider (optional)"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1004
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1107
 #, elixir-autogen, elixir-format
 msgid "Without the provider's refund id, a later refund of this payment made at the provider may not be booked."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:138
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:310
+#: lib/phoenix_kit_billing/errors.ex:156
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:311
 #, elixir-autogen, elixir-format
 msgid "This refund id is already recorded on this invoice."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.ex:637
+#: lib/phoenix_kit_billing/web/order_form.ex:743
 #, elixir-autogen, elixir-format
 msgid "The total would be below zero: the order's discount is larger than what is left on it."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.ex:383
+#: lib/phoenix_kit_billing/web/order_form.ex:428
 #, elixir-autogen, elixir-format
 msgid "This order has tax but no usable tax rate, so its lines cannot be changed here. Nothing was saved."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/order_form.ex:341
+#: lib/phoenix_kit_billing/web/order_form.ex:380
 #, elixir-autogen, elixir-format
 msgid "Enter a positive whole quantity and a non-negative unit price."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:71
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:72
 #, elixir-autogen
 msgid "Invoice cannot receive payments in current status"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:74
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:75
 #, elixir-autogen
 msgid "Payment amount exceeds remaining balance"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:77
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:78
 #, elixir-autogen
 msgid "Invalid payment amount"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:80
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:81
 #, elixir-autogen
 msgid "Failed to record payment"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:87
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:88
 #, elixir-autogen
 msgid "Failed to record payment: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:146
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:147
 #, elixir-autogen
 msgid "Refund reason is required"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:313
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:314
 #, elixir-autogen
 msgid "Invoice has no payments to refund"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:316
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:317
 #, elixir-autogen
 msgid "Refund amount exceeds paid amount"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:319
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:320
 #, elixir-autogen
 msgid "Invalid refund amount"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:322
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:326
 #, elixir-autogen
 msgid "Failed to record refund"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:370
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:376
 #, elixir-autogen
 msgid "Failed to send invoice: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:402
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:408
 #, elixir-autogen
 msgid "Invoice must be paid before sending receipt"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:405
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:411
 #, elixir-autogen
 msgid "Receipt has not been generated yet"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:412
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:418
 #, elixir-autogen
 msgid "Failed to send receipt: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:453
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:501
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:459
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:507
 #, elixir-autogen
 msgid "No recipient email address"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:460
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:466
 #, elixir-autogen
 msgid "Failed to send credit note: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:508
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:514
 #, elixir-autogen
 msgid "Failed to send payment confirmation: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:614
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:669
 #, elixir-autogen
 msgid "Failed to generate receipt: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:731
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:788
 #, elixir-autogen
 msgid "Invoice saved, but no email was sent — the emails module isn't installed"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:734
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:791
 #, elixir-autogen
 msgid "Receipt saved, but no email was sent — the emails module isn't installed"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:737
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:794
 #, elixir-autogen
 msgid "Credit note saved, but no email was sent — the emails module isn't installed"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:741
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:798
 #, elixir-autogen
 msgid "Payment confirmation saved, but no email was sent — the emails module isn't installed"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:746
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:803
 #, elixir-autogen
 msgid "Invoice saved, but the email failed: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:749
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:806
 #, elixir-autogen
 msgid "Receipt saved, but the email failed: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:752
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:809
 #, elixir-autogen
 msgid "Credit note saved, but the email failed: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:755
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:812
 #, elixir-autogen
 msgid "Payment confirmation saved, but the email failed: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:757
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:814
 #, elixir-autogen
 msgid "Invoice saved (no email requested)"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:758
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:815
 #, elixir-autogen
 msgid "Receipt saved (no email requested)"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:759
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:816
 #, elixir-autogen
 msgid "Credit note saved (no email requested)"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:762
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:819
 #, elixir-autogen
 msgid "Payment confirmation saved (no email requested)"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:764
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:821
 #, elixir-autogen
 msgid "Invoice sent to %{email}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:765
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:822
 #, elixir-autogen
 msgid "Receipt sent to %{email}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:766
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:823
 #, elixir-autogen
 msgid "Credit note sent to %{email}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:769
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:826
 #, elixir-autogen
 msgid "Payment confirmation sent to %{email}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1038
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1141
 #, elixir-autogen
 msgid "The customer's open checkout at %{provider} is closed too, so it can no longer be paid."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1044
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1147
 #, elixir-autogen
 msgid "The customer's open checkout at %{provider} cannot be closed from here. A payment made through it is kept on the void invoice for a refund."
 msgstr ""
@@ -5806,83 +5811,80 @@ msgstr ""
 msgid "Failed to assign the order: %{reason}"
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:133
+#: lib/phoenix_kit_billing/errors.ex:151
 #, elixir-autogen, elixir-format
 msgid "This order already belongs to another user."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:196
+#: lib/phoenix_kit_billing/errors.ex:217
 #, elixir-autogen, elixir-format
 msgid "An invoice of this order is being changed. Try again."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:323
+#: lib/phoenix_kit_billing/errors.ex:378
 #, elixir-autogen, elixir-format
 msgid "User not found."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:321
+#: lib/phoenix_kit_billing/errors.ex:376
 #, elixir-autogen, elixir-format
 msgid "This user cannot be given an order: the account is inactive or a service account."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:235
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:245
 #, elixir-autogen, elixir-format
 msgid "Cancel this subscription? It will end when the trial ends."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:281
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:296
 #, elixir-autogen, elixir-format
 msgid "Extend by %{days} days"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.ex:247
+#: lib/phoenix_kit_billing/web/settings.ex:274
 #, elixir-autogen, elixir-format
 msgid "Invoice due days must be a whole number from 1 to 90"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/currencies.ex:469
+#: lib/phoenix_kit_billing/web/currencies.ex:532
 #, elixir-autogen, elixir-format
 msgid "Make %{code} the base currency? Every exchange rate is recalculated against it; stored prices are not converted."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.ex:244
+#: lib/phoenix_kit_billing/web/settings.ex:271
 #, elixir-autogen, elixir-format
 msgid "Number prefixes cannot be blank"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/settings.ex:286
+#: lib/phoenix_kit_billing/web/provider_settings.ex:341
+#: lib/phoenix_kit_billing/web/provider_settings.ex:372
+#: lib/phoenix_kit_billing/web/settings.ex:355
 #, elixir-autogen, elixir-format
 msgid "Some settings could not be saved"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:503
-#, elixir-autogen, elixir-format
-msgid "Create webhook with events: checkout.session.completed, payment_intent.*"
-msgstr ""
-
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:590
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:601
 #, elixir-autogen, elixir-format
 msgid "Create webhook with events: checkout.session.*, payment_intent.*"
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/provider_settings.html.heex:59
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:185
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:323
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:449
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:192
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:330
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:456
 #, elixir-autogen, elixir-format
 msgid "A field left blank keeps the value already stored."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:362
+#: lib/phoenix_kit_billing/errors.ex:413
 #, elixir-autogen, elixir-format
 msgid "The first payment did not go through (a provider or connection problem, not a refusal). The subscription is past due and the payment will be retried."
 msgstr ""
 
 #: lib/phoenix_kit_billing/web/provider_settings.html.heex:150
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:288
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:414
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:569
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:295
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:421
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:580
 #, elixir-autogen, elixir-format
 msgid "Clear credentials"
 msgstr ""
@@ -5892,37 +5894,37 @@ msgstr ""
 msgid "Delete the stored Stripe credentials and switch it off? Keys are not revoked at the provider: do that there."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:282
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:289
 #, elixir-autogen, elixir-format
 msgid "Delete the stored PayPal credentials and switch it off? Keys are not revoked at the provider: do that there."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:408
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:415
 #, elixir-autogen, elixir-format
 msgid "Delete the stored Razorpay credentials and switch it off? Keys are not revoked at the provider: do that there."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:563
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:574
 #, elixir-autogen, elixir-format
 msgid "Delete the stored EveryPay credentials and switch it off? Keys are not revoked at the provider: do that there."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.ex:331
+#: lib/phoenix_kit_billing/web/provider_settings.ex:339
 #, elixir-autogen, elixir-format
 msgid "Credentials deleted and the provider switched off"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:517
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:524
 #, elixir-autogen, elixir-format
 msgid "Account currency"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:251
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:258
 #, elixir-autogen, elixir-format
 msgid "amount not reported by the provider — check the charge"
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:346
+#: lib/phoenix_kit_billing/errors.ex:397
 #, elixir-autogen, elixir-format
 msgid "A payment for this invoice is being reviewed."
 msgstr ""
@@ -5932,227 +5934,252 @@ msgstr ""
 msgid "A payment for this invoice is being reviewed. We will contact you; please do not pay it again."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:300
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:323
 #, elixir-autogen, elixir-format
 msgid "Clear and allow charging again"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:236
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:396
 #, elixir-autogen, elixir-format
 msgid "Cleared: the charge is retried now, under the usual dunning rules."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:609
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:634
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:399
 #, elixir-autogen, elixir-format
 msgid "Cleared: the invoice can be paid or charged again."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:256
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:263
 #, elixir-autogen, elixir-format
 msgid "Dealt with"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:297
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:100
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:320
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:107
 #, elixir-autogen, elixir-format
 msgid "I checked: no payment was taken"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:90
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:97
 #, elixir-autogen, elixir-format
 msgid "Invoice %{number} is not charged again, and dunning is stopped, until this is cleared. If the money was taken, record the payment on the invoice instead."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:271
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:287
 #, elixir-autogen, elixir-format
 msgid "Mark as dealt with"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:586
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:611
 #, elixir-autogen, elixir-format
 msgid "Marked as dealt with."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:292
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:315
 #, elixir-autogen, elixir-format
 msgid "Nothing charges this invoice, and its payment page takes no payment, until this is cleared. If the money was taken, record the payment instead."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:94
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:101
 #, elixir-autogen, elixir-format
 msgid "Open the invoice"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:239
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:240
 #, elixir-autogen, elixir-format
 msgid "Payment in %{currency} held for review: refund it at the provider or record it by hand."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:245
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:246
 #, elixir-autogen, elixir-format
 msgid "Payment of more than was left to pay held for review: refund it at the provider or record it by hand."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:232
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:233
 #, elixir-autogen, elixir-format
 msgid "Payments not booked on this invoice"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:102
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:109
 #, elixir-autogen, elixir-format
 msgid "Retry the charge"
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:243
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:244
 #, elixir-autogen, elixir-format
 msgid "Second payment received on a paid invoice: refund it at the provider."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.ex:292
+#: lib/phoenix_kit_billing/web/provider_settings.ex:290
 #, elixir-autogen, elixir-format
 msgid "The account currency is a three-letter code (EUR), or blank when unknown."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/provider_settings.html.heex:530
-#, elixir-autogen, elixir-format
-msgid "The currency of the EveryPay processing account, as the merchant portal shows it. When set, EveryPay is not offered for an invoice in another currency. Blank means unknown: a payment that comes back in another currency is held on the invoice for review, not booked."
-msgstr ""
-
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:287
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:85
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:310
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:92
 #, elixir-autogen, elixir-format
 msgid "The last charge attempt may have gone through at %{provider}. Check the provider before charging again."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:349
+#: lib/phoenix_kit_billing/errors.ex:400
 #, elixir-autogen, elixir-format
 msgid "This payment method does not take payments in this invoice's currency."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.ex:484
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:253
+#: lib/phoenix_kit_billing/web/invoice_detail.ex:490
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:308
 #, elixir-autogen, elixir-format
 msgid "Tick the box once you have checked the provider: no payment was taken."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:332
+#: lib/phoenix_kit_billing/errors.ex:381
 #, elixir-autogen, elixir-format
 msgid "The payment was taken in another currency than the invoice's and was not recorded. It is held on the invoice: refund it at the provider or record it by hand."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:340
+#: lib/phoenix_kit_billing/errors.ex:391
 #, elixir-autogen, elixir-format
 msgid "The charge may have gone through at the payment provider. Check the provider before charging again."
 msgstr ""
 
-#: lib/phoenix_kit_billing/errors.ex:352
+#: lib/phoenix_kit_billing/errors.ex:403
 #, elixir-autogen, elixir-format
 msgid "The invoice of the period that ended while the subscription was paused is still open. Void it, or record its payment, before resuming."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:60
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:102
 #, elixir-autogen, elixir-format
 msgid "Its period ended on %{ended} while it was paused. Resuming starts a new period today: the customer is charged %{amount} %{currency} (one full period) at the next daily run, and is next billed on %{next}. The unused days before the pause are not credited."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:265
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:281
 #, elixir-autogen, elixir-format
 msgid "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here."
 msgstr ""
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:207
-#, elixir-autogen, elixir-format
-msgid "A refund failed at the payment provider - the customer did not get the money back"
-msgstr ""
-
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1059
-#, elixir-autogen, elixir-format
-msgid "Already refunded at the provider - only record it"
-msgstr ""
-
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:237
-#, elixir-autogen, elixir-format
-msgid "Cancel this subscription? The trial will end immediately."
-msgstr ""
-
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:283
-#, elixir-autogen, elixir-format
-msgid "Extend 30 days"
-msgstr ""
-
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:179
-#, elixir-autogen, elixir-format
-msgid "Payment received after void - refund it at the payment provider"
-msgstr ""
-
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:186
-#, elixir-autogen, elixir-format
-msgid "amount not reported by the provider - check the charge (invoice balance: %{amount} %{currency})"
-msgstr ""
-
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:419
+#, elixir-autogen
 msgid "The new plan takes effect immediately and its price is charged from the next period. The end of the current period does not change."
 msgstr ""
 
+#: lib/phoenix_kit_billing/errors.ex:339
+#, elixir-autogen
 msgid "This subscription's plan cannot be changed in its current state."
 msgstr ""
 
+#: lib/phoenix_kit_billing/errors.ex:354
+#, elixir-autogen
 msgid "This subscription type is no longer offered."
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:38
+#, elixir-autogen
 msgid "The invoice of the current period does not record its billing length, so only a type with the same billing interval can be chosen. To choose another, void that invoice, or record its payment and wait for the next period to start."
 msgstr ""
 
+#: lib/phoenix_kit_billing/errors.ex:357
+#, elixir-autogen
 msgid "The billing interval cannot change while subscriptions use this type. Create a new subscription type for another interval."
 msgstr ""
 
+#: lib/phoenix_kit_billing/errors.ex:365
+#, elixir-autogen
 msgid "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/settings.ex:266
+#, elixir-autogen
 msgid "Tax rate must be a number from 0 to 100"
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/settings.ex:91
+#, elixir-autogen
 msgid "The saved tax rate cannot be read, so subscriptions and checkout charge no tax. Enter a number from 0 to 100."
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/order_form.ex:422
+#, elixir-autogen
 msgid "The default tax rate in billing settings cannot be read. Nothing was saved."
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/order_form.html.heex:21
+#, elixir-autogen
 msgid "The default tax rate in billing settings cannot be read"
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/order_form.html.heex:23
+#, elixir-autogen
 msgid "Open billing settings"
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/subscription_form.ex:472
+#, elixir-autogen
 msgid "Enter a whole number of days from 1 to %{max}"
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/settings.ex:269
+#, elixir-autogen
 msgid "Tax rate takes at most two decimal places"
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:248
 #, elixir-autogen, elixir-format
 msgid "The payment was taken but could not be recorded: record it by hand or refund it at the provider."
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:250
 #, elixir-autogen, elixir-format
 msgid "Payment held for review: refund it at the provider or record it by hand."
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:267
 #, elixir-autogen, elixir-format
 msgid "Closed: the payment is recorded on the invoice."
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:277
 #, elixir-autogen, elixir-format
 msgid "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here. An unpaid subscription invoice is then charged again: if that is not wanted, cancel the subscription first. Past the grace period, the retry cancels it."
 msgstr ""
 
+#: lib/phoenix_kit_billing/errors.ex:333
 #, elixir-autogen, elixir-format
 msgid "A charge is in progress: try again in a minute."
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:301
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:83
 #, elixir-autogen, elixir-format
 msgid "A charge is in progress at the provider. Reload the page in a minute."
 msgstr ""
 
+#: lib/phoenix_kit_billing/errors.ex:178
 #, elixir-autogen, elixir-format
 msgid "The exchange rate of this currency is missing or zero."
+msgstr ""
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:184
+#, elixir-autogen, elixir-format
+msgid "PayPal has no pay button: its checkout is not finished, so buyers cannot choose it to pay an invoice or an order. Switching it on only lets a PayPal method already saved for a customer be charged."
+msgstr ""
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:168
+#, elixir-autogen, elixir-format
+msgid "Saved PayPal methods only"
+msgstr ""
+
+#: lib/phoenix_kit_billing/web/provider_settings.ex:298
+#, elixir-autogen, elixir-format
+msgid "The account currency must be one of the site's currencies (Billing → Currencies), or Unknown."
+msgstr ""
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:541
+#, elixir-autogen, elixir-format
+msgid "The currency of the EveryPay processing account, as the merchant portal shows it. When set, EveryPay is not offered for an invoice in another currency. Unknown: a payment that comes back in another currency is held on the invoice for review, not booked."
+msgstr ""
+
+#: lib/phoenix_kit_billing/web/provider_settings.html.heex:529
+#, elixir-autogen, elixir-format
+msgid "Unknown"
 msgstr ""
