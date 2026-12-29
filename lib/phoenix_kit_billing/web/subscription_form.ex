@@ -28,6 +28,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.Activity
   alias PhoenixKitBilling.Errors
+  alias PhoenixKitBilling.LockWait
   alias PhoenixKitBilling.Paths
   alias PhoenixKitBilling.SubscriptionType
   alias PhoenixKitBilling.Web.Authz
@@ -326,7 +327,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
     socket = without_notices(socket)
 
     Authz.authorize(socket, :manage_subscriptions, fn ->
-      case Billing.pause_subscription(socket.assigns.subscription) do
+      case LockWait.short(fn -> Billing.pause_subscription(socket.assigns.subscription) end) do
         {:ok, updated} ->
           log_subscription(socket, "billing.subscription_paused", updated)
 
@@ -351,7 +352,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
     socket = without_notices(socket)
 
     Authz.authorize(socket, :manage_subscriptions, fn ->
-      case Billing.resume_subscription(socket.assigns.subscription) do
+      case LockWait.short(fn -> Billing.resume_subscription(socket.assigns.subscription) end) do
         {:ok, updated} ->
           log_subscription(socket, "billing.subscription_resumed", updated)
 
@@ -376,7 +377,9 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
     socket = without_notices(socket)
 
     Authz.authorize(socket, :manage_subscriptions, fn ->
-      case Billing.cancel_subscription(socket.assigns.subscription, if_unchanged: true) do
+      case LockWait.short(fn ->
+             Billing.cancel_subscription(socket.assigns.subscription, if_unchanged: true)
+           end) do
         {:ok, updated} ->
           log_subscription(socket, "billing.subscription_cancelled", updated, %{
             "immediately" => false
@@ -426,7 +429,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
       sub = socket.assigns.subscription
       days = extension_days(sub)
 
-      case Billing.extend_subscription(sub, days) do
+      case LockWait.short(fn -> Billing.extend_subscription(sub, days) end) do
         {:ok, updated} ->
           log_subscription(socket, "billing.subscription_extended", updated)
 
@@ -538,7 +541,8 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
     # client event could submit any UUID) is refused before anything else; the context
     # checks it again on the write.
     with :ok <- validate_payment_method_change(subscription, changes),
-         {:ok, sub, previous} <- write_edits(socket, subscription, changes) do
+         {:ok, sub, previous} <-
+           LockWait.short(fn -> write_edits(socket, subscription, changes) end) do
       plan_change = if previous, do: plan_change_metadata(previous, sub), else: %{}
 
       log_subscription(

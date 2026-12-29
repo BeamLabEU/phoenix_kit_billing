@@ -55,7 +55,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
   alias PhoenixKit.RepoHelper
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Date, as: UtilsDate
-  alias PhoenixKitBilling.{PaymentMethod, Subscription}
+  alias PhoenixKitBilling.{Invoice, PaymentMethod, Subscription}
   alias PhoenixKitBilling.Workers.SubscriptionCharge
 
   require Logger
@@ -107,7 +107,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
       # A charge is in progress, or its process died: `SubscriptionCharge` waits for it
       # or hands it to an admin. Neither the cap nor the grace period ends it first.
       SubscriptionCharge.period_charge_started?(subscription) ->
-        retry_charge(subscription)
+        take_up_charge(subscription)
 
       # The last charge may have gone through: an admin checks the provider before
       # anything charges or ends this subscription - the attempts cap and the grace
@@ -137,6 +137,19 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
         attempt_payment_retry(subscription)
     end
   end
+
+  # Charges nothing: the charge in progress may end in a decline, and the cap and the
+  # grace period are then looked at again, on what is stored.
+  defp take_up_charge(%Subscription{} = subscription) do
+    case SubscriptionCharge.current_period_invoice(subscription) do
+      %Invoice{} = invoice -> taken_up(SubscriptionCharge.take_up_charge(invoice))
+      nil -> {:snooze, 60}
+    end
+  end
+
+  defp taken_up(:charge_in_progress), do: {:snooze, 600}
+  defp taken_up(:interrupted), do: {:ok, :payment_uncertain}
+  defp taken_up(:none), do: {:snooze, 60}
 
   # No card to charge, but the period may be paid already: an invoice paid by bank
   # transfer and marked paid. `SubscriptionCharge.run/2` finds that invoice paid and

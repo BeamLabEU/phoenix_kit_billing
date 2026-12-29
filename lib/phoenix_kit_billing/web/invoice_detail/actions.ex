@@ -16,6 +16,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.Activity
   alias PhoenixKitBilling.Errors
+  alias PhoenixKitBilling.LockWait
   alias PhoenixKitBilling.Paths
   alias PhoenixKitBilling.Web.InvoiceDetail.Helpers
 
@@ -35,7 +36,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
       description: if(desc == "", do: nil, else: desc)
     }
 
-    case Billing.record_payment(invoice, attrs, current_scope) do
+    case LockWait.short(fn -> Billing.record_payment(invoice, attrs, current_scope) end) do
       {:ok, transaction} ->
         Activity.log("billing.payment_recorded",
           actor_uuid: actor_uuid(socket),
@@ -338,7 +339,9 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
     invoice = socket.assigns.invoice
     email = socket.assigns.send_email
 
-    case Billing.send_invoice(invoice, invoice_url: invoice_url(invoice) || "", to_email: email) do
+    case LockWait.short(fn ->
+           Billing.send_invoice(invoice, invoice_url: invoice_url(invoice) || "", to_email: email)
+         end) do
       {:ok, updated_invoice, email_result} ->
         Activity.log("billing.invoice_sent",
           actor_uuid: actor_uuid(socket),
@@ -516,7 +519,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
     actor_uuid = actor_uuid(socket)
     opts = [actor_uuid: actor_uuid, close_checkout: not void_anyway?]
 
-    case Billing.void_invoice(socket.assigns.invoice, reason, opts) do
+    case LockWait.short(fn -> Billing.void_invoice(socket.assigns.invoice, reason, opts) end) do
       {:ok, invoice} ->
         Activity.log("billing.invoice_voided",
           actor_uuid: actor_uuid,
@@ -564,7 +567,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
   def revoke_pay_link(socket) do
     invoice = socket.assigns.invoice
 
-    case Billing.revoke_invoice_pay_links(invoice) do
+    case LockWait.short(fn -> Billing.revoke_invoice_pay_links(invoice) end) do
       {:ok, _invoice} ->
         Activity.log("billing.pay_link_revoked",
           actor_uuid: actor_uuid(socket),
@@ -587,7 +590,9 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
   def resolve_unbooked_payment(socket, index) do
     invoice = socket.assigns.invoice
 
-    case Billing.resolve_unbooked_payment(invoice, index, actor_uuid: actor_uuid(socket)) do
+    case LockWait.short(fn ->
+           Billing.resolve_unbooked_payment(invoice, index, actor_uuid: actor_uuid(socket))
+         end) do
       {:ok, _invoice} ->
         Activity.log("billing.unbooked_payment_resolved",
           actor_uuid: actor_uuid(socket),
@@ -610,7 +615,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
   def confirm_no_payment(socket) do
     invoice = socket.assigns.invoice
 
-    case Billing.confirm_no_payment_taken(invoice) do
+    case LockWait.short(fn -> Billing.confirm_no_payment_taken(invoice) end) do
       {:ok, _invoice} ->
         Activity.log("billing.payment_uncertain_cleared",
           actor_uuid: actor_uuid(socket),
@@ -665,7 +670,9 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
   def trash_invoice(socket) do
     actor_uuid = actor_uuid(socket)
 
-    case Billing.trash_invoice(socket.assigns.invoice, actor_uuid: actor_uuid) do
+    case LockWait.short(fn ->
+           Billing.trash_invoice(socket.assigns.invoice, actor_uuid: actor_uuid)
+         end) do
       {:ok, invoice} ->
         Activity.log("billing.invoice_trashed",
           actor_uuid: actor_uuid,

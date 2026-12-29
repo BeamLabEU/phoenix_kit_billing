@@ -19,6 +19,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.Activity
   alias PhoenixKitBilling.Errors
+  alias PhoenixKitBilling.LockWait
   alias PhoenixKitBilling.Subscription
   alias PhoenixKitBilling.Web.Authz
   alias PhoenixKitBilling.Web.Trail
@@ -226,7 +227,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
   defp gated_event("cancel_now", _params, socket) do
     opts = [immediately: true, if_unchanged: true]
 
-    case Billing.cancel_subscription(socket.assigns.subscription, opts) do
+    case LockWait.short(fn -> Billing.cancel_subscription(socket.assigns.subscription, opts) end) do
       {:ok, subscription} ->
         log_subscription(socket, "billing.subscription_cancelled", subscription, %{
           "immediately" => true
@@ -245,7 +246,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
   defp gated_event("cancel_at_period_end", _params, socket) do
     opts = [immediately: false, if_unchanged: true]
 
-    case Billing.cancel_subscription(socket.assigns.subscription, opts) do
+    case LockWait.short(fn -> Billing.cancel_subscription(socket.assigns.subscription, opts) end) do
       {:ok, subscription} ->
         log_subscription(socket, "billing.subscription_cancelled", subscription, %{
           "immediately" => false
@@ -265,7 +266,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
   defp gated_event("confirm_no_payment", %{"checked" => "true"}, socket) do
     case socket.assigns.period_invoice do
       %PhoenixKitBilling.Invoice{} = invoice ->
-        case Billing.confirm_no_payment_taken(invoice) do
+        case LockWait.short(fn -> Billing.confirm_no_payment_taken(invoice) end) do
           {:ok, _invoice} ->
             log_subscription(
               socket,
@@ -279,10 +280,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
             {:noreply,
              socket
              |> assign_subscription(reload_subscription(socket.assigns.subscription.uuid))
-             |> put_flash(
-               :info,
-               gettext("Cleared: the charge is retried now, under the usual dunning rules.")
-             )}
+             |> put_flash(:info, cleared_message(socket.assigns.subscription))}
 
           # Another charge became uncertain since the page was read: show that one.
           {:error, reason} ->
@@ -306,8 +304,15 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
      )}
   end
 
+  # A retry is queued only for a past-due subscription: say no more than happens.
+  defp cleared_message(%Subscription{status: "past_due"}),
+    do: gettext("Cleared: the charge is retried now, under the usual dunning rules.")
+
+  defp cleared_message(_subscription),
+    do: gettext("Cleared: the invoice can be paid or charged again.")
+
   defp gated_event("resume", _params, socket) do
-    case Billing.resume_subscription(socket.assigns.subscription) do
+    case LockWait.short(fn -> Billing.resume_subscription(socket.assigns.subscription) end) do
       {:ok, subscription} ->
         log_subscription(socket, "billing.subscription_resumed", subscription)
 
@@ -327,7 +332,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
   end
 
   defp gated_event("pause", _params, socket) do
-    case Billing.pause_subscription(socket.assigns.subscription) do
+    case LockWait.short(fn -> Billing.pause_subscription(socket.assigns.subscription) end) do
       {:ok, subscription} ->
         log_subscription(socket, "billing.subscription_paused", subscription)
 
@@ -355,11 +360,13 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
       result =
         with {:ok, offered} <- offered_type(socket.assigns.subscription_types, new_type_uuid) do
-          Billing.change_subscription_type(
-            subscription,
-            new_type_uuid,
-            [offered: offered] ++ opts
-          )
+          LockWait.short(fn ->
+            Billing.change_subscription_type(
+              subscription,
+              new_type_uuid,
+              [offered: offered] ++ opts
+            )
+          end)
         end
 
       case result do

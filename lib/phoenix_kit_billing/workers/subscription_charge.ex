@@ -144,6 +144,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   # that trickles in can outlast them.
   @charge_timeout_ms 180_000
   @started ":charge_started"
+  # What `@started` becomes once nobody can still be on the charge.
+  @interrupted ":charge_interrupted"
   @abandoned_after_seconds 600
 
   @typedoc """
@@ -189,9 +191,79 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     end
   end
 
+  @doc false
+  # The numbers of the comment at `@charge_timeout_ms`, for its test.
+  def charge_limits,
+    do: %{transaction_ms: @charge_timeout_ms, abandoned_after_s: @abandoned_after_seconds}
+
+  @doc """
+  Whether this `metadata["payment_uncertain"]` is the mark of a charge that may still
+  be running: there is nothing for an admin to check or clear yet.
+  """
+  @spec charge_in_progress?(map() | nil) :: boolean()
+  def charge_in_progress?(%{"reason" => @started} = mark), do: not abandoned?(mark)
+  def charge_in_progress?(_none_or_settled), do: false
+
+  @doc """
+  Takes up the mark on `invoice`, charging nothing: `:charge_in_progress` while it is
+  fresh, `:interrupted` once it is old, when it becomes a charge that may have gone
+  through (past due, admins told), or `:none` when there is no mark to take up. A live
+  charge holds the subscription's lock, so this waits for it to end.
+  """
+  @spec take_up_charge(Invoice.t()) :: :charge_in_progress | :interrupted | :none
+  def take_up_charge(%Invoice{subscription_uuid: uuid} = invoice) when is_binary(uuid) do
+    case under_lock(%Subscription{uuid: uuid}, &take_up_locked(&1, invoice)) do
+      {:interrupted, flagged} ->
+        report_interrupted(flagged)
+        :interrupted
+
+      :charge_in_progress ->
+        :charge_in_progress
+
+      _nothing ->
+        :none
+    end
+  end
+
+  def take_up_charge(%Invoice{}), do: :none
+
+  @doc """
+  Takes up every mark whose process died, whatever became of the subscription since:
+  nothing else looks at a cancelled or paused one. The daily run calls it.
+  """
+  @spec take_up_abandoned_charges() :: :ok
+  def take_up_abandoned_charges do
+    from(i in Invoice,
+      where: not is_nil(i.subscription_uuid),
+      where: fragment("?->'payment_uncertain'->>'reason' = ?", i.metadata, ^@started)
+    )
+    |> RepoHelper.repo().all()
+    |> Enum.each(&take_up_charge/1)
+  end
+
+  defp take_up_locked(%Subscription{} = locked, %Invoice{} = invoice) do
+    case lock_invoice(invoice, RepoHelper.repo()) do
+      %Invoice{status: "paid"} = current ->
+        _ = drop_charge_mark(current)
+        :none
+
+      %Invoice{} = current ->
+        take_up_mark(Invoice.payment_uncertain(current), current, locked)
+
+      nil ->
+        :none
+    end
+  end
+
+  defp take_up_mark(%{"reason" => @started} = mark, invoice, locked) do
+    if abandoned?(mark), do: interrupted(invoice, locked), else: :charge_in_progress
+  end
+
+  defp take_up_mark(_none_or_settled, _invoice, _locked), do: :none
+
   @doc """
   Whether the current period's invoice carries the mark of a charge in progress, or of
-  one whose process died: `run/2` waits on it, or hands it to an admin.
+  one whose process died: `take_up_charge/1` waits on it, or hands it to an admin.
   """
   @spec period_charge_started?(Subscription.t()) :: boolean()
   def period_charge_started?(%Subscription{} = subscription) do
@@ -212,22 +284,34 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
   defp claim(nothing_to_charge, _locked), do: nothing_to_charge
 
+  # Paid: the money is booked, and the mark of a charge says nothing any more.
+  defp claim_locked(%Invoice{status: "paid"} = invoice, _locked),
+    do: {:ok, drop_charge_mark(invoice), nil}
+
   defp claim_locked(%Invoice{} = invoice, %Subscription{} = locked) do
     case Invoice.payment_uncertain(invoice) do
-      %{"reason" => @started} = mark ->
-        if abandoned?(mark), do: interrupted(invoice, locked), else: :charge_in_progress
-
-      nil ->
-        {:ok, invoice, put_mark(invoice, locked)}
-
-      _may_have_gone_through ->
-        {:ok, invoice, nil}
+      %{"reason" => @started} = mark -> take_up_mark(mark, invoice, locked)
+      nil -> {:ok, invoice, put_mark(invoice, locked)}
+      _may_have_gone_through -> {:ok, invoice, nil}
     end
+  end
+
+  defp drop_charge_mark(%Invoice{} = invoice) do
+    case Invoice.payment_uncertain(invoice) do
+      %{"reason" => reason} when reason in [@started, @interrupted] -> drop_mark(invoice)
+      _another -> invoice
+    end
+  end
+
+  defp drop_mark(%Invoice{} = invoice) do
+    invoice
+    |> Ecto.Changeset.change(metadata: Map.delete(invoice.metadata, "payment_uncertain"))
+    |> RepoHelper.repo().update!()
   end
 
   # Only where a charge can follow and a repeat would take the money again.
   defp put_mark(%Invoice{} = invoice, %Subscription{} = locked) do
-    if marked_provider?(locked) and invoice.status != "paid" and not payment_held?(invoice) and
+    if marked_provider?(locked) and not payment_held?(invoice) and
          ensure_chargeable(locked.payment_method, invoice) == :ok do
       {:ok, stored} =
         Billing.put_payment_uncertain(invoice, locked.payment_method.provider, :charge_started)
@@ -248,22 +332,29 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     end
   end
 
-  # Nobody will finish it: the provider may have the money. Past due, so no renewal
-  # charges it, and flagged, so dunning and the pay page do not either.
+  # Nobody will finish it: the provider may have the money. Flagged, so dunning and the
+  # pay page leave it alone, and past due, so no renewal charges it. The mark keeps its
+  # provider and time: that is where and when an admin has to look, whatever card the
+  # subscription has by now.
   defp interrupted(%Invoice{} = invoice, %Subscription{} = locked) do
     Logger.warning(
       "A charge of subscription #{locked.uuid} for invoice #{invoice.invoice_number} " <>
         "was started and never finished. Left for an admin to check the provider."
     )
 
-    {:ok, _flagged} =
-      Billing.put_payment_uncertain(invoice, locked.payment_method.provider, :charge_interrupted)
+    metadata = put_in(invoice.metadata, ["payment_uncertain", "reason"], @interrupted)
 
-    if locked.status in ["active", "trialing"] do
+    flagged =
+      invoice
+      |> Ecto.Changeset.change(metadata: metadata)
+      |> RepoHelper.repo().update!()
+
+    if locked.status in ["active", "trialing"] and
+         invoice.metadata["period_end"] == period_key(locked) do
       {:ok, _past_due} = write_past_due(locked, locked, ["active", "trialing"])
     end
 
-    {:interrupted, invoice}
+    {:interrupted, flagged}
   end
 
   defp report_interrupted(%Invoice{} = invoice) do
@@ -274,13 +365,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   # In the charge's transaction: the mark comes off with whatever that commits, and is
   # back if it never does.
   defp take_off(%Invoice{} = invoice, mark) do
-    if mark != nil and match?(%{"id" => ^mark}, Invoice.payment_uncertain(invoice)) do
-      invoice
-      |> Ecto.Changeset.change(metadata: Map.delete(invoice.metadata, "payment_uncertain"))
-      |> RepoHelper.repo().update!()
-    else
-      invoice
-    end
+    if mark != nil and match?(%{"id" => ^mark}, Invoice.payment_uncertain(invoice)),
+      do: drop_mark(invoice),
+      else: invoice
   end
 
   # After the charge's transaction was rolled back and the charge noted on the invoice.
@@ -365,7 +452,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       {:ok, %Subscription{}} = paid ->
         paid
 
-      # The daily run got to it first, and what it did stands.
+      # Another run has it: whatever that does stands.
       {:ok, waiting} when waiting in [:skipped, :charge_in_progress] ->
         {:ok, RepoHelper.repo().get!(Subscription, subscription.uuid)}
 
@@ -384,10 +471,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
           _past_due -> error
         end
 
-      # A brand-new invoice carries no flag; kept for the shape's sake.
+      # The charge could not be noted: the money may be gone, and the caller must not
+      # offer to try again (the form leaves on this shape).
       {:ok, waiting} when waiting in [:payment_uncertain, :payment_under_review] ->
         {:ok, _past_due} = mark_past_due(subscription)
-        {:error, waiting}
+        {:error, {:payment_uncertain, waiting}}
     end
   end
 

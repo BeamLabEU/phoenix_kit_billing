@@ -85,6 +85,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
     # whether or not billing is enabled; a disabled module renews nothing.
     if PhoenixKitBilling.enabled?() do
       mark_overdue()
+      take_up_abandoned_charges()
       renew_all_due()
     else
       :ok
@@ -97,6 +98,13 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
     PhoenixKitBilling.mark_overdue_invoices()
   rescue
     e -> Logger.error("[Billing] marking overdue invoices failed: #{Exception.message(e)}")
+  end
+
+  # Before the renewals: what it leaves past due is not renewed. On its own, as above.
+  defp take_up_abandoned_charges do
+    SubscriptionCharge.take_up_abandoned_charges()
+  rescue
+    e -> Logger.error("[Billing] taking up unfinished charges failed: #{Exception.message(e)}")
   end
 
   defp renew_all_due do

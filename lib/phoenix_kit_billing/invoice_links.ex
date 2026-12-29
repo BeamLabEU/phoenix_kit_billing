@@ -87,6 +87,7 @@ defmodule PhoenixKitBilling.InvoiceLinks do
     repo = PhoenixKit.RepoHelper.repo()
 
     repo.transaction(fn ->
+      LockWait.limit(repo)
       query = from(i in Invoice, where: i.uuid == ^uuid, lock: "FOR UPDATE")
 
       with %Invoice{} = locked <- repo.one(query),
