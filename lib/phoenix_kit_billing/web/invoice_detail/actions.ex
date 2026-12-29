@@ -319,6 +319,9 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
       {:error, :invalid_amount} ->
         {:noreply, put_flash(socket, :error, gettext("Invalid refund amount"))}
 
+      {:error, :subscription_busy} ->
+        {:noreply, put_flash(socket, :error, Errors.message(:subscription_busy))}
+
       {:error, _reason} ->
         {:noreply, put_flash(socket, :error, gettext("Failed to record refund"))}
     end

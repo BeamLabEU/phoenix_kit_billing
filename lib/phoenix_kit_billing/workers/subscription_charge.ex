@@ -207,8 +207,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   @doc """
   Takes up the mark on `invoice`, charging nothing: `:charge_in_progress` while it is
   fresh, `:interrupted` once it is old, when it becomes a charge that may have gone
-  through (past due, admins told), or `:none` when there is no mark to take up. A live
-  charge holds the subscription's lock, so this waits for it to end.
+  through (past due, admins told), or `:none` when there is no mark to take up (a paid
+  invoice just loses its mark).
+
+  A fresh mark is answered at once. Otherwise the invoice is read under the
+  subscription's lock, so a charge still running is waited for.
   """
   @spec take_up_charge(Invoice.t()) :: :charge_in_progress | :interrupted | :none
   def take_up_charge(%Invoice{subscription_uuid: uuid} = invoice) when is_binary(uuid) do
@@ -856,9 +859,14 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         )
       end)
 
-    # After the commit: a notification reports a committed fact, and in a transaction
-    # the ledger aborted its write would be lost.
-    case {result, Process.delete(@charged)} do
+    conclude(result, Process.delete(@charged), invoice, mark)
+  end
+
+  # After the commit: a notification reports a committed fact, and in a transaction
+  # the ledger aborted its write would be lost. `charge` is what `pay` noted when the
+  # provider took the money, or could not be asked whether it did.
+  defp conclude(result, charge, invoice, mark) do
+    case {result, charge} do
       {{:ok, {:paid, renewed, amount}}, _taken} ->
         _ = Notifications.payment_received(invoice, amount)
         {:ok, renewed}

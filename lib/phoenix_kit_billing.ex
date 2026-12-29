@@ -8667,7 +8667,7 @@ defmodule PhoenixKitBilling do
   # Only hand out the URL once the locked invoice still matches the charge
   # and holds the session ID that a subsequent void needs.
   defp persist_checkout_session(invoice, provider, session) do
-    # A session that cannot be recorded is closed again, whatever stopped it.
+    # A session that cannot be recorded, on a busy invoice too, is closed again.
     case LockWait.busy(fn -> record_checkout_session(invoice, provider, session) end) do
       :ok ->
         {:ok, session.url}
@@ -8692,7 +8692,7 @@ defmodule PhoenixKitBilling do
 
       {:error, reason} ->
         Logger.warning(
-          "Checkout session #{session_id} opened for an invoice that is no longer payable " <>
+          "Checkout session #{session_id} could not be recorded on its invoice and " <>
             "could not be closed: #{inspect(reason)}"
         )
     end

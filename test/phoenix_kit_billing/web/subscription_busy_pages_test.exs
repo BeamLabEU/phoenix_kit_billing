@@ -9,8 +9,8 @@ defmodule PhoenixKitBilling.Web.SubscriptionBusyPagesTest do
   use PhoenixKitBilling.LiveCase
 
   alias Ecto.Adapters.SQL
-  alias PhoenixKitBilling, as: Billing
   alias PhoenixKit.Settings
+  alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.{Invoice, Subscription}
   alias PhoenixKitBilling.Test.Repo
 
@@ -134,6 +134,21 @@ defmodule PhoenixKitBilling.Web.SubscriptionBusyPagesTest do
     assert render_submit(view, "void_invoice", %{"reason" => ""}) =~ @busy
 
     assert Repo.get!(Invoice, invoice.uuid).status == "sent"
+  end
+
+  test "Record refund says the invoice is busy", %{conn: conn} = context do
+    invoice = invoice!(context)
+    attrs = %{amount: Decimal.new("5.00"), payment_method: "bank"}
+    {:ok, _payment} = Billing.record_payment(invoice, attrs, nil)
+
+    view = open(conn, "invoices/#{invoice.uuid}")
+    lock_taken("phoenix_kit_invoices")
+
+    render_click(view, "open_refund_modal", %{})
+    render_change(view, "update_refund_form", %{"amount" => "5", "description" => "returned"})
+
+    assert render_submit(view, "record_refund", %{}) =~ @busy
+    assert Decimal.equal?(Repo.get!(Invoice, invoice.uuid).paid_amount, 5)
   end
 
   test "Pay with provider closes the session it cannot record", %{conn: conn} = context do

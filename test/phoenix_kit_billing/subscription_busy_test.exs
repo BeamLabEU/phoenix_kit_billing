@@ -229,7 +229,7 @@ defmodule PhoenixKitBilling.SubscriptionBusyTest do
     assert {:error, %Ecto.Changeset{}} =
              LockWait.short(fn ->
                Billing.update_subscription(context.subscription, %{
-                 billing_profile_uuid: Ecto.UUID.generate()
+                 subscription_type_uuid: Ecto.UUID.generate()
                })
              end)
   end

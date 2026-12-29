@@ -23,8 +23,8 @@ defmodule PhoenixKitBilling.Web.Subscriptions do
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.Activity
   alias PhoenixKitBilling.Errors
-  alias PhoenixKitBilling.LockWait
   alias PhoenixKitBilling.Events
+  alias PhoenixKitBilling.LockWait
   alias PhoenixKitBilling.Web.Trail
 
   @impl true
