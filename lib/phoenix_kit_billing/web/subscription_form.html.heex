@@ -160,18 +160,26 @@
 
               <%= if @enable_trial do %>
                 <div class="fieldset mt-2">
-                  <label class="label">
-                    <span class="fieldset-legend">{gettext("Trial days")}</span>
-                  </label>
-                  <input
+                  <.input
                     type="number"
                     name="days"
+                    label={gettext("Trial days")}
                     value={@trial_days}
+                    errors={
+                      List.wrap(
+                        trial_days_error(
+                          @subscription_types,
+                          @selected_subscription_type_uuid,
+                          @trial_days
+                        )
+                      )
+                    }
                     phx-keyup="update_trial_days"
+                    phx-blur="update_trial_days"
                     phx-debounce="300"
-                    class="input w-32"
+                    class="w-32"
                     min="1"
-                    max="365"
+                    max={max_trial_days(@subscription_types, @selected_subscription_type_uuid)}
                     placeholder="14"
                   />
                 </div>
@@ -409,7 +417,8 @@
               <% end %>
             </div>
 
-            <%= if @live_action != :edit && @enable_trial && @trial_days != "" do %>
+            <%= if @live_action != :edit && @enable_trial &&
+                  !trial_days_error(@subscription_types, @selected_subscription_type_uuid, @trial_days) do %>
               <div class="divider my-2"></div>
               <div class="space-y-1">
                 <div class="text-sm text-base-content/60">{gettext("Trial Period")}</div>
@@ -453,7 +462,8 @@
                   </div>
                 <% end %>
               <% else %>
-                <%= if @enable_trial && @trial_days != "" do %>
+                <%= if @enable_trial &&
+                      !trial_days_error(@subscription_types, @selected_subscription_type_uuid, @trial_days) do %>
                   <div class="badge badge-info">{gettext("Trialing")}</div>
                 <% else %>
                   <div class="badge badge-success">{gettext("Active")}</div>

@@ -34,7 +34,7 @@ defmodule PhoenixKitBilling.InvoiceLinks do
   """
 
   alias PhoenixKit.Utils.Routes
-  alias PhoenixKitBilling.{Invoice, Paths}
+  alias PhoenixKitBilling.{Invoice, LockWait, Paths}
 
   import Ecto.Query, only: [from: 2]
 
@@ -87,6 +87,7 @@ defmodule PhoenixKitBilling.InvoiceLinks do
     repo = PhoenixKit.RepoHelper.repo()
 
     repo.transaction(fn ->
+      LockWait.limit(repo)
       query = from(i in Invoice, where: i.uuid == ^uuid, lock: "FOR UPDATE")
 
       with %Invoice{} = locked <- repo.one(query),

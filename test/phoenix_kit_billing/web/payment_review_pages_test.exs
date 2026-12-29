@@ -146,6 +146,39 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
       assert Invoice.payment_uncertain(Billing.get_invoice!(invoice.uuid)) == nil
       refute has_element?(view, "#invoice-payment-uncertain")
     end
+
+    test "names a charge that could not be recorded, and warns before a re-charge",
+         %{conn: conn, user: user} do
+      {:ok, invoice} =
+        Billing.create_invoice(user.uuid, %{
+          subscription_uuid: UUIDv7.generate(),
+          total: Decimal.new("100.00"),
+          currency: "EUR",
+          status: "sent"
+        })
+
+      {:ok, held} =
+        Billing.record_unbooked_payment(
+          invoice,
+          %{
+            provider: "stripe",
+            charge_id: "ch_1",
+            amount: Decimal.new("100.00"),
+            currency: "EUR"
+          },
+          "not_recorded"
+        )
+
+      {:ok, view, html} = live(conn, "/en/admin/billing/invoices/#{held.uuid}")
+      assert html =~ "taken but could not be recorded"
+
+      button =
+        view
+        |> element("#invoice-unbooked-payment-0 button[phx-click=resolve_unbooked_payment]")
+        |> render()
+
+      assert button =~ "cancel the subscription first"
+    end
   end
 
   describe "the admin subscription page" do

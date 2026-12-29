@@ -5396,8 +5396,8 @@ msgstr "Jätkata saab ainult peatatud püsitellimust või püsitellimust, mille 
 
 #: lib/phoenix_kit_billing/errors.ex
 #, elixir-autogen, elixir-format
-msgid "This subscription cannot be extended while it is past due or its current period is already billed. Mark the invoice of the period as paid: the next period then starts by itself."
-msgstr "Püsitellimust ei saa pikendada, kui see on võlgnevuses või jooksva perioodi kohta on arve juba koostatud. Märkige perioodi arve makstuks: järgmine periood algab siis ise."
+msgid "This subscription cannot be extended while it is past due or its current period is already billed. If the customer has paid another way, mark the invoice of the period as paid: the next period then starts by itself."
+msgstr "Püsitellimust ei saa pikendada, kui see on võlgnevuses või jooksva perioodi kohta on arve juba koostatud. Kui klient on tasunud muul viisil, märkige perioodi arve makstuks: järgmine periood algab siis ise."
 
 #: lib/phoenix_kit_billing/errors.ex
 #, elixir-autogen, elixir-format
@@ -6242,3 +6242,48 @@ msgstr "Arveldusintervalli ei saa muuta, kuni tellimused kasutavad seda tüüpi.
 
 msgid "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
 msgstr "Selle tellimuse tüübi tingimused on pärast lehe avamist muutunud. Kontrollige hinda ja arveldusintervalli ning kinnitage uuesti."
+
+msgid "Tax rate must be a number from 0 to 100"
+msgstr "Maksumäär peab olema arv vahemikus 0 kuni 100"
+
+msgid "The saved tax rate cannot be read, so subscriptions and checkout charge no tax. Enter a number from 0 to 100."
+msgstr "Salvestatud maksumäära ei saa lugeda, seetõttu tellimustel ja kassas maksu ei arvestata. Sisestage arv vahemikus 0 kuni 100."
+
+msgid "The default tax rate in billing settings cannot be read. Nothing was saved."
+msgstr "Arvelduse seadetes olevat vaikimisi maksumäära ei saa lugeda. Midagi ei salvestatud."
+
+msgid "The default tax rate in billing settings cannot be read"
+msgstr "Arvelduse seadetes olevat vaikimisi maksumäära ei saa lugeda"
+
+msgid "Open billing settings"
+msgstr "Ava arvelduse seaded"
+
+msgid "Enter a whole number of days from 1 to %{max}"
+msgstr "Sisestage täisarv päevi vahemikus 1 kuni %{max}"
+
+msgid "Tax rate takes at most two decimal places"
+msgstr "Maksumääral võib olla kuni kaks komakohta"
+
+#, elixir-autogen, elixir-format
+msgid "The payment was taken but could not be recorded: record it by hand or refund it at the provider."
+msgstr "Makse võeti vastu, kuid seda ei õnnestunud kirjendada: kirjendage see käsitsi või tagastage teenusepakkuja juures."
+
+#, elixir-autogen, elixir-format
+msgid "Payment held for review: refund it at the provider or record it by hand."
+msgstr "Makse ootab ülevaatust: tagastage see teenusepakkuja juures või kirjendage käsitsi."
+
+#, elixir-autogen, elixir-format
+msgid "Closed: the payment is recorded on the invoice."
+msgstr "Suletud: makse on arvel kirjendatud."
+
+#, elixir-autogen, elixir-format
+msgid "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here. An unpaid subscription invoice is then charged again: if that is not wanted, cancel the subscription first. Past the grace period, the retry cancels it."
+msgstr "Kas märkida see makse lahendatuks (teenusepakkuja juures tagastatud või käsitsi kirjendatud)? Siin midagi ei tagastata ega kirjendata. Tasumata püsitellimuse arvet üritatakse seejärel uuesti debiteerida: kui seda ei soovita, tühistage enne püsitellimus. Pärast ajapikendust tühistab korduskatse selle."
+
+#, elixir-autogen, elixir-format
+msgid "A charge is in progress: try again in a minute."
+msgstr "Praegu on makse võtmine pooleli: proovige minuti pärast uuesti."
+
+#, elixir-autogen, elixir-format
+msgid "A charge is in progress at the provider. Reload the page in a minute."
+msgstr "Teenusepakkuja juures on makse võtmine pooleli. Laadige leht minuti pärast uuesti."

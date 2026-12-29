@@ -133,6 +133,7 @@ defmodule PhoenixKitBilling.Notifications do
     :currency_mismatch,
     :second_payment,
     :exceeds_remaining,
+    :not_recorded,
     :payment_uncertain
   ]
 
@@ -159,6 +160,11 @@ defmodule PhoenixKitBilling.Notifications do
   defp payment_failed_text(invoice, :exceeds_remaining) do
     "A payment for #{number(invoice)} was more than was left to pay and was held for " <>
       "review: refund it at the payment provider or record it by hand"
+  end
+
+  defp payment_failed_text(invoice, :not_recorded) do
+    "A payment for #{number(invoice)} was taken but could not be recorded: record it by " <>
+      "hand or refund it at the payment provider"
   end
 
   defp payment_failed_text(invoice, :payment_uncertain) do

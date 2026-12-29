@@ -5395,8 +5395,8 @@ msgstr "Only a paused subscription or a pending cancellation can be resumed."
 
 #: lib/phoenix_kit_billing/errors.ex
 #, elixir-autogen, elixir-format
-msgid "This subscription cannot be extended while it is past due or its current period is already billed. Mark the invoice of the period as paid: the next period then starts by itself."
-msgstr "This subscription cannot be extended while it is past due or its current period is already billed. Mark the invoice of the period as paid: the next period then starts by itself."
+msgid "This subscription cannot be extended while it is past due or its current period is already billed. If the customer has paid another way, mark the invoice of the period as paid: the next period then starts by itself."
+msgstr "This subscription cannot be extended while it is past due or its current period is already billed. If the customer has paid another way, mark the invoice of the period as paid: the next period then starts by itself."
 
 #: lib/phoenix_kit_billing/errors.ex
 #, elixir-autogen, elixir-format
@@ -6241,3 +6241,48 @@ msgstr ""
 
 msgid "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
 msgstr ""
+
+msgid "Tax rate must be a number from 0 to 100"
+msgstr "Tax rate must be a number from 0 to 100"
+
+msgid "The saved tax rate cannot be read, so subscriptions and checkout charge no tax. Enter a number from 0 to 100."
+msgstr "The saved tax rate cannot be read, so subscriptions and checkout charge no tax. Enter a number from 0 to 100."
+
+msgid "The default tax rate in billing settings cannot be read. Nothing was saved."
+msgstr "The default tax rate in billing settings cannot be read. Nothing was saved."
+
+msgid "The default tax rate in billing settings cannot be read"
+msgstr "The default tax rate in billing settings cannot be read"
+
+msgid "Open billing settings"
+msgstr "Open billing settings"
+
+msgid "Enter a whole number of days from 1 to %{max}"
+msgstr "Enter a whole number of days from 1 to %{max}"
+
+msgid "Tax rate takes at most two decimal places"
+msgstr "Tax rate takes at most two decimal places"
+
+#, elixir-autogen, elixir-format
+msgid "The payment was taken but could not be recorded: record it by hand or refund it at the provider."
+msgstr "The payment was taken but could not be recorded: record it by hand or refund it at the provider."
+
+#, elixir-autogen, elixir-format
+msgid "Payment held for review: refund it at the provider or record it by hand."
+msgstr "Payment held for review: refund it at the provider or record it by hand."
+
+#, elixir-autogen, elixir-format
+msgid "Closed: the payment is recorded on the invoice."
+msgstr "Closed: the payment is recorded on the invoice."
+
+#, elixir-autogen, elixir-format
+msgid "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here. An unpaid subscription invoice is then charged again: if that is not wanted, cancel the subscription first. Past the grace period, the retry cancels it."
+msgstr "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here. An unpaid subscription invoice is then charged again: if that is not wanted, cancel the subscription first. Past the grace period, the retry cancels it."
+
+#, elixir-autogen, elixir-format
+msgid "A charge is in progress: try again in a minute."
+msgstr "A charge is in progress: try again in a minute."
+
+#, elixir-autogen, elixir-format
+msgid "A charge is in progress at the provider. Reload the page in a minute."
+msgstr "A charge is in progress at the provider. Reload the page in a minute."

@@ -63,12 +63,14 @@ defmodule PhoenixKitBilling do
   alias PhoenixKitBilling.Events
   alias PhoenixKitBilling.Invoice
   alias PhoenixKitBilling.InvoiceEvents
+  alias PhoenixKitBilling.LockWait
   alias PhoenixKitBilling.NumberSequence
   alias PhoenixKitBilling.Order
   alias PhoenixKitBilling.OrderEvents
   alias PhoenixKitBilling.PaymentOption
   alias PhoenixKitBilling.Providers
   alias PhoenixKitBilling.Providers.MinorUnits
+  alias PhoenixKitBilling.TaxRate
   alias PhoenixKitBilling.Transaction
   alias PhoenixKitBilling.Workers.SubscriptionCharge
   alias PhoenixKitBilling.Workers.SubscriptionDunningWorker
@@ -639,26 +641,23 @@ defmodule PhoenixKitBilling do
   @doc """
   Returns the default tax rate as a Decimal (e.g., Decimal.new("0.20") for 20%).
 
-  Uses the billing settings value. When company country is configured,
-  the suggested rate from BeamLabCountries can be applied via billing settings UI.
+  Uses the billing settings value, a percentage from 0 to 100 with a dot or a comma.
+  A value that cannot be read so is logged and taxes nothing. When company country is
+  configured, the suggested rate from BeamLabCountries can be applied via billing
+  settings UI.
   """
   def get_tax_rate do
-    if tax_enabled?() do
-      rate = Settings.get_setting_cached("billing_default_tax_rate", "0")
+    case TaxRate.configured() do
+      {:ok, rate} ->
+        rate
 
-      case Decimal.parse(rate) do
-        {decimal, _} ->
-          Decimal.div(decimal, Decimal.new("100"))
+      :error ->
+        Logger.warning(
+          "[Billing] billing_default_tax_rate #{inspect(TaxRate.stored())} cannot be read " <>
+            "as a percentage from 0 to 100; no tax applied"
+        )
 
-        :error ->
-          Logger.warning(
-            "[Billing] Invalid billing_default_tax_rate #{inspect(rate)}; falling back to 0"
-          )
-
-          Decimal.new("0")
-      end
-    else
-      Decimal.new("0")
+        Decimal.new("0")
     end
   end
 
@@ -675,26 +674,11 @@ defmodule PhoenixKitBilling do
   def tax_rate_for(_no_profile), do: get_tax_rate()
 
   @doc """
-  Returns the default tax rate as integer percentage (e.g., 20 for 20%).
+  Returns the default tax rate as integer percentage (e.g., 20 for 20%), the fraction
+  of a percent dropped.
   """
   def get_tax_rate_percent do
-    if tax_enabled?() do
-      rate = Settings.get_setting_cached("billing_default_tax_rate", "0")
-
-      case Integer.parse(rate) do
-        {value, _} ->
-          value
-
-        :error ->
-          Logger.warning(
-            "[Billing] Invalid billing_default_tax_rate #{inspect(rate)}; falling back to 0"
-          )
-
-          0
-      end
-    else
-      0
-    end
+    get_tax_rate() |> Decimal.mult(100) |> Decimal.round(0, :down) |> Decimal.to_integer()
   end
 
   @doc """
@@ -4348,6 +4332,8 @@ defmodule PhoenixKitBilling do
   def trash_invoice(%Invoice{} = invoice, opts \\ []) do
     result =
       unwrap_transaction(fn ->
+        LockWait.limit(repo())
+
         case fetch_locked_invoice(invoice) do
           nil -> {:error, :invoice_not_found}
           locked -> trash_locked_invoice(locked, opts[:actor_uuid])
@@ -4519,6 +4505,8 @@ defmodule PhoenixKitBilling do
   # nobody.
   defp record_invoice_sent(invoice, recipient_email) do
     unwrap_transaction(fn ->
+      LockWait.limit(repo())
+
       case fetch_locked_invoice(invoice) do
         nil ->
           {:error, :invoice_not_found}
@@ -5257,6 +5245,8 @@ defmodule PhoenixKitBilling do
 
       result =
         repo().transaction(fn ->
+          LockWait.limit(repo())
+
           # Same FOR UPDATE row lock record_payment/3 takes. Without it a
           # concurrent payment and a mark-paid each compute the outstanding
           # balance from their own pre-transaction read and both record it,
@@ -5489,7 +5479,12 @@ defmodule PhoenixKitBilling do
   defp void_closing_checkout(invoice, reason, opts, rounds) do
     with {:ok, handled} <- close_open_checkout(invoice, opts) do
       # A transaction so the durable event commits with the void.
-      case unwrap_transaction(fn -> void_locked_invoice(invoice, reason, opts, handled) end) do
+      void = fn ->
+        LockWait.limit(repo())
+        void_locked_invoice(invoice, reason, opts, handled)
+      end
+
+      case unwrap_transaction(void) do
         {:error, :checkout_reopened} -> void_closing_checkout(invoice, reason, opts, rounds - 1)
         result -> result
       end
@@ -5734,15 +5729,16 @@ defmodule PhoenixKitBilling do
     end
   end
 
-  @unbooked_reasons ~w(currency_mismatch second_payment exceeds_remaining)
+  @unbooked_reasons ~w(currency_mismatch second_payment exceeds_remaining not_recorded)
 
   @doc """
   Keeps on the invoice a provider payment that was NOT booked, for an admin to deal
   with: refund it at the provider, or book it by hand.
 
   `reason` is `"currency_mismatch"` (the provider took another currency than the
-  invoice's), `"second_payment"` (the invoice was already paid by another payment)
-  or `"exceeds_remaining"` (more than was left to pay). The entry goes to
+  invoice's), `"second_payment"` (the invoice was already paid by another payment),
+  `"exceeds_remaining"` (more than was left to pay) or `"not_recorded"` (the money was
+  taken and the ledger write failed). The entry goes to
   `metadata["unbooked_payments"]` with `"provider"`, `"charge_id"`, `"amount"`,
   `"currency"`, `"event_id"`, `"reason"` and `"at"` (ids and amounts only), and
   `"amount_minor"` when the provider reported the amount in minor units. `charge`
@@ -5807,13 +5803,24 @@ defmodule PhoenixKitBilling do
   list) as dealt with: the admin refunded it at the provider or booked it by hand.
   The entry stays on the invoice, with `"resolved_at"` and `"resolved_by_uuid"`.
   While a held payment is open, the invoice offers no payment (see
-  `Invoice.payment_under_review?/1`).
+  `Invoice.payment_under_review?/1`). When none is left open on the invoice of a past
+  due subscription's current period, a dunning retry is queued: it charges an unpaid
+  invoice again, and moves a paid one to the next period.
 
   Returns `{:ok, invoice}`, `{:error, :not_found}` (no such entry, or the invoice is
   gone) or `{:error, :already_recorded}` (it was resolved before).
   """
   def resolve_unbooked_payment(%Invoice{} = invoice, index, opts \\ []) when is_integer(index) do
+    with {:ok, stored} <- mark_unbooked_resolved(invoice, index, opts) do
+      _ = if not Invoice.payment_under_review?(stored), do: queue_retry_after_check(stored)
+      {:ok, stored}
+    end
+  end
+
+  defp mark_unbooked_resolved(invoice, index, opts) do
     unwrap_transaction(fn ->
+      LockWait.limit(repo())
+
       with %Invoice{} = locked <- fetch_locked_invoice(invoice),
            entries = Invoice.unbooked_payments(locked),
            %{} = entry <- index >= 0 && Enum.at(entries, index) do
@@ -5863,9 +5870,13 @@ defmodule PhoenixKitBilling do
     checked = Invoice.payment_uncertain(invoice)
 
     unwrap_transaction(fn ->
+      LockWait.limit(repo())
+
       with %Invoice{} = locked <- fetch_locked_invoice(invoice),
            {:flag, %{} = flag} when flag == checked <-
              {:flag, Invoice.payment_uncertain(locked)},
+           # The charge it was made for may still be running.
+           false <- SubscriptionCharge.charge_in_progress?(flag),
            {:ok, cleared} <-
              locked
              |> Ecto.Changeset.change(metadata: Map.delete(locked.metadata, "payment_uncertain"))
@@ -5875,6 +5886,7 @@ defmodule PhoenixKitBilling do
         nil -> {:error, :not_found}
         {:flag, nil} -> {:ok, {false, repo().reload!(invoice)}}
         {:flag, _newer} -> {:error, :payment_uncertain}
+        true -> {:error, :subscription_busy}
         {:error, _changeset} = error -> error
       end
     end)
@@ -6169,10 +6181,18 @@ defmodule PhoenixKitBilling do
   def mark_overdue_invoices do
     today = Date.utc_today()
 
-    {count, _} =
+    # A charge holds its invoice locked for as long as the provider takes: stepped
+    # over, or one of them would fail the whole day's update.
+    due =
       Invoice
       |> not_trashed()
       |> where([i], i.status == "sent" and i.due_date < ^today)
+      |> lock("FOR UPDATE SKIP LOCKED")
+      |> select([i], i.uuid)
+
+    {count, _} =
+      Invoice
+      |> where([i], i.uuid in subquery(due))
       |> repo().update_all(set: [status: "overdue", updated_at: UtilsDate.utc_now()])
 
     if count > 0, do: Logger.info("[Billing] #{count} invoice(s) marked overdue")
@@ -7287,6 +7307,8 @@ defmodule PhoenixKitBilling do
   defp do_record_transaction(invoice, amount_or_fun, attrs, admin_user) do
     result =
       repo().transaction(fn ->
+        LockWait.limit(repo())
+
         # Re-check the balance on the LOCKED invoice. The caller's check runs
         # on an invoice read before the transaction, so two concurrent
         # payments could each see the same remaining balance and both pass -
@@ -7369,6 +7391,7 @@ defmodule PhoenixKitBilling do
         # update whenever the ledger sum happens to equal the old value,
         # leaving the column out of step with the ledger.
         invoice_broadcasts = apply_transaction_to_invoice(locked, amount, transaction)
+        if Decimal.positive?(amount), do: close_booked_charge(locked, transaction)
 
         transaction_broadcast =
           if Decimal.negative?(amount),
@@ -7385,6 +7408,54 @@ defmodule PhoenixKitBilling do
       {:error, changeset} ->
         repo().rollback(changeset)
     end
+  end
+
+  # A charge held as `not_recorded` that is now on the ledger (the provider's webhook
+  # booked it) leaves an admin nothing to refund or book.
+  defp close_booked_charge(%Invoice{} = locked, %Transaction{} = transaction) do
+    stored = fetch_locked_invoice(locked)
+    entries = Invoice.unbooked_payments(stored)
+    closed = Enum.map(entries, &close_if_booked(&1, transaction))
+
+    if closed != entries do
+      stored
+      |> Ecto.Changeset.change(metadata: Map.put(stored.metadata, "unbooked_payments", closed))
+      |> repo().update!()
+    end
+  end
+
+  defp close_if_booked(%{"reason" => "not_recorded"} = entry, transaction) do
+    if not is_binary(entry["resolved_at"]) and booked_charge?(entry, transaction) do
+      Map.merge(entry, %{"resolved_at" => now_iso(), "resolution" => "booked"})
+    else
+      entry
+    end
+  end
+
+  defp close_if_booked(entry, _transaction), do: entry
+
+  # The same charge: provider, currency, amount, and one of its ids.
+  defp booked_charge?(%{"amount" => amount} = entry, transaction) when is_binary(amount) do
+    entry["provider"] == transaction.payment_method and
+      entry["currency"] == transaction.currency and
+      Decimal.equal?(Decimal.new(amount), transaction.amount) and
+      shares_id?(entry, transaction)
+  end
+
+  defp booked_charge?(_entry, _transaction), do: false
+
+  defp shares_id?(entry, %Transaction{} = transaction) do
+    data = transaction.provider_data || %{}
+
+    booked = [
+      transaction.provider_transaction_id
+      | Enum.map([:charge_id, :payment_intent_id, :id], &(data[&1] || data[to_string(&1)]))
+    ]
+
+    Enum.any?(
+      [entry["charge_id"], entry["payment_intent_id"]],
+      &(is_binary(&1) and &1 != "" and &1 in booked)
+    )
   end
 
   # What the LOCKED invoice allows: see the comments in do_record_transaction/4.
@@ -8006,6 +8077,8 @@ defmodule PhoenixKitBilling do
   # that is charging this subscription.
   defp transition_subscription(%Subscription{uuid: uuid} = subscription, allowed?, refusal, build) do
     unwrap_transaction(fn ->
+      LockWait.limit(repo())
+
       stored = Subscription |> where([s], s.uuid == ^uuid) |> lock("FOR UPDATE") |> repo().one()
 
       cond do
@@ -8067,9 +8140,9 @@ defmodule PhoenixKitBilling do
   """
   def update_subscription(%Subscription{} = subscription, attrs) do
     with :ok <- ensure_payment_method_usable(subscription.user_uuid, attrs) do
-      subscription
-      |> Subscription.changeset(safe_subscription_attrs(attrs))
-      |> repo().update()
+      changeset = Subscription.changeset(subscription, safe_subscription_attrs(attrs))
+
+      LockWait.write(repo(), fn -> repo().update(changeset) end)
     end
   end
 
@@ -8158,6 +8231,8 @@ defmodule PhoenixKitBilling do
     only_if = Keyword.get(opts, :only_if, fn _stored -> true end)
 
     unwrap_transaction(fn ->
+      LockWait.limit(repo())
+
       stored = Subscription |> where([s], s.uuid == ^uuid) |> lock("FOR UPDATE") |> repo().one()
 
       cond do
@@ -8386,19 +8461,20 @@ defmodule PhoenixKitBilling do
     with {:ok, type} <- get_subscription_type(uuid) do
       %{plan_name: name, price: price, currency: currency} = plan_snapshot(type)
 
-      {count, _} =
+      moved =
         from(s in Subscription,
           where: s.subscription_type_uuid == ^type.uuid and s.status != "cancelled",
           where: s.plan_name != ^name or s.price != ^price or s.currency != ^currency
         )
-        |> repo().update_all(
-          set: [
-            plan_name: name,
-            price: price,
-            currency: currency,
-            updated_at: UtilsDate.utc_now()
-          ]
-        )
+
+      changes = [
+        plan_name: name,
+        price: price,
+        currency: currency,
+        updated_at: UtilsDate.utc_now()
+      ]
+
+      {count, _} = LockWait.write(repo(), fn -> repo().update_all(moved, set: changes) end)
 
       {:ok, count}
     end
@@ -8593,7 +8669,8 @@ defmodule PhoenixKitBilling do
   # Only hand out the URL once the locked invoice still matches the charge
   # and holds the session ID that a subsequent void needs.
   defp persist_checkout_session(invoice, provider, session) do
-    case record_checkout_session(invoice, provider, session) do
+    # A session that cannot be recorded, on a busy invoice too, is closed again.
+    case LockWait.busy(fn -> record_checkout_session(invoice, provider, session) end) do
       :ok ->
         {:ok, session.url}
 
@@ -8617,7 +8694,7 @@ defmodule PhoenixKitBilling do
 
       {:error, reason} ->
         Logger.warning(
-          "Checkout session #{session_id} opened for an invoice that is no longer payable " <>
+          "Checkout session #{session_id} could not be recorded on its invoice and " <>
             "could not be closed: #{inspect(reason)}"
         )
     end
@@ -8628,6 +8705,8 @@ defmodule PhoenixKitBilling do
   def record_checkout_session(%Invoice{} = invoice, provider, session) do
     result =
       unwrap_transaction(fn ->
+        LockWait.limit(repo())
+
         case fetch_locked_invoice(invoice) do
           nil ->
             {:error, :invoice_not_found}

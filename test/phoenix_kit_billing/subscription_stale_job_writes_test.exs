@@ -81,6 +81,9 @@ defmodule PhoenixKitBilling.SubscriptionStaleJobWritesTest do
       read = read!(context, status: "active", current_period_end: ends(0))
       {:ok, _} = Billing.cancel_subscription(read, immediately: true)
 
+      # The line is at :info, under the suite's level.
+      Logger.put_module_level(SubscriptionCharge, :info)
+      on_exit(fn -> Logger.delete_module_level(SubscriptionCharge) end)
       log = capture_log(fn -> SubscriptionCharge.mark_past_due(read) end)
 
       assert stored(read).status == "cancelled"

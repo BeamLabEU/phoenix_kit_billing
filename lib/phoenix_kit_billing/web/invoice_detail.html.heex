@@ -241,8 +241,12 @@
                       )}
                     <% "second_payment" -> %>
                       {gettext("Second payment received on a paid invoice: refund it at the provider.")}
-                    <% _ -> %>
+                    <% "exceeds_remaining" -> %>
                       {gettext("Payment of more than was left to pay held for review: refund it at the provider or record it by hand.")}
+                    <% "not_recorded" -> %>
+                      {gettext("The payment was taken but could not be recorded: record it by hand or refund it at the provider.")}
+                    <% _ -> %>
+                      {gettext("Payment held for review: refund it at the provider or record it by hand.")}
                   <% end %>
                 </p>
                 <p class="font-mono">
@@ -256,15 +260,24 @@
                     {gettext("Dealt with")}
                     <.time_ago datetime={elem(DateTime.from_iso8601(payment["resolved_at"]), 1)} />
                   </p>
+                  <p :if={payment["resolution"] == "booked"}>
+                    {gettext("Closed: the payment is recorded on the invoice.")}
+                  </p>
                 <% else %>
                   <button
                     type="button"
                     phx-click="resolve_unbooked_payment"
                     phx-value-index={index}
                     data-confirm={
-                      gettext(
-                        "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here."
-                      )
+                      if @invoice.subscription_uuid,
+                        do:
+                          gettext(
+                            "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here. An unpaid subscription invoice is then charged again: if that is not wanted, cancel the subscription first. Past the grace period, the retry cancels it."
+                          ),
+                        else:
+                          gettext(
+                            "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here."
+                          )
                     }
                     class="btn btn-xs btn-outline mt-1"
                   >
@@ -279,7 +292,14 @@
     <% end %>
 
     <%!-- The last charge may have gone through at a provider without idempotency keys. --%>
-    <%= if (uncertain = PhoenixKitBilling.Invoice.payment_uncertain(@invoice)) && @invoice.status != "paid" do %>
+    <%= if @invoice.status != "paid" && PhoenixKitBilling.Workers.SubscriptionCharge.charge_in_progress?(PhoenixKitBilling.Invoice.payment_uncertain(@invoice)) do %>
+      <div id="invoice-charge-in-progress" role="status" class="alert alert-info mb-6">
+        <.icon name="hero-arrow-path" class="w-6 h-6" />
+        <span>{gettext("A charge is in progress at the provider. Reload the page in a minute.")}</span>
+      </div>
+    <% end %>
+    <%= if (uncertain = PhoenixKitBilling.Invoice.payment_uncertain(@invoice)) && @invoice.status != "paid" &&
+          !PhoenixKitBilling.Workers.SubscriptionCharge.charge_in_progress?(uncertain) do %>
       <div id="invoice-payment-uncertain" role="alert" class="alert alert-warning mb-6">
         <.icon name="hero-exclamation-triangle" class="w-6 h-6" />
         <div class="flex-1">

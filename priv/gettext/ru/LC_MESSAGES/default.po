@@ -5410,8 +5410,8 @@ msgstr "Возобновить можно только приостановле�
 
 #: lib/phoenix_kit_billing/errors.ex
 #, elixir-autogen, elixir-format
-msgid "This subscription cannot be extended while it is past due or its current period is already billed. Mark the invoice of the period as paid: the next period then starts by itself."
-msgstr "Подписку нельзя продлить, пока она просрочена или на текущий период уже выставлен счёт. Отметьте счёт периода оплаченным: следующий период начнётся сам."
+msgid "This subscription cannot be extended while it is past due or its current period is already billed. If the customer has paid another way, mark the invoice of the period as paid: the next period then starts by itself."
+msgstr "Подписку нельзя продлить, пока она просрочена или на текущий период уже выставлен счёт. Если клиент заплатил другим способом, отметьте счёт периода оплаченным: следующий период начнётся сам."
 
 #: lib/phoenix_kit_billing/errors.ex
 #, elixir-autogen, elixir-format
@@ -6256,3 +6256,48 @@ msgstr "Расчётный интервал нельзя изменить, по�
 
 msgid "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
 msgstr "Условия этого типа подписки изменились после открытия страницы. Проверьте цену и расчётный интервал и подтвердите ещё раз."
+
+msgid "Tax rate must be a number from 0 to 100"
+msgstr "Налоговая ставка должна быть числом от 0 до 100"
+
+msgid "The saved tax rate cannot be read, so subscriptions and checkout charge no tax. Enter a number from 0 to 100."
+msgstr "Сохранённую налоговую ставку нельзя прочитать, поэтому в подписках и при оформлении заказа налог не начисляется. Введите число от 0 до 100."
+
+msgid "The default tax rate in billing settings cannot be read. Nothing was saved."
+msgstr "Налоговую ставку по умолчанию в настройках биллинга нельзя прочитать. Ничего не сохранено."
+
+msgid "The default tax rate in billing settings cannot be read"
+msgstr "Налоговую ставку по умолчанию в настройках биллинга нельзя прочитать"
+
+msgid "Open billing settings"
+msgstr "Открыть настройки биллинга"
+
+msgid "Enter a whole number of days from 1 to %{max}"
+msgstr "Введите целое число дней от 1 до %{max}"
+
+msgid "Tax rate takes at most two decimal places"
+msgstr "В налоговой ставке не больше двух знаков после запятой"
+
+#, elixir-autogen, elixir-format
+msgid "The payment was taken but could not be recorded: record it by hand or refund it at the provider."
+msgstr "Платёж взят, но его не удалось учесть: запишите его вручную или верните у провайдера."
+
+#, elixir-autogen, elixir-format
+msgid "Payment held for review: refund it at the provider or record it by hand."
+msgstr "Платёж отложен на проверку: верните его у провайдера или запишите вручную."
+
+#, elixir-autogen, elixir-format
+msgid "Closed: the payment is recorded on the invoice."
+msgstr "Закрыто: платёж учтён на счёте."
+
+#, elixir-autogen, elixir-format
+msgid "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here. An unpaid subscription invoice is then charged again: if that is not wanted, cancel the subscription first. Past the grace period, the retry cancels it."
+msgstr "Отметить этот платёж разобранным (возвращён у провайдера или записан вручную)? Здесь ничего не возвращается и не учитывается. По неоплаченному счёту подписки после этого снова спишут деньги: если это не нужно, сначала отмените подписку. После льготного срока повторная попытка отменит её."
+
+#, elixir-autogen, elixir-format
+msgid "A charge is in progress: try again in a minute."
+msgstr "Сейчас идёт списание, попробуйте через минуту."
+
+#, elixir-autogen, elixir-format
+msgid "A charge is in progress at the provider. Reload the page in a minute."
+msgstr "У провайдера сейчас идёт списание. Обновите страницу через минуту."

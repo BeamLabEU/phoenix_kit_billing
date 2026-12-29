@@ -95,4 +95,26 @@ defmodule PhoenixKitBilling.Web.SubscriptionFormUncertainChargeTest do
 
     assert_redirect(view, "/admin/billing/subscriptions/#{subscription.uuid}")
   end
+
+  test "a charge in doubt that cannot be noted leads there too", context do
+    Repo.query!("""
+    CREATE FUNCTION pkb_test_no_note() RETURNS trigger AS $$
+    BEGIN
+      IF NEW.metadata->'payment_uncertain'->>'reason' <> ':charge_started' THEN
+        RAISE EXCEPTION 'no note';
+      END IF;
+      RETURN NEW;
+    END $$ LANGUAGE plpgsql
+    """)
+
+    Repo.query!("""
+    CREATE TRIGGER pkb_test_no_note BEFORE UPDATE ON phoenix_kit_invoices
+    FOR EACH ROW EXECUTE FUNCTION pkb_test_no_note()
+    """)
+
+    {view, subscription} =
+      create(context, &Req.Test.json(&1, %{"payment_state" => "waiting_for_3ds_response"}))
+
+    assert_redirect(view, "/admin/billing/subscriptions/#{subscription.uuid}")
+  end
 end

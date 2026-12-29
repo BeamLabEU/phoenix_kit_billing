@@ -24,6 +24,7 @@ defmodule PhoenixKitBilling.Web.Subscriptions do
   alias PhoenixKitBilling.Activity
   alias PhoenixKitBilling.Errors
   alias PhoenixKitBilling.Events
+  alias PhoenixKitBilling.LockWait
   alias PhoenixKitBilling.Web.Trail
 
   @impl true
@@ -187,7 +188,9 @@ defmodule PhoenixKitBilling.Web.Subscriptions do
     subscription = Enum.find(socket.assigns.subscriptions, &(&1.uuid == uuid))
 
     if subscription do
-      case Billing.cancel_subscription(subscription, immediately: false, if_unchanged: true) do
+      case LockWait.short(fn ->
+             Billing.cancel_subscription(subscription, immediately: false, if_unchanged: true)
+           end) do
         {:ok, updated} ->
           Activity.log("billing.subscription_cancelled",
             actor_uuid: Activity.actor_uuid(socket),

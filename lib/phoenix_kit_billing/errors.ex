@@ -115,6 +115,7 @@ defmodule PhoenixKitBilling.Errors do
           | :request_failed
           | :requires_action
           | :signature_mismatch
+          | :subscription_busy
           | :subscription_changed
           | :subscription_not_changeable
           | :subscription_not_pausable
@@ -320,6 +321,9 @@ defmodule PhoenixKitBilling.Errors do
 
   def message(:signature_mismatch), do: gettext("The webhook signature does not match.")
 
+  def message(:subscription_busy),
+    do: gettext("A charge is in progress: try again in a minute.")
+
   def message(:subscription_changed),
     do: gettext("The subscription has changed since the page was opened. Check it and try again.")
 
@@ -332,7 +336,7 @@ defmodule PhoenixKitBilling.Errors do
   def message(:subscription_period_billed),
     do:
       gettext(
-        "This subscription cannot be extended while it is past due or its current period is already billed. Mark the invoice of the period as paid: the next period then starts by itself."
+        "This subscription cannot be extended while it is past due or its current period is already billed. If the customer has paid another way, mark the invoice of the period as paid: the next period then starts by itself."
       )
 
   def message(:subscription_not_resumable),

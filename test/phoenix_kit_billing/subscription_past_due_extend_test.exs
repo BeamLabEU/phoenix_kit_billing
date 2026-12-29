@@ -12,12 +12,16 @@ defmodule PhoenixKitBilling.SubscriptionPastDueExtendTest do
 
   import ExUnit.CaptureLog
 
+  alias Ecto.Adapters.SQL
   alias PhoenixKit.Settings
   alias PhoenixKitBilling, as: Billing
-  alias Ecto.Adapters.SQL
   alias PhoenixKitBilling.{PaymentMethod, Subscription}
-  alias PhoenixKitBilling.Workers.SubscriptionCharge
-  alias PhoenixKitBilling.Workers.{SubscriptionDunningWorker, SubscriptionRenewalWorker}
+
+  alias PhoenixKitBilling.Workers.{
+    SubscriptionCharge,
+    SubscriptionDunningWorker,
+    SubscriptionRenewalWorker
+  }
 
   setup do
     start_supervised!({Oban, repo: Repo, testing: :manual})
@@ -95,7 +99,12 @@ defmodule PhoenixKitBilling.SubscriptionPastDueExtendTest do
     end)
 
     charges()
-    [retry] = all_enqueued(worker: SubscriptionDunningWorker)
+    # A test may build two of these: only this one's retry.
+    [retry] =
+      all_enqueued(
+        worker: SubscriptionDunningWorker,
+        args: %{subscription_uuid: subscription.uuid}
+      )
 
     {stored(subscription), retry}
   end
@@ -245,29 +254,58 @@ defmodule PhoenixKitBilling.SubscriptionPastDueExtendTest do
     end
   end
 
-  # The query given to hosts for the subscriptions Extend has already stranded.
-  test "the query finds a past due subscription whose open invoice is for another end" do
-    {stranded, _retry} = declined!()
-    {healthy, _retry} = declined!()
+  # The query given to hosts for the subscriptions Extend has already stranded: past
+  # due, with a period invoice, and none for the period it is in now.
+  @stranded """
+  SELECT s.uuid::text
+  FROM phoenix_kit_subscriptions s
+  WHERE s.status = 'past_due'
+    AND EXISTS (
+      SELECT 1 FROM phoenix_kit_invoices i
+      WHERE i.subscription_uuid = s.uuid AND i.status <> 'void' AND i.trashed_at IS NULL
+        AND i.metadata->>'period_end' IS NOT NULL)
+    AND NOT EXISTS (
+      SELECT 1 FROM phoenix_kit_invoices i
+      WHERE i.subscription_uuid = s.uuid AND i.status <> 'void' AND i.trashed_at IS NULL
+        AND i.metadata->>'period_end' =
+            to_char(s.current_period_end AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  """
 
-    {:ok, _} =
-      Billing.update_subscription(stranded, %{
-        current_period_end: DateTime.add(stranded.current_period_end, 30, :day)
+  defp move_end!(subscription, days) do
+    {:ok, moved} =
+      Billing.update_subscription(subscription, %{
+        current_period_end: DateTime.add(subscription.current_period_end, days, :day)
       })
 
-    %{rows: rows} =
-      SQL.query!(Repo, """
-      SELECT DISTINCT s.uuid::text
-      FROM phoenix_kit_subscriptions s
-      JOIN phoenix_kit_invoices i ON i.subscription_uuid = s.uuid
-      WHERE s.status = 'past_due'
-        AND i.status IN ('sent', 'overdue')
-        AND i.trashed_at IS NULL
-        AND i.metadata->>'period_end' IS DISTINCT FROM
-            to_char(s.current_period_end, 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
-      """)
+    moved
+  end
 
-    assert [stranded.uuid] == List.flatten(rows)
+  test "the query finds the stranded ones and no healthy one, in any time zone" do
+    {stranded, _retry} = declined!()
+    {stranded_paid, _retry} = declined!()
+    {healthy, _retry} = declined!()
+    {healthy_with_an_old_one, _retry} = declined!()
+
+    move_end!(stranded, 30)
+
+    {:ok, _} = Billing.mark_invoice_paid(period_invoice(stranded_paid))
+    move_end!(stranded_paid, 30)
+
+    old = DateTime.add(healthy_with_an_old_one.current_period_end, -30, :day)
+
+    {:ok, _} =
+      Billing.create_invoice(healthy_with_an_old_one.user_uuid, %{
+        subscription_uuid: healthy_with_an_old_one.uuid,
+        total: Decimal.new("5.00"),
+        currency: "EUR",
+        status: "sent",
+        metadata: %{"period_end" => DateTime.to_iso8601(old)}
+      })
+
+    SQL.query!(Repo, "SET LOCAL TIME ZONE 'Europe/Tallinn'")
+    %{rows: rows} = SQL.query!(Repo, @stranded)
+
+    assert Enum.sort(List.flatten(rows)) == Enum.sort([stranded.uuid, stranded_paid.uuid])
     refute healthy.uuid in List.flatten(rows)
   end
 end
