@@ -21,7 +21,7 @@ The four unique workers (`SubscriptionRenewalWorker`, `SubscriptionDunningWorker
 version 14 does not have that state, so the insert fails: no renewal, no dunning retry,
 no order or invoice event. Core found this in its own workers (core PR #1153).
 
-Fixed in `dddceff`: the states are written out, and `oban_unique_states_test.exs` fails on a worker
+Fixed in `2dd97be`: the states are written out, and `oban_unique_states_test.exs` fails on a worker
 that does not do so. It is found by reading, and by core's finding; it was not reproduced
 in billing against an old schema.
 
