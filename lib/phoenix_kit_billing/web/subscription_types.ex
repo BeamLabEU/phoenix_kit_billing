@@ -98,9 +98,8 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypes do
 
       {:error, reason} ->
         {:noreply,
-         put_flash(
+         refused(
            socket,
-           :error,
            gettext("Failed to apply the price: %{reason}", reason: Errors.message(reason))
          )}
     end
@@ -133,9 +132,8 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypes do
 
         {:error, reason} ->
           {:noreply,
-           put_flash(
+           refused(
              socket,
-             :error,
              gettext("Failed to update subscription type: %{reason}",
                reason: Errors.message(reason)
              )
@@ -167,9 +165,8 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypes do
 
         {:error, reason} when reason in [:has_active_subscriptions, :has_subscriptions] ->
           {:noreply,
-           put_flash(
+           refused(
              socket,
-             :error,
              gettext(
                "Cannot delete subscription type with active subscriptions. Deactivate it instead."
              )
@@ -177,9 +174,8 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypes do
 
         {:error, reason} ->
           {:noreply,
-           put_flash(
+           refused(
              socket,
-             :error,
              gettext("Failed to delete subscription type: %{reason}",
                reason: Errors.message(reason)
              )
@@ -188,5 +184,10 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypes do
     else
       {:noreply, put_flash(socket, :error, gettext("Subscription type not found"))}
     end
+  end
+
+  # The list is read again: what was refused may have been changed or deleted meanwhile.
+  defp refused(socket, message) do
+    socket |> load_subscription_types() |> put_flash(:error, message)
   end
 end

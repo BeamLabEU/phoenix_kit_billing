@@ -654,8 +654,9 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
 
       {:error, reason} ->
         {:noreply,
-         put_flash(
-           socket,
+         socket
+         |> reload_invoice()
+         |> put_flash(
            :error,
            gettext("Failed to generate receipt: %{reason}", reason: Errors.message(reason))
          )}

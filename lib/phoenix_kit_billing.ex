@@ -1174,7 +1174,7 @@ defmodule PhoenixKitBilling do
     currency
     |> Currency.changeset(attrs)
     |> stamp_rate_change(:update)
-    |> repo().update()
+    |> repo().update(stale_error_field: :uuid)
     |> maybe_invalidate_currency_cache()
     |> maybe_broadcast_currencies_changed()
   end
@@ -1264,7 +1264,9 @@ defmodule PhoenixKitBilling do
         #    checked against the CALLER's copy, is re-checked here against
         #    what the database currently holds — the value step 1 is about
         #    to divide every rate by.
-        fresh_before = repo().get_by!(Currency, uuid: currency.uuid)
+        fresh_before = repo().get_by(Currency, uuid: currency.uuid)
+
+        if is_nil(fresh_before), do: repo().rollback(:not_found)
 
         if is_nil(fresh_before.exchange_rate) or
              Decimal.compare(fresh_before.exchange_rate, 0) != :gt do
@@ -1621,7 +1623,7 @@ defmodule PhoenixKitBilling do
 
       true ->
         currency
-        |> repo().delete()
+        |> repo().delete(stale_error_field: :uuid)
         |> maybe_invalidate_currency_cache()
         |> maybe_broadcast_currencies_changed()
     end
@@ -2215,7 +2217,7 @@ defmodule PhoenixKitBilling do
     result =
       profile
       |> BillingProfile.changeset(attrs)
-      |> save_keeping_one_default(&repo().update(&1))
+      |> save_keeping_one_default(&repo().update(&1, stale_error_field: :uuid))
 
     case result do
       {:ok, updated_profile} ->

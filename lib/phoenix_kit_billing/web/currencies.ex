@@ -25,6 +25,7 @@ defmodule PhoenixKitBilling.Web.Currencies do
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.Activity
   alias PhoenixKitBilling.Currency
+  alias PhoenixKitBilling.Errors
   alias PhoenixKitBilling.Web.Trail
 
   @impl true
@@ -293,9 +294,23 @@ defmodule PhoenixKitBilling.Web.Currencies do
     sorted_priority ++ Enum.sort_by(rest, & &1.code)
   end
 
-  defp gated_event("toggle_enabled", %{"uuid" => uuid}, socket) do
-    currency = Enum.find(socket.assigns.currencies, &(&1.uuid == uuid))
+  defp gated_event("toggle_enabled", %{"uuid" => uuid}, socket),
+    do: with_stored(socket, uuid, &toggle_enabled(socket, &1))
 
+  defp gated_event("set_default", %{"uuid" => uuid}, socket),
+    do: with_stored(socket, uuid, &make_default(socket, &1))
+
+  defp gated_event("delete_currency", %{"uuid" => uuid}, socket),
+    do: with_stored(socket, uuid, &delete(socket, &1))
+
+  defp gated_event("save", %{"currency" => params}, socket) do
+    case socket.assigns.editing_currency do
+      nil -> save(socket, params)
+      %{uuid: uuid} -> with_stored(socket, uuid, fn _listed -> save(socket, params) end)
+    end
+  end
+
+  defp toggle_enabled(socket, currency) do
     case Billing.update_currency(currency, %{enabled: !currency.enabled}) do
       {:ok, updated} ->
         Activity.log("billing.currency_updated",
@@ -312,13 +327,11 @@ defmodule PhoenixKitBilling.Web.Currencies do
          |> put_flash(:info, gettext("Currency updated"))}
 
       {:error, _changeset} ->
-        {:noreply, put_flash(socket, :error, gettext("Failed to update currency"))}
+        {:noreply, refused(socket, gettext("Failed to update currency"))}
     end
   end
 
-  defp gated_event("set_default", %{"uuid" => uuid}, socket) do
-    currency = Enum.find(socket.assigns.currencies, &(&1.uuid == uuid))
-
+  defp make_default(socket, currency) do
     case Billing.set_default_currency(currency) do
       {:ok, updated} ->
         Activity.log("billing.currency_set_default",
@@ -335,11 +348,11 @@ defmodule PhoenixKitBilling.Web.Currencies do
          |> put_flash(:info, gettext("%{code} set as default currency", code: currency.code))}
 
       {:error, _reason} ->
-        {:noreply, put_flash(socket, :error, gettext("Failed to set default currency"))}
+        {:noreply, refused(socket, gettext("Failed to set default currency"))}
     end
   end
 
-  defp gated_event("save", %{"currency" => params}, socket) do
+  defp save(socket, params) do
     params = normalize_currency_params(params)
 
     result =
@@ -381,9 +394,7 @@ defmodule PhoenixKitBilling.Web.Currencies do
     end
   end
 
-  defp gated_event("delete_currency", %{"uuid" => uuid}, socket) do
-    currency = Enum.find(socket.assigns.currencies, &(&1.uuid == uuid))
-
+  defp delete(socket, currency) do
     case Billing.delete_currency(currency) do
       {:ok, _currency} ->
         Activity.log("billing.currency_deleted",
@@ -400,20 +411,37 @@ defmodule PhoenixKitBilling.Web.Currencies do
          |> put_flash(:info, gettext("%{code} deleted", code: currency.code))}
 
       {:error, :is_default} ->
-        {:noreply, put_flash(socket, :error, gettext("Cannot delete the default currency"))}
+        {:noreply, refused(socket, gettext("Cannot delete the default currency"))}
 
       {:error, :currency_in_use} ->
         {:noreply,
-         put_flash(
-           socket,
-           :error,
-           gettext("Cannot delete currency — it is used by existing orders")
-         )}
+         refused(socket, gettext("Cannot delete currency — it is used by existing orders"))}
 
       {:error, _other} ->
-        {:noreply, put_flash(socket, :error, gettext("Failed to delete currency"))}
+        {:noreply, refused(socket, gettext("Failed to delete currency"))}
     end
   end
+
+  # The row the person pressed, while the currency is still stored: another admin may
+  # have deleted it since the list was read.
+  defp with_stored(socket, uuid, fun) do
+    listed = Enum.find(socket.assigns.currencies, &(&1.uuid == uuid))
+
+    if listed && Billing.get_currency(uuid) do
+      fun.(listed)
+    else
+      socket =
+        socket
+        |> assign(:show_form, false)
+        |> assign(:editing_currency, nil)
+        |> assign(:form, nil)
+
+      {:noreply, refused(socket, Errors.message(:not_found))}
+    end
+  end
+
+  # The list is read again after every refusal.
+  defp refused(socket, message), do: socket |> load_currencies() |> put_flash(:error, message)
 
   defp gated_event("import_selected", _params, socket) do
     selected = socket.assigns.selected_imports
