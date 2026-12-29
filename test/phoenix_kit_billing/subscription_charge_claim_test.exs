@@ -287,6 +287,38 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
       assert alerts(admin) == 1
     end
 
+    # The connection to the database can be gone by the time a slow provider answers.
+    test "when a doubtful charge cannot be noted, the job does not fail and nothing repeats it",
+         %{admin: admin} do
+      subscription = due!()
+
+      Repo.query!("""
+      CREATE FUNCTION pkb_test_no_note() RETURNS trigger AS $$
+      BEGIN
+        IF NEW.metadata->'payment_uncertain'->>'reason' <> ':charge_started' THEN
+          RAISE EXCEPTION 'no note';
+        END IF;
+        RETURN NEW;
+      END $$ LANGUAGE plpgsql
+      """)
+
+      Repo.query!("""
+      CREATE TRIGGER pkb_test_no_note BEFORE UPDATE ON phoenix_kit_invoices
+      FOR EACH ROW EXECUTE FUNCTION pkb_test_no_note()
+      """)
+
+      provider(subscription, settled(%{"payment_state" => "waiting_for_3ds_response"}))
+
+      capture_log(fn -> assert {:ok, :payment_uncertain} = renew(subscription) end)
+
+      assert [_one] = asked()
+      assert %{"reason" => ":charge_started"} = mark(subscription)
+      assert alerts(admin) == 1
+
+      assert {:snooze, _} = renew(subscription)
+      assert asked() == []
+    end
+
     test "when a taken charge cannot even be noted, the mark stays" do
       subscription = due!()
 
