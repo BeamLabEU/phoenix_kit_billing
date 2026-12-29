@@ -675,7 +675,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   defp not_marked(%Subscription{uuid: uuid}, reason) do
     Logger.error(
       "Subscription #{uuid} was charged, the payment is not recorded, and it could not be " <>
-        "marked past due: #{inspect(reason)}. Check it before the next renewal run."
+        "marked past due: #{brief(reason)}. Check it before the next renewal run."
     )
 
     {:ok, :charged_not_recorded}
@@ -924,6 +924,13 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       end
   end
 
+  # What a log line says of a refusal: its kind. A changeset carries the provider's
+  # answer and the buyer's details.
+  defp brief(%Ecto.Changeset{errors: errors}), do: inspect({:invalid, Keyword.keys(errors)})
+  defp brief({:raised, _name} = raised), do: inspect(raised)
+  defp brief(reason) when is_atom(reason), do: inspect(reason)
+  defp brief(_other), do: "an unexpected answer"
+
   # The kind of failure only: a message may carry the row's values.
   defp failure(:error, %{__exception__: true, __struct__: name}), do: {:raised, name}
   defp failure(kind, _value), do: {:raised, kind}
@@ -934,7 +941,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   defp not_recorded(%Invoice{} = invoice, charge, reason) do
     Logger.error(
       "Charged #{charge.amount} #{charge.currency} for invoice #{invoice.invoice_number} " <>
-        "(#{invoice.uuid}) but failed to record it: #{inspect(reason)}. Charge " <>
+        "(#{invoice.uuid}) but failed to record it: #{brief(reason)}. Charge " <>
         "#{inspect(charge.charge_id)}: reconcile it by hand; it will not be retried."
     )
 
@@ -1102,7 +1109,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   defp not_held(invoice, charge, error) do
     Logger.error(
       "Could not keep the charge #{inspect(charge.charge_id)} on invoice " <>
-        "#{invoice.uuid}: #{inspect(error)}"
+        "#{invoice.uuid}: #{brief(error)}"
     )
 
     :not_held
@@ -1131,7 +1138,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         # refusal aborted this transaction, so only a rollback is left from here.
         Logger.error(
           "Payment for invoice #{invoice.invoice_number} refused by the ledger: " <>
-            inspect(reason)
+            brief(reason)
         )
 
         repo.rollback({:charged_not_recorded, reason})
