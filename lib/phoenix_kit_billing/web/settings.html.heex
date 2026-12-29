@@ -84,6 +84,7 @@
                   name="tax_rate"
                   label={gettext("Default Tax Rate (%)")}
                   value={@tax_rate}
+                  errors={List.wrap(@tax_rate_error)}
                   class="input-sm"
                   phx-change="tax_rate_changed"
                 />

@@ -41,6 +41,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
   alias PhoenixKitBilling.Errors
   alias PhoenixKitBilling.Order
   alias PhoenixKitBilling.Paths
+  alias PhoenixKitBilling.TaxRate
   alias PhoenixKitBilling.Web.Trail
 
   @input_names %{name: "name", description: "desc", quantity: "qty", unit_price: "price"}
@@ -79,7 +80,8 @@ defmodule PhoenixKitBilling.Web.OrderForm do
        |> assign(:selected_billing_profile_uuid, nil)
        |> assign(:country_tax_rate, nil)
        |> assign(:country_name, nil)
-       |> assign(:country_vat_percent, nil)}
+       |> assign(:country_vat_percent, nil)
+       |> assign(:tax_rate_unreadable?, false)}
     else
       {:ok,
        socket
@@ -132,6 +134,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
       })
 
     socket
+    |> assign(:tax_rate_unreadable?, TaxRate.configured() == :error)
     |> Trail.billing(gettext("New order"), [Trail.orders()])
     |> assign(:order, nil)
     |> assign(:form, to_form(changeset))
@@ -378,6 +381,12 @@ defmodule PhoenixKitBilling.Web.OrderForm do
       {:ok, params} ->
         save_order(socket, params)
 
+      {:error, :tax_rate_unreadable} ->
+        message =
+          gettext("The default tax rate in billing settings cannot be read. Nothing was saved.")
+
+        {:noreply, put_flash(socket, :error, message)}
+
       :error ->
         message =
           gettext(
@@ -479,8 +488,12 @@ defmodule PhoenixKitBilling.Web.OrderForm do
   defp pricing_terms(%{assigns: %{country_tax_rate: %Decimal{} = rate}}),
     do: {:ok, rate, Decimal.new(0)}
 
-  defp pricing_terms(_socket),
-    do: {:ok, get_tax_rate_decimal(Billing.get_config()), Decimal.new(0)}
+  defp pricing_terms(_socket) do
+    case TaxRate.configured() do
+      {:ok, rate} -> {:ok, rate, Decimal.new(0)}
+      :error -> {:error, :tax_rate_unreadable}
+    end
+  end
 
   # The first storefront release stored the tax amount and left the rate at 0, so
   # pricing a change at the stored rate would drop the tax. Such a rate is read
@@ -695,17 +708,6 @@ defmodule PhoenixKitBilling.Web.OrderForm do
     case Number.parse_decimal(value) do
       {:ok, decimal} -> decimal
       {:error, _reason} -> Decimal.new(0)
-    end
-  end
-
-  defp get_tax_rate_decimal(config) do
-    if config.tax_enabled do
-      # Settings stores "20" for 20%, schema needs 0.20
-      config.default_tax_rate
-      |> Decimal.new()
-      |> Decimal.div(Decimal.new(100))
-    else
-      Decimal.new("0")
     end
   end
 

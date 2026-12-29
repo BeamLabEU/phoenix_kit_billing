@@ -2,8 +2,8 @@ defmodule PhoenixKitBilling.Web.DecimalInputMigrationTest do
   @moduledoc """
   Coverage for the `<.decimal_input>` migration: every site that used to be a
   browser `type="number"` control or a hand-rolled `Decimal.parse`/`Float.parse`
-  now accepts a comma OR a dot, unrounded, and rejects garbage the same way it
-  did before (a changeset error, or a safe fallback — never a crash).
+  now accepts a comma OR a dot, unrounded, and rejects garbage without crashing
+  (a changeset error, a refusal, or a safe fallback).
   """
 
   use PhoenixKitBilling.LiveCase, async: false
@@ -51,9 +51,8 @@ defmodule PhoenixKitBilling.Web.DecimalInputMigrationTest do
       assert Settings.get_setting("billing_default_tax_rate") == "7.25"
     end
 
-    test "garbage is stored as-is, same as before the migration (reader falls back to 0)", %{
-      conn: conn
-    } do
+    test "garbage is refused and the stored rate kept", %{conn: conn} do
+      Settings.update_setting("billing_default_tax_rate", "0")
       {:ok, view, _html} = live(conn, "/en/admin/settings/billing")
 
       view
@@ -66,7 +65,7 @@ defmodule PhoenixKitBilling.Web.DecimalInputMigrationTest do
       })
       |> render_submit()
 
-      assert Settings.get_setting("billing_default_tax_rate") == "not-a-number"
+      assert Settings.get_setting("billing_default_tax_rate") == "0"
     end
 
     test "a blank rate takes the same non-rejected path as before the migration", %{conn: conn} do
