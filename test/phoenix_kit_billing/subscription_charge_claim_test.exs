@@ -17,7 +17,15 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.{Invoice, PaymentMethod, Subscription}
 
-  alias PhoenixKitBilling.Workers.{SubscriptionDunningWorker, SubscriptionRenewalWorker}
+  alias PhoenixKitBilling.Utils.WebhookProcessor
+
+  alias PhoenixKitBilling.Workers.{
+    SubscriptionCharge,
+    SubscriptionDunningWorker,
+    SubscriptionRenewalWorker
+  }
+
+  alias PhoenixKitBilling.Providers.Types.WebhookEventData
 
   @everypay ~w(enabled api_username api_secret account_name)
   @unsure "may have gone through"
@@ -169,6 +177,76 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
     invoice |> Ecto.Changeset.change(metadata: metadata) |> Repo.update!()
   end
 
+  defp mark_of_first_invoice(subscription) do
+    from(i in Invoice,
+      where: i.subscription_uuid == ^subscription.uuid,
+      order_by: [asc: i.inserted_at],
+      limit: 1
+    )
+    |> Repo.one!()
+    |> Invoice.payment_uncertain()
+  end
+
+  # A trial's subscription whose period has an invoice nothing was paid on.
+  defp billed!(subscription) do
+    {:ok, invoice} =
+      Billing.create_invoice(stored(subscription).user_uuid, %{
+        subscription_uuid: subscription.uuid,
+        status: "sent",
+        currency: "EUR",
+        subtotal: Decimal.new("5.00"),
+        total: Decimal.new("5.00"),
+        line_items: [
+          %{"name" => "Plan", "quantity" => 1, "unit_price" => "5.00", "total" => "5.00"}
+        ],
+        metadata: %{"period_end" => DateTime.to_iso8601(stored(subscription).current_period_end)}
+      })
+
+    invoice
+  end
+
+  defp signup! do
+    {:ok, type} =
+      Billing.create_subscription_type(%{
+        name: "Plan",
+        slug: "plan-#{System.unique_integer([:positive])}",
+        price: Decimal.new("5.00"),
+        currency: "EUR"
+      })
+
+    user = fixture_user()
+
+    {:ok, method} =
+      %PaymentMethod{}
+      |> PaymentMethod.changeset(%{
+        provider: "everypay",
+        provider_payment_method_id: "tok_first",
+        provider_customer_id: "cus_1",
+        user_uuid: user.uuid,
+        status: "active"
+      })
+      |> Repo.insert()
+
+    {type, user, method}
+  end
+
+  defp forbid_noting_a_doubt do
+    Repo.query!("""
+    CREATE FUNCTION pkb_test_no_note() RETURNS trigger AS $$
+    BEGIN
+      IF NEW.metadata->'payment_uncertain'->>'reason' <> ':charge_started' THEN
+        RAISE EXCEPTION 'no note';
+      END IF;
+      RETURN NEW;
+    END $$ LANGUAGE plpgsql
+    """)
+
+    Repo.query!("""
+    CREATE TRIGGER pkb_test_no_note BEFORE UPDATE ON phoenix_kit_invoices
+    FOR EACH ROW EXECUTE FUNCTION pkb_test_no_note()
+    """)
+  end
+
   defp alerts(user) do
     {rows, _total} = Notifications.list_for_user(user.uuid)
     Enum.count(rows, &(&1.metadata["notification_text"] =~ @unsure))
@@ -292,20 +370,7 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
          %{admin: admin} do
       subscription = due!()
 
-      Repo.query!("""
-      CREATE FUNCTION pkb_test_no_note() RETURNS trigger AS $$
-      BEGIN
-        IF NEW.metadata->'payment_uncertain'->>'reason' <> ':charge_started' THEN
-          RAISE EXCEPTION 'no note';
-        END IF;
-        RETURN NEW;
-      END $$ LANGUAGE plpgsql
-      """)
-
-      Repo.query!("""
-      CREATE TRIGGER pkb_test_no_note BEFORE UPDATE ON phoenix_kit_invoices
-      FOR EACH ROW EXECUTE FUNCTION pkb_test_no_note()
-      """)
+      forbid_noting_a_doubt()
 
       provider(subscription, settled(%{"payment_state" => "waiting_for_3ds_response"}))
 
@@ -343,6 +408,248 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
 
       capture_log(fn -> dun(subscription) end)
       assert asked() == []
+    end
+  end
+
+  # -- what becomes of a mark ---------------------------------------------------
+
+  describe "a mark on an invoice that was paid after all" do
+    test "goes with the period moving on, and nobody is alerted", %{admin: admin} do
+      subscription = died!()
+      age_mark(subscription)
+
+      subscription
+      |> stored()
+      |> Ecto.Changeset.change(status: "past_due")
+      |> Repo.update!()
+
+      {:ok, _paid} = Billing.mark_invoice_paid(invoice(subscription))
+      provider(subscription, settled())
+
+      dun(subscription)
+
+      assert asked() == []
+      assert stored(subscription).status == "active"
+      assert mark_of_first_invoice(subscription) == nil
+      assert alerts(admin) == 0
+    end
+  end
+
+  describe "a mark whose card has since been changed or removed" do
+    test "still names the provider that was asked" do
+      subscription = died!()
+      noted = mark(subscription)
+      age_mark(subscription)
+      aged = mark(subscription)
+
+      subscription
+      |> stored()
+      |> Ecto.Changeset.change(payment_method_uuid: nil)
+      |> Repo.update!()
+
+      capture_log(fn -> assert {:ok, :payment_uncertain} = renew(subscription) end)
+
+      assert %{"reason" => ":charge_interrupted", "provider" => "everypay"} =
+               taken_up = mark(subscription)
+
+      assert taken_up["id"] == noted["id"]
+      assert taken_up["at"] == aged["at"]
+    end
+  end
+
+  describe "the daily run and a mark nobody else would pick up" do
+    test "hands it to an admin on a cancelled subscription", %{admin: admin} do
+      subscription = died!()
+      age_mark(subscription)
+      noted = invoice(subscription)
+
+      {:ok, _} = Billing.cancel_subscription(stored(subscription), immediately: true)
+      {:ok, _} = Billing.void_invoice(noted)
+
+      capture_log(fn -> perform_job(SubscriptionRenewalWorker, %{}) end)
+
+      assert %{"reason" => ":charge_interrupted"} =
+               Invoice.payment_uncertain(Repo.get!(Invoice, noted.uuid))
+
+      assert stored(subscription).status == "cancelled"
+      assert alerts(admin) == 1
+      assert asked() == []
+    end
+
+    test "leaves a fresh one alone", %{admin: admin} do
+      subscription = died!()
+
+      subscription
+      |> stored()
+      |> Ecto.Changeset.change(status: "paused")
+      |> Repo.update!()
+
+      capture_log(fn -> perform_job(SubscriptionRenewalWorker, %{}) end)
+
+      assert %{"reason" => ":charge_started"} = mark(subscription)
+      assert alerts(admin) == 0
+    end
+  end
+
+  describe "handing a mark over" do
+    test "never charges, mark or no mark" do
+      subscription = died!()
+      noted = invoice(subscription)
+
+      assert SubscriptionCharge.take_up_charge(noted) == :charge_in_progress
+
+      noted
+      |> Ecto.Changeset.change(metadata: Map.delete(noted.metadata, "payment_uncertain"))
+      |> Repo.update!()
+
+      provider(subscription, settled())
+      assert SubscriptionCharge.take_up_charge(noted) == :none
+      assert asked() == []
+    end
+
+    test "is refused to the admin while the charge may still be running" do
+      subscription = died!()
+
+      assert {:error, :subscription_busy} =
+               Billing.confirm_no_payment_taken(invoice(subscription))
+
+      assert %{"reason" => ":charge_started"} = mark(subscription)
+
+      age_mark(subscription)
+      assert {:ok, _} = Billing.confirm_no_payment_taken(invoice(subscription))
+      assert mark(subscription) == nil
+    end
+  end
+
+  describe "a first charge" do
+    test "is marked like any other" do
+      {type, user, method} = signup!()
+      test_pid = self()
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        noted = Repo.one!(from(i in Invoice, where: i.user_uuid == ^user.uuid))
+        send(test_pid, {:asked, Invoice.payment_uncertain(noted)})
+        settled().(conn)
+      end)
+
+      {:ok, subscription} =
+        Billing.create_subscription(user.uuid, %{
+          subscription_type_uuid: type.uuid,
+          payment_method_uuid: method.uuid
+        })
+
+      assert [%{"reason" => ":charge_started"}] = asked()
+      assert mark(subscription) == nil
+    end
+
+    # The form leads away from itself on this shape; a second Create would charge again.
+    test "that may have gone through and cannot be noted says so as the others do" do
+      {type, user, method} = signup!()
+      forbid_noting_a_doubt()
+      Req.Test.stub(__MODULE__, settled(%{"payment_state" => "waiting_for_3ds_response"}))
+
+      capture_log(fn ->
+        assert {:error, {:payment_uncertain, _}} =
+                 Billing.create_subscription(user.uuid, %{
+                   subscription_type_uuid: type.uuid,
+                   payment_method_uuid: method.uuid
+                 })
+      end)
+    end
+  end
+
+  test "a mark that cannot be taken off after a hold stops the next charge" do
+    subscription = due!()
+
+    Repo.query!("""
+    CREATE FUNCTION pkb_test_no_release() RETURNS trigger AS $$
+    BEGIN
+      IF OLD.metadata ? 'unbooked_payments' AND NOT NEW.metadata ? 'payment_uncertain' THEN
+        RAISE EXCEPTION 'no release';
+      END IF;
+      RETURN NEW;
+    END $$ LANGUAGE plpgsql
+    """)
+
+    Repo.query!("""
+    CREATE TRIGGER pkb_test_no_release BEFORE UPDATE ON phoenix_kit_invoices
+    FOR EACH ROW EXECUTE FUNCTION pkb_test_no_release()
+    """)
+
+    provider(subscription, settled(%{"currency" => "USD"}))
+
+    capture_log(fn ->
+      assert {:error, {:charged_not_recorded, :currency_mismatch}} = renew(subscription)
+    end)
+
+    assert %{"reason" => ":charge_started"} = mark(subscription)
+    assert [_one] = asked()
+
+    capture_log(fn -> dun(subscription) end)
+    assert asked() == []
+  end
+
+  # A provider redelivers what was not answered with a 2xx: the failed event must be
+  # taken up again, not dropped as a duplicate.
+  test "a webhook the database could not take is processed when it comes again" do
+    subscription = due!()
+    provider(subscription, fn conn -> Req.Test.json(conn, %{}) end)
+    noted = billed!(subscription)
+
+    event = %WebhookEventData{
+      provider: :stripe,
+      event_id: "evt_busy",
+      type: "checkout.completed",
+      data: %{
+        mode: "payment",
+        invoice_uuid: noted.uuid,
+        payment_status: "paid",
+        amount_total: 500,
+        currency: "eur",
+        charge_id: "ch_busy",
+        session_id: "cs_busy"
+      }
+    }
+
+    Repo.query!(
+      "ALTER TABLE phoenix_kit_transactions ADD CONSTRAINT pkb_test_down CHECK (false) NOT VALID"
+    )
+
+    capture_log(fn -> assert {:error, _} = WebhookProcessor.process(event) end)
+
+    Repo.query!("ALTER TABLE phoenix_kit_transactions DROP CONSTRAINT pkb_test_down")
+    capture_log(fn -> assert {:ok, _} = WebhookProcessor.process(event) end)
+
+    assert Repo.get!(Invoice, noted.uuid).status == "paid"
+  end
+
+  describe "the limits" do
+    test "the providers' requests fit in the charge, and the charge in the wait" do
+      assert %{transaction_ms: transaction, abandoned_after_s: abandoned} =
+               SubscriptionCharge.charge_limits()
+
+      assert transaction > 150_000
+      assert abandoned * 1000 > transaction
+    end
+
+    test "the charge's transaction is given that limit" do
+      {:ok, ast} =
+        "lib/phoenix_kit_billing/workers/subscription_charge.ex"
+        |> File.read!()
+        |> Code.string_to_quoted()
+
+      {_, given?} =
+        Macro.prewalk(ast, false, fn
+          {{:., _, [{:repo, _, _}, :transaction]}, _,
+           [_fun, [timeout: {:@, _, [{:charge_timeout_ms, _, _}]}]]} = node,
+          _ ->
+            {node, true}
+
+          node, found ->
+            {node, found}
+        end)
+
+      assert given?
     end
   end
 end
