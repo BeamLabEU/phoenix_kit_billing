@@ -2629,6 +2629,9 @@ msgstr "Виберіть новий тип підписки"
 msgid "Select User *"
 msgstr "Виберіть користувача *"
 
+msgid "Select a currency..."
+msgstr "Виберіть валюту..."
+
 #: lib/phoenix_kit_billing/web/order_form.html.heex:31
 #, elixir-autogen, elixir-format
 msgid "Select a customer..."

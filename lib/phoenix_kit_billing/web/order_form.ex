@@ -19,6 +19,9 @@ defmodule PhoenixKitBilling.Web.OrderForm do
 
   Of the order's own fields the save takes from the client only those the form
   has an input for: currency, status and the two kinds of notes.
+
+  The currency select offers the enabled currencies and the one the order is
+  already in (see `PhoenixKitBilling.Web.CurrencySelect`).
   """
 
   use Phoenix.LiveView
@@ -38,10 +41,12 @@ defmodule PhoenixKitBilling.Web.OrderForm do
   alias PhoenixKit.Utils.UUID
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.Activity
+  alias PhoenixKitBilling.Currency
   alias PhoenixKitBilling.Errors
   alias PhoenixKitBilling.Order
   alias PhoenixKitBilling.Paths
   alias PhoenixKitBilling.TaxRate
+  alias PhoenixKitBilling.Web.CurrencySelect
   alias PhoenixKitBilling.Web.Trail
 
   @input_names %{name: "name", description: "desc", quantity: "qty", unit_price: "price"}
@@ -67,6 +72,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
        |> assign(:project_title, nil)
        |> assign(:users, [])
        |> assign(:currencies, [])
+       |> assign(:currency_options, [])
        # No DB in mount (see above), so no real currency to offer yet —
        # `nil`, not a currency literal (§3.3). `handle_params/3` sets the
        # real base currency before `load_order/2` ever reads this assign,
@@ -106,6 +112,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
       |> assign(:default_currency, default_currency)
       |> load_order(params["id"])
       |> include_selected_user()
+      |> assign_currency_options()
 
     {:noreply, socket}
   end
@@ -124,6 +131,31 @@ defmodule PhoenixKitBilling.Web.OrderForm do
       _ -> socket
     end
   end
+
+  # From the stored order, not from the form, whose value after a refused save is
+  # whatever was submitted.
+  defp assign_currency_options(socket) do
+    options = Enum.map(socket.assigns.currencies, &currency_option/1)
+
+    kept =
+      case socket.assigns.order do
+        %Order{currency: code} when is_binary(code) -> own_currency_option(code)
+        _ -> nil
+      end
+
+    assign(socket, :currency_options, CurrencySelect.keep(options, kept))
+  end
+
+  # A currency that was disabled since keeps its name; one with no row any more
+  # has only its code.
+  defp own_currency_option(code) do
+    case Billing.get_currency_by_code(code) do
+      %Currency{} = currency -> {elem(currency_option(currency), 0), code}
+      nil -> {code, code}
+    end
+  end
+
+  defp currency_option(currency), do: {"#{currency.code} - #{currency.name}", currency.code}
 
   defp load_order(socket, nil) do
     # New order

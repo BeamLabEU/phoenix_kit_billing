@@ -23,7 +23,10 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
   alias PhoenixKitBilling.Activity
   alias PhoenixKitBilling.Errors
   alias PhoenixKitBilling.SubscriptionType
+  alias PhoenixKitBilling.Web.CurrencySelect
   alias PhoenixKitBilling.Web.Trail
+
+  @currency_options Enum.map(~w(EUR USD GBP INR), &{&1, &1})
 
   @impl true
   def mount(params, session, socket) do
@@ -66,6 +69,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
           |> assign(:project_title, project_title)
           |> assign(:mode, mode)
           |> assign(:subscription_type, type)
+          |> assign(:currency_options, currency_options(type.currency))
           |> assign(:changeset, changeset)
           |> assign(:features_input, format_features(type.features))
           |> assign(:form, to_form(changeset))
@@ -84,6 +88,13 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
        |> push_navigate(to: Routes.path("/admin"))}
     end
   end
+
+  # The type's own currency (a new type's is the base one) is offered too, when
+  # it is not among these.
+  defp currency_options(nil), do: @currency_options
+
+  defp currency_options(code),
+    do: CurrencySelect.keep(@currency_options, {code, code})
 
   @impl true
   def handle_params(_params, _url, socket) do
