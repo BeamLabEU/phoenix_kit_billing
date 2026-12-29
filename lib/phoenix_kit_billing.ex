@@ -1266,6 +1266,8 @@ defmodule PhoenixKitBilling do
       {:error, :invalid_base_rate}
     else
       repo().transaction(fn ->
+        lock_currencies!()
+
         # 0. Reload before doing anything else: the caller's struct can be
         #    stale by the time this transaction actually starts (another
         #    process changed the row in between), so the guard above,
@@ -1448,6 +1450,8 @@ defmodule PhoenixKitBilling do
 
   defp do_change_base_currency(%Currency{} = new_base, reprice) do
     repo().transaction(fn ->
+      lock_currencies!()
+
       # Reload before doing anything else: the row fetched above can be
       # stale by the time this transaction actually starts (mirrors
       # `set_default_currency/1`'s own guard, for the same reason).
@@ -1522,6 +1526,15 @@ defmodule PhoenixKitBilling do
       {:ok, _} -> :ok
       {:error, reason} -> repo().rollback(reason)
     end
+  end
+
+  # The first statement of every transaction that writes several currency rows
+  # (`set_default_currency/1`, `change_base_currency/2`, a rate refresh): one lock
+  # order for all of them, by uuid, which no edit changes, so that two never wait for
+  # each other. No condition on a column an edit does change: after a wait a row comes
+  # back as it was committed, and one that stopped matching would be left out.
+  defp lock_currencies! do
+    Currency |> order_by([c], asc: c.uuid) |> lock("FOR UPDATE") |> repo().all()
   end
 
   # Shared by `set_default_currency/1` and `change_base_currency/2` —
@@ -1730,29 +1743,22 @@ defmodule PhoenixKitBilling do
   ## Atomicity
 
   Validation and (on success) every write run inside ONE
-  `repo().transaction/1` — the base currency is read fresh as the FIRST
-  thing inside it, `SELECT ... FOR UPDATE`, not the plain unlocked
-  `get_default_currency/0` every other caller in this module gets, and
-  not reused from before the transaction opened. Holding that row's lock
-  for the life of this transaction is what makes a straddle actually
-  impossible rather than merely narrowed: `set_default_currency/1` and
-  `change_base_currency/2` both renormalize EVERY currency's rate via a
-  table-wide `update_all` (no `WHERE`) as their first write, which always
-  touches whichever row is currently the default — so once this function
-  holds that row's lock, either call has already fully committed before
-  this read ran, or it blocks on that renormalization until this
-  transaction ends. A lock-free `SELECT` (or a read taken before the
-  transaction opened) would not give that guarantee — nothing stops a
-  promotion from committing, and releasing its locks, in the gap between
-  such a read and this function's own writes on the very row it just
-  promoted.
+  `repo().transaction/1`, whose first statement locks every currency row
+  (`SELECT ... FOR UPDATE`, ordered by uuid). `set_default_currency/1` and
+  `change_base_currency/2` open with the same statement, so either of them has
+  fully committed before this function reads anything, or it waits until this
+  transaction ends, and neither can deadlock with it. The base currency is the
+  `is_default` row among the locked ones, read as committed: a refresh that
+  waited for a change of the base sees the new base, and does not write its
+  rate. A lock-free read would not give that guarantee, and neither would a lock
+  on the rows `WHERE is_default` alone: after a wait, the old base no longer
+  matches and the new one is not returned either.
 
-  The known-code set is also read fresh, inside the same transaction,
-  right after the locked base read. If any write fails after others in
-  the same batch already succeeded (an unexpected DB-level error — the
-  precision checks above are what keep this from happening on any input
-  this function itself rejects), the whole transaction rolls back rather
-  than leaving a partial write committed.
+  The known codes come from the same locked rows. If any write fails after
+  others in the same batch already succeeded (an unexpected DB-level error —
+  the precision checks above are what keep this from happening on any input
+  this function itself rejects), the whole transaction rolls back rather than
+  leaving a partial write committed.
 
   ## Writing, and announcing it AFTER it is real
 
@@ -1861,29 +1867,14 @@ defmodule PhoenixKitBilling do
 
   defp announce_committed_fx_rates(result), do: result
 
-  # `FOR UPDATE`, deliberately not the plain, unlocked `get_default_currency/0`
-  # every other caller in this module gets — see the moduledoc's
-  # "Atomicity" section for why holding this specific row's lock for the
-  # life of the transaction is what makes "a concurrent promotion cannot
-  # straddle this call" true rather than merely likely. Written locally
-  # instead of adding a lock option to the shared function, so no other
-  # caller's behavior changes. A locked `SELECT` matching zero rows (no
-  # default currency at all — a pathological, out-of-scope state) simply
-  # returns `nil`, same as the unlocked query.
-  defp lock_default_currency_for_update do
-    Currency
-    |> where([c], c.is_default == true)
-    |> lock("FOR UPDATE")
-    |> repo().one()
-  end
-
   # Read fresh INSIDE the transaction, not reused from before it opened —
   # see the moduledoc's "Atomicity" section. Both the skip/accept/reject
   # decision below and (on the write path) the writes themselves are
-  # backed by this same snapshot.
+  # backed by this same snapshot, locked before anything is decided.
   defp classify_and_apply_provider_rates(normalized, dry_run?) do
-    base = lock_default_currency_for_update()
-    known_by_code = Map.new(list_currencies(), &{&1.code, &1})
+    currencies = lock_currencies!()
+    base = Enum.find(currencies, & &1.is_default)
+    known_by_code = Map.new(currencies, &{&1.code, &1})
 
     classified = Enum.map(normalized, &classify_provider_entry(&1, base, known_by_code))
     issues = for {:error, code, reason} <- classified, do: %{code: code, reason: reason}

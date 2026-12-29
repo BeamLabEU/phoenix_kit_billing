@@ -354,6 +354,12 @@ defmodule PhoenixKitBilling.Migrations do
   outside a transaction, or in one that holds no counter and no order row; locks
   the caller took in invoice-then-order order are fine.
 
+  Currency rows are apart from all of the above. A transaction that writes several
+  of them (`set_default_currency/1`, `change_base_currency/2` with its `:reprice`
+  callback, `refresh_rates_from_provider/1`) first locks every currency row
+  `FOR UPDATE`, ordered by uuid. A host that writes more than one currency in a
+  transaction of its own locks them in the same order.
+
   A subscription row comes before all of these: the renewal and dunning workers take
   it `FOR UPDATE`, and only then create or lock the invoice of the period. A charge
   holds that row and the invoice's across the provider call, and no counter until the
