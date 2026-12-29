@@ -320,7 +320,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
 
           {:noreply,
            socket
-           |> reassign_subscription(updated)
+           |> read_again()
            |> put_flash(:info, gettext("Subscription paused"))}
 
         {:error, reason} ->
@@ -343,7 +343,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
 
           {:noreply,
            socket
-           |> reassign_subscription(updated)
+           |> read_again()
            |> put_flash(:info, gettext("Subscription resumed"))}
 
         {:error, reason} ->
@@ -360,7 +360,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
   @impl true
   def handle_event("cancel_subscription", _params, socket) do
     Authz.authorize(socket, :manage_subscriptions, fn ->
-      case Billing.cancel_subscription(socket.assigns.subscription) do
+      case Billing.cancel_subscription(socket.assigns.subscription, if_unchanged: true) do
         {:ok, updated} ->
           log_subscription(socket, "billing.subscription_cancelled", updated, %{
             "immediately" => false
@@ -368,8 +368,14 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
 
           {:noreply,
            socket
-           |> reassign_subscription(updated)
+           |> read_again()
            |> put_flash(:info, gettext("Subscription will be cancelled at period end"))}
+
+        {:error, :subscription_changed} ->
+          {:noreply,
+           socket
+           |> read_again()
+           |> assign(:error, Errors.message(:subscription_changed))}
 
         {:error, reason} ->
           {:noreply,
@@ -400,19 +406,24 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
     Authz.authorize(socket, :manage_subscriptions, fn ->
       sub = socket.assigns.subscription
       days = extension_days(sub)
-      new_end = DateTime.add(sub.current_period_end, days, :day)
 
-      case Billing.update_subscription(sub, %{current_period_end: new_end}) do
+      case Billing.extend_subscription(sub, days) do
         {:ok, updated} ->
           log_subscription(socket, "billing.subscription_extended", updated)
 
           {:noreply,
            socket
-           |> reassign_subscription(updated)
+           |> read_again()
            |> put_flash(
              :info,
              gettext("Subscription extended by %{days} days", days: days)
            )}
+
+        {:error, :subscription_changed} ->
+          {:noreply,
+           socket
+           |> read_again()
+           |> assign(:error, Errors.message(:subscription_changed))}
 
         {:error, reason} ->
           {:noreply,
@@ -493,7 +504,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
       {:error, reason} ->
         {:noreply,
          socket
-         |> after_refused_save(subscription)
+         |> read_again(subscription)
          |> assign(
            :error,
            gettext("Failed to update subscription: %{reason}", reason: plan_change_error(reason))
@@ -527,11 +538,14 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
     end
   end
 
-  # The page is behind after a refusal: read the subscription and both lists again. A
+  defp read_again(socket), do: read_again(socket, socket.assigns.subscription)
+
+  # The page is behind after a write or a refusal: read the subscription and both
+  # lists again. A
   # field the person changed keeps their choice while it can still be chosen; the
   # others show what is stored now, so that the next Save writes nothing they did not
   # touch.
-  defp after_refused_save(socket, opened) do
+  defp read_again(socket, opened) do
     stored =
       Billing.get_subscription(opened.uuid,
         preload: [:subscription_type, :payment_method, :user]
@@ -611,19 +625,6 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
   # the preloaded associations the form template relies on. The dedicated
   # status functions return a bare struct, so we re-merge associations
   # from the currently-assigned record rather than re-querying.
-  defp reassign_subscription(socket, %{} = updated) do
-    current = socket.assigns.subscription
-
-    merged = %{
-      updated
-      | subscription_type: Map.get(current, :subscription_type),
-        payment_method: Map.get(current, :payment_method),
-        user: Map.get(current, :user)
-    }
-
-    assign(socket, :subscription, merged)
-  end
-
   # Extends by the subscription type's actual billing period when known,
   # falling back to a sane 30-day default.
   defp extension_days(%{subscription_type: %SubscriptionType{} = type}) do

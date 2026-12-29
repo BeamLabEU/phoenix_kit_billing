@@ -7839,6 +7839,11 @@ defmodule PhoenixKitBilling do
   ## Options
 
   - `immediately: true` - Cancel immediately instead of at period end
+  - `if_unchanged: true` - Cancel only what the given struct shows: decided on the
+    stored row, under its lock, and if its status or period end has moved since (a
+    renewal ran, someone else changed it), nothing is written and
+    `{:error, :subscription_changed}` is returned. Without it the struct is written
+    as given. For a person cancelling what a page showed them.
 
   ## Examples
 
@@ -7848,10 +7853,12 @@ defmodule PhoenixKitBilling do
   def cancel_subscription(%Subscription{} = subscription, opts \\ []) do
     immediately = Keyword.get(opts, :immediately, false)
 
+    cancel = &Subscription.cancel_changeset(&1, immediately)
+
     result =
-      subscription
-      |> Subscription.cancel_changeset(immediately)
-      |> repo().update()
+      if Keyword.get(opts, :if_unchanged, false),
+        do: write_if_unchanged(subscription, cancel),
+        else: subscription |> cancel.() |> repo().update()
 
     case result do
       {:ok, cancelled_subscription} ->
@@ -7861,6 +7868,37 @@ defmodule PhoenixKitBilling do
       error ->
         error
     end
+  end
+
+  @doc """
+  Moves the end of the current period `days` later, as the given struct shows it.
+
+  Decided on the stored row, under its lock: if its status or period end has moved
+  since the struct was read (a renewal ran, someone else extended or cancelled it),
+  nothing is written and `{:error, :subscription_changed}` is returned. The end only
+  ever moves later.
+
+  Returns `{:ok, subscription}`, `{:error, :subscription_changed}` or
+  `{:error, :not_found}`.
+  """
+  def extend_subscription(
+        %Subscription{current_period_end: %DateTime{}} = subscription,
+        days
+      )
+      when is_integer(days) and days > 0 do
+    write_if_unchanged(subscription, fn stored ->
+      period_end = DateTime.add(stored.current_period_end, days, :day)
+      Ecto.Changeset.change(stored, current_period_end: period_end)
+    end)
+  end
+
+  # Writes over the row only while it is what the caller's struct shows. The lock also
+  # waits out a renewal that is charging this subscription.
+  defp write_if_unchanged(%Subscription{} = shown, build) do
+    unchanged? =
+      &(&1.status == shown.status and &1.current_period_end == shown.current_period_end)
+
+    transition_subscription(shown, unchanged?, :subscription_changed, build)
   end
 
   @doc """
@@ -7996,8 +8034,9 @@ defmodule PhoenixKitBilling do
   @doc """
   Updates a subscription with the given attributes.
 
-  Useful for administrative adjustments such as extending the billing
-  period or changing the payment method. Status/lifecycle fields are *not*
+  Useful for administrative adjustments such as changing the payment method. To
+  extend the billing period use `extend_subscription/2`, which does not write over
+  a renewal. Status/lifecycle fields are *not*
   updatable here — use the dedicated `cancel_subscription/1`,
   `pause_subscription/1`, and `resume_subscription/1` functions instead,
   so their broadcasts and bookkeeping always fire.

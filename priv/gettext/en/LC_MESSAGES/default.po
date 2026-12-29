@@ -5390,6 +5390,11 @@ msgstr "Only an active or trialing subscription can be paused."
 msgid "Only a paused subscription or a pending cancellation can be resumed."
 msgstr "Only a paused subscription or a pending cancellation can be resumed."
 
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The subscription has changed since the page was opened. Check it and try again."
+msgstr "The subscription has changed since the page was opened. Check it and try again."
+
 #: lib/phoenix_kit_billing/errors.ex:231
 #, elixir-autogen, elixir-format
 msgid "A payment for this order is already being started. Try again in a moment."
