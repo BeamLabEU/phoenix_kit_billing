@@ -111,6 +111,7 @@ defmodule PhoenixKitBilling.Web.StalePagesTest do
         render_hook(view, unquote(event), %{})
 
         refute has_element?(view, ~s([phx-click="#{unquote(event)}"]))
+        assert Repo.get!(Subscription, subscription.uuid).status == "cancelled"
       end
     end
   end
