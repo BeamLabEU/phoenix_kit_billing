@@ -244,9 +244,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
 
       pm_uuid = normalize_uuid(pm_uuid)
 
-      days_error =
-        enable_trial &&
-          trial_days_error(socket.assigns.subscription_types, type_uuid, trial_days)
+      days_error = ticked_trial_error(socket.assigns)
 
       cond do
         is_nil(user) ->
@@ -468,6 +466,16 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
       {:ok, days} when days >= 1 and days <= max -> nil
       _ -> gettext("Enter a whole number of days from 1 to %{max}", max: max)
     end
+  end
+
+  defp ticked_trial_error(%{enable_trial: false}), do: nil
+
+  defp ticked_trial_error(assigns) do
+    trial_days_error(
+      assigns.subscription_types,
+      assigns.selected_subscription_type_uuid,
+      assigns.trial_days
+    )
   end
 
   # Only reached with days `trial_days_error/3` took.
