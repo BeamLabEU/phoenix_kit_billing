@@ -113,14 +113,13 @@ defmodule PhoenixKitBilling.Web.Currencies do
 
   @impl true
   def handle_event("show_edit_form", %{"uuid" => uuid}, socket) do
-    currency = Enum.find(socket.assigns.currencies, &(&1.uuid == uuid))
-    changeset = Currency.changeset(currency, %{})
-
-    {:noreply,
-     socket
-     |> assign(:show_form, true)
-     |> assign(:editing_currency, currency)
-     |> assign(:form, to_form(changeset))}
+    with_stored(socket, uuid, fn currency, _listed ->
+      {:noreply,
+       socket
+       |> assign(:show_form, true)
+       |> assign(:editing_currency, currency)
+       |> assign(:form, to_form(Currency.changeset(currency, %{})))}
+    end)
   end
 
   @impl true
@@ -321,9 +320,65 @@ defmodule PhoenixKitBilling.Web.Currencies do
 
   defp gated_event("save", %{"currency" => params}, socket) do
     case socket.assigns.editing_currency do
-      nil -> save(socket, params)
-      %{uuid: uuid} -> with_stored(socket, uuid, fn _, _ -> save(socket, params) end)
+      nil ->
+        save(socket, params)
+
+      %{uuid: uuid} = editing ->
+        # It may have become the default since the form was opened, and the changeset
+        # has to know. The rest stays as opened: only what the person changed is written.
+        with_stored(socket, uuid, fn stored, _listed ->
+          editing = %{editing | is_default: stored.is_default}
+          save(assign(socket, :editing_currency, editing), params)
+        end)
     end
+  end
+
+  defp gated_event("import_selected", _params, socket) do
+    selected = socket.assigns.selected_imports
+
+    to_import =
+      Enum.filter(socket.assigns.available_currencies, &MapSet.member?(selected, &1.code))
+
+    {ok_count, fail_count} =
+      Enum.reduce(to_import, {0, 0}, fn cur, {ok, fail} ->
+        attrs = %{
+          code: cur.code,
+          name: cur.name,
+          symbol: cur.symbol_native,
+          decimal_places: cur.decimal_digits,
+          exchange_rate: "1.0",
+          enabled: false
+        }
+
+        case Billing.create_currency(attrs) do
+          {:ok, _} -> {ok + 1, fail}
+          {:error, _} -> {ok, fail + 1}
+        end
+      end)
+
+    if ok_count > 0 do
+      Activity.log("billing.currency_imported",
+        actor_uuid: Activity.actor_uuid(socket),
+        actor_role: Activity.actor_role(socket),
+        resource_type: "currency",
+        metadata: %{"imported_count" => ok_count, "failed_count" => fail_count}
+      )
+    end
+
+    message =
+      case {ok_count, fail_count} do
+        {ok, 0} -> gettext("%{count} currencies imported", count: ok)
+        {0, fail} -> gettext("Import failed for %{count} currencies", count: fail)
+        {ok, fail} -> gettext("%{ok} imported, %{fail} failed", ok: ok, fail: fail)
+      end
+
+    {:noreply,
+     socket
+     |> load_currencies()
+     |> assign(:show_import, false)
+     |> assign(:available_currencies, [])
+     |> assign(:selected_imports, MapSet.new())
+     |> put_flash(:info, message)}
   end
 
   defp set_enabled(socket, %{is_default: true}, false),
@@ -462,54 +517,6 @@ defmodule PhoenixKitBilling.Web.Currencies do
 
   # The list is read again after every refusal.
   defp refused(socket, message), do: socket |> load_currencies() |> put_flash(:error, message)
-
-  defp gated_event("import_selected", _params, socket) do
-    selected = socket.assigns.selected_imports
-
-    to_import =
-      Enum.filter(socket.assigns.available_currencies, &MapSet.member?(selected, &1.code))
-
-    {ok_count, fail_count} =
-      Enum.reduce(to_import, {0, 0}, fn cur, {ok, fail} ->
-        attrs = %{
-          code: cur.code,
-          name: cur.name,
-          symbol: cur.symbol_native,
-          decimal_places: cur.decimal_digits,
-          exchange_rate: "1.0",
-          enabled: false
-        }
-
-        case Billing.create_currency(attrs) do
-          {:ok, _} -> {ok + 1, fail}
-          {:error, _} -> {ok, fail + 1}
-        end
-      end)
-
-    if ok_count > 0 do
-      Activity.log("billing.currency_imported",
-        actor_uuid: Activity.actor_uuid(socket),
-        actor_role: Activity.actor_role(socket),
-        resource_type: "currency",
-        metadata: %{"imported_count" => ok_count, "failed_count" => fail_count}
-      )
-    end
-
-    message =
-      case {ok_count, fail_count} do
-        {ok, 0} -> gettext("%{count} currencies imported", count: ok)
-        {0, fail} -> gettext("Import failed for %{count} currencies", count: fail)
-        {ok, fail} -> gettext("%{ok} imported, %{fail} failed", ok: ok, fail: fail)
-      end
-
-    {:noreply,
-     socket
-     |> load_currencies()
-     |> assign(:show_import, false)
-     |> assign(:available_currencies, [])
-     |> assign(:selected_imports, MapSet.new())
-     |> put_flash(:info, message)}
-  end
 
   # A new base currency recalculates every rate and converts no stored price: a
   # plan with no currency of its own then charges the same number in the new one.

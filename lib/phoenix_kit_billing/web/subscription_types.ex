@@ -78,7 +78,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypes do
 
     case type && Billing.apply_plan_price(type) do
       nil ->
-        {:noreply, put_flash(socket, :error, gettext("Subscription type not found"))}
+        {:noreply, refused(socket, gettext("Subscription type not found"))}
 
       {:ok, count} ->
         Activity.log("billing.subscription_type_price_applied",
@@ -140,7 +140,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypes do
            )}
       end
     else
-      {:noreply, put_flash(socket, :error, gettext("Subscription type not found"))}
+      {:noreply, refused(socket, gettext("Subscription type not found"))}
     end
   end
 
@@ -182,7 +182,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypes do
            )}
       end
     else
-      {:noreply, put_flash(socket, :error, gettext("Subscription type not found"))}
+      {:noreply, refused(socket, gettext("Subscription type not found"))}
     end
   end
 

@@ -7,6 +7,8 @@ defmodule PhoenixKitBilling.Web.StalePagesTest do
 
   use PhoenixKitBilling.LiveCase, async: false
 
+  import Ecto.Query, only: [where: 3]
+
   alias PhoenixKit.Settings
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.{Currency, Invoice, Subscription, SubscriptionType}
@@ -245,9 +247,9 @@ defmodule PhoenixKitBilling.Web.StalePagesTest do
          %{conn: conn, base: base} do
       view = open(conn, "/currencies")
 
-      html = press(view, base, "disable_currency")
+      press(view, base, "disable_currency")
 
-      assert html =~ "The default currency cannot be disabled"
+      assert has_element?(view, "#flash-error", "The default currency cannot be disabled")
       assert Repo.reload!(base).enabled
 
       # Its switch cannot be moved: the browser would show it off while it stays on.
@@ -262,9 +264,9 @@ defmodule PhoenixKitBilling.Web.StalePagesTest do
       view = open(conn, "/currencies")
       {:ok, _} = Billing.set_default_currency(other)
 
-      html = press(view, other, "disable_currency")
+      press(view, other, "disable_currency")
 
-      assert html =~ "The default currency cannot be disabled"
+      assert has_element?(view, "#flash-error", "The default currency cannot be disabled")
       assert Repo.reload!(other).enabled
     end
 
@@ -293,9 +295,71 @@ defmodule PhoenixKitBilling.Web.StalePagesTest do
       assert Repo.reload!(base).enabled
     end
 
+    test "the edit form opened before it became the default does not disable it",
+         %{conn: conn, other: other} do
+      view = open(conn, "/currencies")
+
+      view
+      |> element(
+        "button:not([role='menuitem'])[phx-click='show_edit_form'][phx-value-uuid='#{other.uuid}']"
+      )
+      |> render_click()
+
+      {:ok, _} = Billing.set_default_currency(other)
+
+      html = view |> form("#currency-form", currency: %{enabled: "false"}) |> render_submit()
+
+      assert html =~ "the default currency cannot be disabled"
+      assert Repo.reload!(other).enabled
+    end
+
     test "the context does not disable the default currency", %{base: base} do
       assert {:error, changeset} = Billing.update_currency(base, %{enabled: false})
       assert %{enabled: [_]} = errors_on(changeset)
+    end
+
+    # A site may have this already: nothing stopped it before.
+    test "a default that is already off can be edited and switched on",
+         %{conn: conn, base: base} do
+      {1, _} =
+        Currency
+        |> where([c], c.uuid == ^base.uuid)
+        |> Repo.update_all(set: [enabled: false])
+
+      off = Repo.reload!(base)
+      assert {:ok, renamed} = Billing.update_currency(off, %{name: "US Dollar"})
+      refute renamed.enabled
+
+      view = open(conn, "/currencies")
+      press(view, base, "enable_currency")
+
+      assert Repo.reload!(base).enabled
+    end
+
+    test "a switched off currency made the default is switched on with it",
+         %{conn: conn, other: other} do
+      {:ok, _} = Billing.update_currency(other, %{enabled: false})
+      view = open(conn, "/currencies")
+
+      press(view, other, "set_default")
+
+      assert %{is_default: true, enabled: true} = Repo.reload!(other)
+    end
+
+    test "the context does not make a switched off currency the default", %{other: other} do
+      {:ok, off} = Billing.update_currency(other, %{enabled: false})
+
+      assert {:error, changeset} = Billing.update_currency(off, %{is_default: true})
+      assert %{enabled: [_]} = errors_on(changeset)
+
+      assert {:error, _} =
+               Billing.create_currency(%{
+                 code: "NOK",
+                 name: "Krone",
+                 symbol: "kr",
+                 is_default: true,
+                 enabled: false
+               })
     end
   end
 

@@ -95,9 +95,14 @@ defmodule PhoenixKitBilling.Currency do
     |> upcase_code()
   end
 
-  # Every price is kept in the default currency: it is not switched off.
+  # Every price is kept in the default currency: it is not switched off, and a switched
+  # off one is not made the default. Only a change of either is checked, so a site whose
+  # default is already off can still edit it and switch it on.
   defp validate_default_stays_enabled(changeset) do
-    if get_change(changeset, :enabled) == false and get_field(changeset, :is_default) do
+    changing? = Enum.any?([:enabled, :is_default], &Map.has_key?(changeset.changes, &1))
+
+    if changing? and get_field(changeset, :is_default) == true and
+         get_field(changeset, :enabled) == false do
       add_error(changeset, :enabled, "the default currency cannot be disabled")
     else
       changeset
