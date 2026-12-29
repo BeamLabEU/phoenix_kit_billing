@@ -457,6 +457,9 @@ defmodule PhoenixKitBilling.ErrorsTest do
   end
 
   describe "message/1 for a subscription" do
+    test ":subscription_changed",
+      do: assert(Errors.message(:subscription_changed) =~ "The subscription has changed")
+
     test ":subscription_not_changeable",
       do:
         assert(

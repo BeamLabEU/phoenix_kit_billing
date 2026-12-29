@@ -5391,6 +5391,11 @@ msgstr "Peatada saab ainult aktiivset või prooviperioodil olevat püsitellimust
 msgid "Only a paused subscription or a pending cancellation can be resumed."
 msgstr "Jätkata saab ainult peatatud püsitellimust või püsitellimust, mille tühistamine on ootel."
 
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The subscription has changed since the page was opened. Check it and try again."
+msgstr "Püsitellimus on pärast lehe avamist muutunud. Kontrollige seda ja proovige uuesti."
+
 #: lib/phoenix_kit_billing/errors.ex:231
 #, elixir-autogen, elixir-format
 msgid "A payment for this order is already being started. Try again in a moment."

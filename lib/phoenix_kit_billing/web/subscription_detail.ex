@@ -72,6 +72,8 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
   @impl true
   def handle_event("cancel_now", params, socket) do
+    socket = clear_flash(socket)
+
     Authz.authorize(socket, :manage_subscriptions, fn ->
       gated_event("cancel_now", params, socket)
     end)
@@ -79,6 +81,8 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
   @impl true
   def handle_event("cancel_at_period_end", params, socket) do
+    socket = clear_flash(socket)
+
     Authz.authorize(socket, :manage_subscriptions, fn ->
       gated_event("cancel_at_period_end", params, socket)
     end)
@@ -86,11 +90,14 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
   @impl true
   def handle_event("resume", params, socket) do
+    socket = clear_flash(socket)
+
     Authz.authorize(socket, :manage_subscriptions, fn -> gated_event("resume", params, socket) end)
   end
 
   @impl true
   def handle_event("pause", params, socket) do
+    socket = clear_flash(socket)
     Authz.authorize(socket, :manage_subscriptions, fn -> gated_event("pause", params, socket) end)
   end
 
@@ -119,6 +126,8 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
   @impl true
   def handle_event("change_subscription_type", params, socket) do
+    socket = clear_flash(socket)
+
     Authz.authorize(socket, :manage_subscriptions, fn ->
       gated_event("change_subscription_type", params, socket)
     end)
@@ -126,6 +135,8 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
   @impl true
   def handle_event("confirm_no_payment", params, socket) do
+    socket = clear_flash(socket)
+
     Authz.authorize(socket, :manage_subscriptions, fn ->
       gated_event("confirm_no_payment", params, socket)
     end)
@@ -179,6 +190,20 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
     end
   end
 
+  defp refused_cancel(socket, :subscription_changed) do
+    socket
+    |> assign_subscription(reload_subscription(socket.assigns.subscription.uuid))
+    |> put_flash(:error, Errors.message(:subscription_changed))
+  end
+
+  defp refused_cancel(socket, reason) do
+    put_flash(
+      socket,
+      :error,
+      gettext("Failed to cancel: %{reason}", reason: Errors.message(reason))
+    )
+  end
+
   # Helper functions for template
 
   @doc false
@@ -199,7 +224,9 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
   end
 
   defp gated_event("cancel_now", _params, socket) do
-    case Billing.cancel_subscription(socket.assigns.subscription, immediately: true) do
+    opts = [immediately: true, if_unchanged: true]
+
+    case Billing.cancel_subscription(socket.assigns.subscription, opts) do
       {:ok, subscription} ->
         log_subscription(socket, "billing.subscription_cancelled", subscription, %{
           "immediately" => true
@@ -211,17 +238,14 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
          |> put_flash(:info, gettext("Subscription cancelled immediately"))}
 
       {:error, reason} ->
-        {:noreply,
-         put_flash(
-           socket,
-           :error,
-           gettext("Failed to cancel: %{reason}", reason: Errors.message(reason))
-         )}
+        {:noreply, refused_cancel(socket, reason)}
     end
   end
 
   defp gated_event("cancel_at_period_end", _params, socket) do
-    case Billing.cancel_subscription(socket.assigns.subscription, immediately: false) do
+    opts = [immediately: false, if_unchanged: true]
+
+    case Billing.cancel_subscription(socket.assigns.subscription, opts) do
       {:ok, subscription} ->
         log_subscription(socket, "billing.subscription_cancelled", subscription, %{
           "immediately" => false
@@ -233,12 +257,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
          |> put_flash(:info, gettext("Subscription will cancel at period end"))}
 
       {:error, reason} ->
-        {:noreply,
-         put_flash(
-           socket,
-           :error,
-           gettext("Failed to cancel: %{reason}", reason: Errors.message(reason))
-         )}
+        {:noreply, refused_cancel(socket, reason)}
     end
   end
 

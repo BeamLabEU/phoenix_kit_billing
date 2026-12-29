@@ -115,6 +115,7 @@ defmodule PhoenixKitBilling.Errors do
           | :request_failed
           | :requires_action
           | :signature_mismatch
+          | :subscription_changed
           | :subscription_not_changeable
           | :subscription_not_pausable
           | :subscription_not_resumable
@@ -317,6 +318,9 @@ defmodule PhoenixKitBilling.Errors do
     do: gettext("Additional action is required to complete the payment.")
 
   def message(:signature_mismatch), do: gettext("The webhook signature does not match.")
+
+  def message(:subscription_changed),
+    do: gettext("The subscription has changed since the page was opened. Check it and try again.")
 
   def message(:subscription_not_changeable),
     do: gettext("This subscription's plan cannot be changed in its current state.")

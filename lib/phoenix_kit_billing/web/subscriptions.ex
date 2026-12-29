@@ -139,6 +139,8 @@ defmodule PhoenixKitBilling.Web.Subscriptions do
 
   @impl true
   def handle_event("cancel_subscription", params, socket) do
+    socket = clear_flash(socket)
+
     Authz.authorize(socket, :manage_subscriptions, fn ->
       gated_event("cancel_subscription", params, socket)
     end)
@@ -186,7 +188,7 @@ defmodule PhoenixKitBilling.Web.Subscriptions do
     subscription = Enum.find(socket.assigns.subscriptions, &(&1.uuid == uuid))
 
     if subscription do
-      case Billing.cancel_subscription(subscription, immediately: false) do
+      case Billing.cancel_subscription(subscription, immediately: false, if_unchanged: true) do
         {:ok, updated} ->
           Activity.log("billing.subscription_cancelled",
             actor_uuid: Activity.actor_uuid(socket),
@@ -200,6 +202,12 @@ defmodule PhoenixKitBilling.Web.Subscriptions do
            socket
            |> load_subscriptions()
            |> put_flash(:info, gettext("Subscription will be cancelled at period end"))}
+
+        {:error, :subscription_changed} ->
+          {:noreply,
+           socket
+           |> load_subscriptions()
+           |> put_flash(:error, Errors.message(:subscription_changed))}
 
         {:error, reason} ->
           {:noreply,

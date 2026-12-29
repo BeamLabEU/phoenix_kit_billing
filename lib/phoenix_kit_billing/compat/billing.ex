@@ -136,6 +136,7 @@ defmodule PhoenixKit.Modules.Billing do
   defdelegate create_subscription(user_uuid, attrs), to: PhoenixKitBilling
   defdelegate update_subscription(subscription, attrs), to: PhoenixKitBilling
   defdelegate cancel_subscription(subscription, opts \\ []), to: PhoenixKitBilling
+  defdelegate extend_subscription(subscription, days), to: PhoenixKitBilling
   defdelegate pause_subscription(subscription), to: PhoenixKitBilling
   defdelegate resume_subscription(subscription), to: PhoenixKitBilling
 
