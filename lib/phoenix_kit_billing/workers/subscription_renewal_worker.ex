@@ -74,6 +74,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
 
   require Logger
 
+  import PhoenixKitBilling.LogBrief
+
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"subscription_uuid" => subscription_uuid}})
       when is_binary(subscription_uuid) do
@@ -197,7 +199,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
     {:ok, past_due} = SubscriptionCharge.mark_past_due(subscription)
 
     Logger.warning(
-      "Subscription #{subscription.uuid} renewal may have been charged: #{inspect(reason)}. " <>
+      "Subscription #{subscription.uuid} renewal may have been charged: #{brief(reason)}. " <>
         "Left past due for an admin, with no dunning."
     )
 
@@ -218,7 +220,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
   end
 
   defp failure_message(:no_payment_method), do: "No payment method configured"
-  defp failure_message(reason), do: inspect(reason)
+  defp failure_message(reason), do: brief(reason)
 
   defp schedule_dunning(%Subscription{} = subscription) do
     # Schedule dunning worker to retry in 24 hours

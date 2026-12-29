@@ -43,6 +43,8 @@ defmodule PhoenixKitBilling.WebhookProcessor do
 
   require Logger
 
+  import PhoenixKitBilling.LogBrief
+
   @doc """
   Processes a normalized webhook event.
 
@@ -81,13 +83,28 @@ defmodule PhoenixKitBilling.WebhookProcessor do
         {:error, :max_retries_exceeded}
 
       {:error, reason} ->
-        Logger.error("Failed to log webhook event before processing: #{inspect(reason)}")
+        Logger.error("Failed to log webhook event before processing: #{brief(reason)}")
         {:error, :event_log_failed}
     end
   rescue
     e ->
-      Logger.error("Webhook processing error: #{Exception.format(:error, e, __STACKTRACE__)}")
+      Logger.error("Webhook processing error: #{brief(e)}\n" <> frames(__STACKTRACE__))
+
       {:error, :processing_error}
+  end
+
+  # The stack without the arguments: a frame can hold the event, and so does an
+  # exception's message.
+  defp frames(stacktrace) do
+    stacktrace
+    |> Enum.map(fn
+      {module, function, args, location} when is_list(args) ->
+        {module, function, length(args), location}
+
+      frame ->
+        frame
+    end)
+    |> Exception.format_stacktrace()
   end
 
   defp run_and_mark(webhook_event, event) do
@@ -348,7 +365,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
 
       {:error, reason} ->
         # Not marked handled: the redelivery gets another go at keeping the trace.
-        Logger.error("Could not keep the payment on invoice #{invoice.uuid}: #{inspect(reason)}")
+        Logger.error("Could not keep the payment on invoice #{invoice.uuid}: #{brief(reason)}")
         {:error, reason}
     end
   end
@@ -362,7 +379,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
   end
 
   defp report_payment_not_recorded(invoice, invoice_uuid, reason) do
-    Logger.error("Failed to record payment for invoice #{invoice_uuid}: #{inspect(reason)}")
+    Logger.error("Failed to record payment for invoice #{invoice_uuid}: #{brief(reason)}")
     _ = Notifications.payment_failed(invoice, reason)
     {:error, reason}
   end
@@ -423,7 +440,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
       {:error, reason} ->
         # Not marked handled: the retry gets another go at keeping the trace.
         Logger.error(
-          "Could not keep the charge on void invoice #{invoice.uuid}: #{inspect(reason)}"
+          "Could not keep the charge on void invoice #{invoice.uuid}: #{brief(reason)}"
         )
 
         {:error, reason}
@@ -476,9 +493,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
     invoice_uuid = parse_id(invoice_uuid)
 
     # Log the failure for dunning/retry logic
-    Logger.warning(
-      "Payment failed for invoice #{invoice_uuid}: #{data[:error_code]} - #{data[:error_message]}"
-    )
+    Logger.warning("Payment failed for invoice #{invoice_uuid}: #{code(data[:error_code])}")
 
     # A Checkout session whose delayed payment failed is over: left open on the
     # invoice, it would be offered to the customer again, and would keep the invoice
@@ -669,7 +684,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
         Logger.warning(
           "#{data.provider} refund #{data.refund_id} failed and was put back; the payment's " <>
             "refunded total could not be read back to check the ledger (the event is failed " <>
-            "for a redelivery): #{inspect(other)}"
+            "for a redelivery): #{brief(other)}"
         )
 
         {:error, :refunded_total_unavailable}
@@ -693,7 +708,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
   defp unmatched_failure(%{refund_id: refund_id} = data) do
     Logger.error(
       "#{data.provider} refund #{refund_id} #{data[:status]} " <>
-        "(#{inspect(data[:failure_reason])}): the customer did not get the money back, " <>
+        "(#{code(data[:failure_reason])}): the customer did not get the money back, " <>
         "and no ledger row matches it (by refund id, or by charge and amount). " <>
         "Reconcile it by hand."
     )
@@ -711,7 +726,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
       {:ok, reversal} ->
         Logger.error(
           "#{data.provider} refund #{data.refund_id} #{data[:status]} " <>
-            "(#{inspect(data[:failure_reason])}): the customer did not get the money back. " <>
+            "(#{code(data[:failure_reason])}): the customer did not get the money back. " <>
             "#{Decimal.to_string(reversal.amount)} #{reversal.currency} was put back on the invoice."
         )
 
@@ -733,7 +748,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
       {:error, reason} ->
         Logger.error(
           "#{data.provider} refund #{data.refund_id} failed and could NOT be put back on " <>
-            "its invoice: #{inspect(reason)}"
+            "its invoice: #{brief(reason)}"
         )
 
         {:error, reason}
@@ -1139,7 +1154,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
         :ok
 
       {:error, fail_reason} ->
-        Logger.warning("Could not mark webhook event failed: #{inspect(fail_reason)}")
+        Logger.warning("Could not mark webhook event failed: #{brief(fail_reason)}")
         :ok
     end
   end
@@ -1153,7 +1168,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
         :ok
 
       {:error, reason} ->
-        Logger.warning("Could not mark webhook event processed: #{inspect(reason)}")
+        Logger.warning("Could not mark webhook event processed: #{brief(reason)}")
         :ok
     end
   end

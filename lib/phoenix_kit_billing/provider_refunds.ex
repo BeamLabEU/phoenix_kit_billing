@@ -75,6 +75,8 @@ defmodule PhoenixKitBilling.ProviderRefunds do
 
   require Logger
 
+  import PhoenixKitBilling.LogBrief
+
   alias PhoenixKit.RepoHelper
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.{Invoice, Providers, Transaction}
@@ -385,7 +387,7 @@ defmodule PhoenixKitBilling.ProviderRefunds do
       {:error, reason} ->
         Logger.warning(
           "[Billing] #{payment.payment_method} refused the refund of #{amount} " <>
-            "#{invoice.currency} on invoice #{invoice.invoice_number}: #{inspect(reason)}"
+            "#{invoice.currency} on invoice #{invoice.invoice_number}: #{brief(reason)}"
         )
 
         {:error, reason}
@@ -464,7 +466,7 @@ defmodule PhoenixKitBilling.ProviderRefunds do
         Logger.error(
           "[Billing] #{payment.payment_method} refund #{refund_id} of #{refunded} " <>
             "#{invoice.currency} on invoice #{invoice.invoice_number} was made but NOT " <>
-            "recorded: #{inspect(reason)}. The provider's refund webhook books it; " <>
+            "recorded: #{brief(reason)}. The provider's refund webhook books it; " <>
             "otherwise record it by hand with this refund id."
         )
 

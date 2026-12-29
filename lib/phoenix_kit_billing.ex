@@ -78,6 +78,8 @@ defmodule PhoenixKitBilling do
 
   require Logger
 
+  import PhoenixKitBilling.LogBrief
+
   # How many numbers a create tries before it gives up on a run of taken ones.
   @number_attempts 20
 
@@ -5557,7 +5559,7 @@ defmodule PhoenixKitBilling do
         {:error, reason} ->
           Logger.warning(
             "Invoice #{stored.invoice_number} not voided: its #{provider} checkout session " <>
-              "could not be closed: #{inspect(reason)}"
+              "could not be closed: #{brief(reason)}"
           )
 
           {:error, {:checkout_not_closed, reason}}
@@ -7399,7 +7401,7 @@ defmodule PhoenixKitBilling do
         {:error, reason} ->
           Logger.warning(
             "Invoice #{invoice.invoice_number} was voided by a full refund with its " <>
-              "#{provider} checkout session #{session_id} still open: #{inspect(reason)}"
+              "#{provider} checkout session #{session_id} still open: #{brief(reason)}"
           )
       end
     end
@@ -8726,7 +8728,7 @@ defmodule PhoenixKitBilling do
       {:error, reason} ->
         Logger.warning(
           "Checkout session #{session_id} could not be recorded on its invoice and " <>
-            "could not be closed: #{inspect(reason)}"
+            "could not be closed: #{brief(reason)}"
         )
     end
   end
@@ -8819,7 +8821,7 @@ defmodule PhoenixKitBilling do
       {:error, reason} ->
         Logger.warning(
           "Checkout session #{id} replaced by a newer one could not be closed at " <>
-            "#{provider}: #{inspect(reason)}"
+            "#{provider}: #{brief(reason)}"
         )
     end
   end

@@ -48,6 +48,8 @@ defmodule PhoenixKitBilling.Providers.PayPal do
 
   require Logger
 
+  import PhoenixKitBilling.LogBrief
+
   @sandbox_url "https://api-m.sandbox.paypal.com"
   @live_url "https://api-m.paypal.com"
 
@@ -503,11 +505,11 @@ defmodule PhoenixKitBilling.Providers.PayPal do
           {:ok, body["access_token"]}
 
         {:ok, %{status: status, body: body}} ->
-          Logger.error("PayPal OAuth error: #{status} - #{inspect(body)}")
+          Logger.error("PayPal OAuth error: #{status}, #{brief(body)}")
           {:error, :authentication_failed}
 
         {:error, reason} ->
-          Logger.error("PayPal OAuth request failed: #{inspect(reason)}")
+          Logger.error("PayPal OAuth request failed: #{brief(reason)}")
           {:error, :request_failed}
       end
     end
@@ -544,12 +546,12 @@ defmodule PhoenixKitBilling.Providers.PayPal do
         {:ok, body}
 
       {:ok, %{status: status, body: body}} ->
-        Logger.error("PayPal API error: #{status} - #{inspect(body)}")
+        Logger.error("PayPal API error: #{status}, #{brief(body)}")
         error_message = get_in(body, ["details", Access.at(0), "description"]) || "API error"
         {:error, error_message}
 
       {:error, reason} ->
-        Logger.error("PayPal request failed: #{inspect(reason)}")
+        Logger.error("PayPal request failed: #{brief(reason)}")
         {:error, :request_failed}
     end
   end

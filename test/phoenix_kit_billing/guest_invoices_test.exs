@@ -348,6 +348,8 @@ defmodule PhoenixKitBilling.GuestInvoicesTest do
         end)
 
       assert log =~ invoice.invoice_number
+      refute log =~ "sk_live"
+      refute log =~ "request_log_url"
     end
 
     test "a link revoked while the page is open stops showing the invoice", %{conn: conn} do

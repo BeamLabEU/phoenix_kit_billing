@@ -41,6 +41,8 @@ defmodule PhoenixKitBilling.Web.WebhookController do
 
   require Logger
 
+  import PhoenixKitBilling.LogBrief
+
   @doc """
   Handles Stripe webhooks.
 
@@ -121,7 +123,7 @@ defmodule PhoenixKitBilling.Web.WebhookController do
         |> json(%{error: "Provider not configured"})
 
       {:error, reason} ->
-        Logger.error("EveryPay callback processing failed: #{inspect(reason)}")
+        Logger.error("EveryPay callback processing failed: #{brief(reason)}")
 
         conn
         |> put_status(400)
@@ -199,7 +201,7 @@ defmodule PhoenixKitBilling.Web.WebhookController do
         |> json(%{error: "Provider not configured"})
 
       {:error, reason} ->
-        Logger.error("Webhook processing failed for #{provider}: #{inspect(reason)}")
+        Logger.error("Webhook processing failed for #{provider}: #{brief(reason)}")
 
         conn
         |> put_status(400)

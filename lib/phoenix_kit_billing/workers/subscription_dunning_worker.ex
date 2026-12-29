@@ -66,6 +66,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
 
   require Logger
 
+  import PhoenixKitBilling.LogBrief
+
   @impl Oban.Worker
   def perform(%Oban.Job{args: args}) do
     subscription_uuid = Map.get(args, "subscription_uuid") || Map.get(args, "subscription_id")
@@ -230,7 +232,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
   # being refused, and this subscriber had paid.
   defp settle_paid_period(%Subscription{} = subscription) do
     retry_charge(subscription, fn locked, reason ->
-      Logger.warning("Subscription #{locked.uuid} period is no longer paid: #{inspect(reason)}")
+      Logger.warning("Subscription #{locked.uuid} period is no longer paid: #{brief(reason)}")
 
       schedule_next_retry(locked)
       {:ok, {:declined, reason}}
@@ -275,7 +277,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
   defp handle_decline(%Subscription{} = subscription, {:payment_uncertain, _} = reason) do
     Logger.warning(
       "Dunning retry for subscription #{subscription.uuid} may have been charged: " <>
-        "#{inspect(reason)}. No further retry until an admin checked the provider."
+        "#{brief(reason)}. No further retry until an admin checked the provider."
     )
 
     update_retry_count(subscription)
@@ -284,7 +286,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
 
   defp handle_decline(%Subscription{} = subscription, reason) do
     Logger.warning(
-      "Dunning payment failed for subscription #{subscription.uuid}: #{inspect(reason)}"
+      "Dunning payment failed for subscription #{subscription.uuid}: #{brief(reason)}"
     )
 
     update_retry_count(subscription)

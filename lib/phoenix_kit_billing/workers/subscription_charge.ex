@@ -119,6 +119,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
   require Logger
 
+  import PhoenixKitBilling.LogBrief
+
   # Longer than any period sold, and short enough that a date can take it.
   @max_interval_count SubscriptionType.max_interval_count()
   @default_grace_days 3
@@ -516,7 +518,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   defp await_first_payment(%Subscription{} = subscription, {:payment_uncertain, _} = reason) do
     Logger.warning(
       "First payment of subscription #{subscription.uuid} may have gone through at the " <>
-        "provider: #{inspect(reason)}. Left past due for an admin, with no retry."
+        "provider: #{brief(reason)}. Left past due for an admin, with no retry."
     )
 
     {:error, reason}
@@ -525,7 +527,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   defp await_first_payment(%Subscription{} = past_due, reason) do
     Logger.warning(
       "First payment of subscription #{past_due.uuid} failed without a refusal: " <>
-        "#{inspect(reason)}. Left past due for dunning."
+        "#{brief(reason)}. Left past due for dunning."
     )
 
     %{
@@ -730,7 +732,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       with {:error, refusal} <- Billing.void_invoice(invoice, reason) do
         Logger.warning(
           "Invoice #{invoice.invoice_number} left open on ended subscription #{uuid}: " <>
-            inspect(refusal)
+            brief(refusal)
         )
       end
     end)
@@ -923,13 +925,6 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         :erlang.raise(kind, value, __STACKTRACE__)
       end
   end
-
-  # What a log line says of a refusal: its kind. A changeset carries the provider's
-  # answer and the buyer's details.
-  defp brief(%Ecto.Changeset{errors: errors}), do: inspect({:invalid, Keyword.keys(errors)})
-  defp brief({:raised, _name} = raised), do: inspect(raised)
-  defp brief(reason) when is_atom(reason), do: inspect(reason)
-  defp brief(_other), do: "an unexpected answer"
 
   # The kind of failure only: a message may carry the row's values.
   defp failure(:error, %{__exception__: true, __struct__: name}), do: {:raised, name}
