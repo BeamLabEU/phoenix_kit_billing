@@ -401,6 +401,32 @@ defmodule PhoenixKitBilling.SubscriptionUnrecordedChargeTest do
 
   # -- charges that are recorded are asked for as before ------------------------
 
+  # A retry after a lost connection has to carry the key of the attempt, or Stripe takes
+  # the money twice.
+  test "an entry nobody dealt with yet does not move the key" do
+    subscription = due!()
+    decline()
+    capture_log(fn -> renew(subscription) end)
+    noted = invoice(subscription)
+
+    {:ok, _} =
+      Billing.record_unbooked_payment(
+        noted,
+        %{
+          provider: "stripe",
+          charge_id: "ch_other",
+          amount: Decimal.new("5.00"),
+          currency: "EUR"
+        },
+        "second_payment"
+      )
+
+    approve()
+    capture_log(fn -> dun(subscription) end)
+
+    assert keys() == [["#{noted.uuid}-1"]]
+  end
+
   test "a charge with nothing held keeps its idempotency key" do
     subscription = due!()
     decline()

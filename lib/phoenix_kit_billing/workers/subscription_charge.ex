@@ -720,15 +720,19 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     end
   end
 
-  # A charge held on the invoice was made under this period's key, and Stripe answers a
-  # repeated key with that same charge - after a refund, money that is not there.
+  # A held charge an admin dealt with (refunded, as likely as not) was made under this
+  # period's key, and Stripe answers a repeated key with that same charge. Only dealt
+  # with ones count: an entry added between an attempt and its retry must not move the
+  # key, or Stripe takes the money twice. An open one stops the charge anyway.
   defp idempotency_key(%Invoice{} = invoice, %Subscription{} = subscription) do
     key = "#{invoice.uuid}-#{subscription.renewal_attempts}"
 
-    case length(Invoice.unbooked_payments(invoice)) do
-      0 -> key
-      held -> "#{key}-#{held}"
-    end
+    dealt_with =
+      Enum.count(Invoice.unbooked_payments(invoice), fn entry ->
+        entry["reason"] != "second_payment" and is_binary(entry["resolved_at"])
+      end)
+
+    if dealt_with == 0, do: key, else: "#{key}-#{dealt_with}"
   end
 
   # What is kept of a charge that was taken. PayPal reports only an id.
