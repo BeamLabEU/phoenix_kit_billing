@@ -451,6 +451,28 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
       assert expire_second && charge && expire_second < charge
     end
 
+    test "asks about a session recorded meanwhile that has expired already" do
+      subscription = due!()
+      invoice = subscription |> period_invoice!() |> with_session("cs_first")
+      test_pid = self()
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        send(test_pid, {:request, conn.method, conn.request_path, Repo.in_transaction?()})
+
+        if conn.request_path =~ "cs_first" and Process.get(:reopened) != true do
+          Process.put(:reopened, true)
+          with_session(invoice, "cs_second", :stripe, -60)
+        end
+
+        answer(conn, %{"cs_first" => :closed, "cs_second" => :completed})
+      end)
+
+      capture_log(fn -> assert {:ok, :payment_uncertain} = renew(subscription) end)
+
+      refute charged?(paths())
+      assert %{"reason" => ":checkout_completed"} = Invoice.payment_uncertain(stored(invoice))
+    end
+
     test "with no card it leaves the customer's session alone" do
       subscription = due!(nil)
       invoice = subscription |> period_invoice!() |> with_session("cs_pay_by_link")
@@ -954,6 +976,20 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
 
       assert {:error, :checkout_completed} = Billing.void_invoice(stored(invoice))
       assert stored(invoice).status == "sent"
+    end
+
+    test "a paid session flags the invoice, and an admin can void it anyway" do
+      invoice = sent_invoice!() |> with_session("cs_a")
+      stripe(expire: :completed)
+
+      assert {:error, :checkout_completed} = Billing.void_invoice(stored(invoice))
+
+      assert %{"reason" => ":checkout_completed"} = Invoice.payment_uncertain(stored(invoice))
+      assert checkout(invoice)["closed_reason"] == "completed"
+      assert {:error, :payment_under_review} = Billing.void_invoice(stored(invoice))
+
+      assert {:ok, %Invoice{status: "void"}} =
+               Billing.void_invoice(stored(invoice), "checked", void_under_review: true)
     end
 
     test "closes them all" do
@@ -1510,6 +1546,43 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
 
       assert [%{"provider_session_id" => "cs_a"} = old] = checkout(invoice)["earlier"]
       refute old["closed_at"]
+    end
+  end
+
+  describe "a new link when the old session's provider is switched off or gone" do
+    test "is given at another provider, and the old one stays on record" do
+      invoice = sent_invoice!() |> with_session("cs_off")
+      switch_stripe_off()
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        Req.Test.json(conn, %{
+          "payment_link" => "https://everypay.test/pay",
+          "payment_reference" => "ep_link",
+          "payment_state" => "initial"
+        })
+      end)
+
+      capture_log(fn ->
+        assert {:ok, "https://everypay.test/pay"} =
+                 Billing.create_checkout_session(stored(invoice), :everypay, success_url: "/s")
+      end)
+
+      assert [%{"provider_session_id" => "cs_off"} = old] = checkout(invoice)["earlier"]
+      refute old["closed_at"]
+      assert Invoice.payment_uncertain(stored(invoice)) == nil
+    end
+
+    test "is given when the provider's name is not known any more, days later too" do
+      invoice = sent_invoice!() |> with_session("cs_gone", :stripe, -4 * @day)
+      set_checkout(invoice, "cs_gone", %{"provider" => "gone_provider_xyz"})
+      stripe(expire: :closed)
+
+      capture_log(fn ->
+        assert {:ok, "https://checkout.stripe.test/cs_new"} = click(invoice)
+      end)
+
+      assert [%{"provider_session_id" => "cs_gone"}] = checkout(invoice)["earlier"]
+      assert Invoice.payment_uncertain(stored(invoice)) == nil
     end
   end
 

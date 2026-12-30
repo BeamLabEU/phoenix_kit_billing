@@ -275,15 +275,13 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       ensure_chargeable(subscription.payment_method, unmarked) == :ok
   end
 
-  # A session recorded after the one closed above was read.
+  # A session recorded after those closed above were read: any of them, past its
+  # expiry too, as a paid one passes its expiry before its webhook arrives.
   defp reopened?(%Subscription{} = locked, %Invoice{} = invoice, mark, handled) do
-    case Billing.open_checkout(invoice.metadata || %{}) do
-      %{"provider_session_id" => id} ->
-        id not in handled and charge_follows?(locked, invoice, mark)
-
-      _ ->
-        false
-    end
+    Enum.any?(
+      CheckoutClosing.unclosed(invoice.metadata),
+      &(&1["provider_session_id"] not in handled)
+    ) and charge_follows?(locked, invoice, mark)
   end
 
   # Nothing is charged this time: a session may still be paid, or have been. The next

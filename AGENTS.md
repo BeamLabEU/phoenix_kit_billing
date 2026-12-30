@@ -290,7 +290,8 @@ Invoice status workflow: `draft → sent → paid`, with `sent → overdue → p
 voids it. A void first closes every checkout session recorded on the invoice without
 `closed_at` (`metadata["checkout"]` and its `"earlier"`), past `expires_at` too, through
 the provider's optional `expire_checkout_session/1`, outside the row lock: refused with
-`:checkout_completed` when the customer paid through one, with
+`:checkout_completed` when the customer paid through one (the invoice flagged, so a second
+void with `void_under_review: true` goes through), with
 `{:checkout_not_closed, reason}` while the provider cannot say
 (`close_checkout: false` skips the step) and, three days past a session's expiry, with
 `:payment_under_review`, the invoice flagged (`void_under_review: true` overrides). A
@@ -340,8 +341,8 @@ one paid through stops the link (`:payment_under_review`, the invoice flagged). 
 the provider cannot say about one, no new link is made: the live one is handed out
 again if it still asks for what is due (`"amount_due"`, `"currency"` on the record),
 else `:payment_service_unanswered`; three days past its expiry the invoice goes to an
-admin. One the keys do not know does not stop the link: it stays on record beside the
-new one. A call made inside a caller's transaction closes nothing. A provider without
+admin. One the keys do not know, or whose provider is switched off or gone, does not stop
+the link: it stays on record beside the new one, and a charge still asks about it. A call made inside a caller's transaction closes nothing. A provider without
 `expire_checkout_session/1` is charged as before. No new session is recorded on an
 invoice under review, and `void_invoice/3` refuses one (`:payment_under_review`)
 unless `void_under_review: true`.
