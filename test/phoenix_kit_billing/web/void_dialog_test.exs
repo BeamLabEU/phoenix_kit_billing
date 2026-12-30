@@ -79,4 +79,60 @@ defmodule PhoenixKitBilling.Web.VoidDialogTest do
 
     assert Repo.get!(Invoice, invoice.uuid).status == "sent"
   end
+
+  describe "an invoice with a payment under review" do
+    setup %{invoice: invoice} do
+      Req.Test.stub(__MODULE__, fn conn -> Req.Test.json(conn, %{"status" => "expired"}) end)
+
+      {:ok, _} =
+        Billing.put_payment_uncertain(Repo.get!(Invoice, invoice.uuid), "everypay", :timeout)
+
+      :ok
+    end
+
+    test "the dialog says why and voids only once confirmed", %{conn: conn, invoice: invoice} do
+      {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+      view |> element("#void-invoice-button") |> render_click()
+
+      assert has_element?(view, "#void-under-review", "may have gone through")
+      assert has_element?(view, "#void-reviewed[required]")
+
+      view |> form("#void-invoice-form") |> render_submit()
+      assert Repo.get!(Invoice, invoice.uuid).status == "sent"
+
+      view |> element("#void-invoice-button") |> render_click()
+      view |> form("#void-invoice-form") |> render_submit(%{"void_reviewed" => "true"})
+      assert Repo.get!(Invoice, invoice.uuid).status == "void"
+    end
+  end
+
+  test "an invoice with nothing under review asks for no confirmation", %{
+    conn: conn,
+    invoice: invoice
+  } do
+    {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+    view |> element("#void-invoice-button") |> render_click()
+
+    refute has_element?(view, "#void-under-review")
+  end
+
+  test "a checkout that could not be closed is shown on the invoice", %{
+    conn: conn,
+    invoice: invoice
+  } do
+    {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+    refute has_element?(view, "#invoice-checkout-not-closed")
+
+    capture_log(fn ->
+      {:ok, _} =
+        Billing.record_payment(
+          Repo.get!(Invoice, invoice.uuid),
+          %{amount: "5.00", payment_method: "bank"},
+          nil
+        )
+    end)
+
+    {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+    assert has_element?(view, "#invoice-checkout-not-closed", "Stripe")
+  end
 end

@@ -112,7 +112,9 @@ defmodule PhoenixKitBilling.Notifications do
   at the provider. `:currency_mismatch`, `:second_payment` and
   `:exceeds_remaining` are payments the provider confirmed and billing did not
   book (`Invoice.unbooked_payments/1`), and `:payment_uncertain` a charge that may
-  have gone through (`Invoice.payment_uncertain/1`); these link to the invoice.
+  have gone through (`Invoice.payment_uncertain/1`). `:checkout_not_closed` is an
+  open checkout session that could not be closed after money came in another way.
+  These link to the invoice.
   """
   def payment_failed(invoice, reason) do
     safely(fn ->
@@ -134,7 +136,8 @@ defmodule PhoenixKitBilling.Notifications do
     :second_payment,
     :exceeds_remaining,
     :not_recorded,
-    :payment_uncertain
+    :payment_uncertain,
+    :checkout_not_closed
   ]
 
   defp payment_failed_link(%{uuid: uuid}, reason) when is_binary(uuid) and reason in @on_invoice,
@@ -165,6 +168,11 @@ defmodule PhoenixKitBilling.Notifications do
   defp payment_failed_text(invoice, :not_recorded) do
     "A payment for #{number(invoice)} was taken but could not be recorded: record it by " <>
       "hand or refund it at the payment provider"
+  end
+
+  defp payment_failed_text(invoice, :checkout_not_closed) do
+    "The open checkout of #{number(invoice)} could not be closed at the payment " <>
+      "provider: the customer may still be able to pay through it"
   end
 
   defp payment_failed_text(invoice, :payment_uncertain) do

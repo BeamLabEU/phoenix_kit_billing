@@ -232,6 +232,7 @@ lib/phoenix_kit_billing.ex               # PhoenixKit.Module behaviour + main co
 lib/phoenix_kit_billing/
 ├── activity.ex                          # Activity-log wrapper (module key + actor role)
 ├── application_integration.ex           # Provider registration at boot
+├── checkout_closing.ex                  # Closes an invoice's open checkout when money is taken another way
 ├── core_compat.ex                       # Declared core API surface + boot report
 ├── document_branding.ex                 # Logo + footer text for printed documents and emails
 ├── email_defaults.ex                    # Default invoice/receipt email copy
@@ -296,6 +297,22 @@ is no longer configured voids as before, with a warning; a session recorded mean
 again (three rounds, then `:checkout_reopened`). Recording a new session closes the
 open one it replaces, and a refund that voids a part-paid invoice closes its open
 session after the commit.
+
+**The open checkout and money taken another way** (`CheckoutClosing`). A charge of a
+saved method (signup, renewal, dunning) first closes the invoice's open session,
+between the claim and the charge, only when a charge would follow. A session that
+cannot be closed for an unknown reason puts the charge off (`{:ok, :checkout_open}`,
+no dunning attempt counted; the session's own `expires_at` bounds it). One the
+customer already paid through is never charged: the invoice is flagged
+`payment_uncertain` (reason `:checkout_completed`) until the webhook books the
+payment, the provider reports it failed, or an admin checks. After a recorded
+payment or a hold the session is closed outside any transaction; the record stands
+whatever the provider says, and a failed close is logged, kept as
+`metadata["checkout"]["close_failed_at"]` and sent to admins
+(`:checkout_not_closed`). A call made inside a caller's transaction closes nothing.
+Providers without `expire_checkout_session/1` are charged as before. No new session
+is recorded on an invoice under review, and `void_invoice/3` refuses one
+(`:payment_under_review`) unless `void_under_review: true`.
 
 **Refunds that move money.** `record_refund/3` only books; `refund_at_provider/3`
 (`ProviderRefunds`) calls `Providers.create_refund/4` for the invoice's provider

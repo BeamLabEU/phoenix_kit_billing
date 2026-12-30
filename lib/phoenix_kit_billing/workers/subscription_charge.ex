@@ -107,6 +107,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
   alias PhoenixKitBilling.{
     BillingProfile,
+    CheckoutClosing,
     Invoice,
     Notifications,
     PaymentMethod,
@@ -128,6 +129,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   @max_grace_days 36_500
   # The charge taken in the current transaction, kept outside it for the case it fails.
   @charged {__MODULE__, :charged}
+  # How many sessions opened one after another a charge closes before it gives up.
+  @checkout_rounds 3
 
   # The reason of the mark made before the provider is asked (`inspect/1` of the atom
   # `put_payment_uncertain/3` is given).
@@ -168,7 +171,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   Returns `{:ok, subscription}` for a paid period, `{:ok, :skipped}` when it is not
   due, `{:ok, :payment_uncertain}` or `{:ok, :payment_under_review}` when the invoice
   waits for an admin (nothing is charged and nothing changes), `{:ok,
-  :charge_in_progress}` when another run is on this charge (ask again later), what
+  :charge_in_progress}` when another run is on this charge (ask again later),
+  `{:ok, :checkout_open}` when the invoice's open checkout session could not be
+  closed (nothing is charged; ask again later), what
   `:declined` returns, or `{:error, {:charged_not_recorded, reason}}` when
   the money was taken and the ledger refused it. **That last one must not be retried:**
   an operator has to reconcile it, and has been told to.
@@ -184,12 +189,130 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       end)
 
     case result do
-      {:ok, %Invoice{} = invoice, mark} -> settle(subscription, invoice, mark, opts)
-      {:interrupted, invoice} -> report_interrupted(invoice)
-      :charge_in_progress -> {:ok, :charge_in_progress}
-      {:ok, %Subscription{}} = nothing_to_pay -> nothing_to_pay
-      {:error, reason} -> under_lock(subscription, &declined.(&1, reason))
-      :skipped -> {:ok, :skipped}
+      {:ok, %Invoice{} = invoice, mark} ->
+        charge_closing_checkout(subscription, invoice, mark, opts, @checkout_rounds)
+
+      {:interrupted, invoice} ->
+        report_interrupted(invoice)
+
+      :charge_in_progress ->
+        {:ok, :charge_in_progress}
+
+      {:ok, %Subscription{}} = nothing_to_pay ->
+        nothing_to_pay
+
+      {:error, reason} ->
+        under_lock(subscription, &declined.(&1, reason))
+
+      :skipped ->
+        {:ok, :skipped}
+    end
+  end
+
+  # An open checkout session would take the money a second time, so it is closed
+  # first, between the two transactions and outside any lock. A session recorded in
+  # between sends the charge round again.
+  defp charge_closing_checkout(_subscription, invoice, mark, _opts, 0),
+    do: put_off(invoice, mark)
+
+  defp charge_closing_checkout(subscription, invoice, mark, opts, rounds) do
+    case close_checkout(subscription, invoice, mark, opts) do
+      {:ok, handled} ->
+        case settle(subscription, invoice, mark, handled, opts) do
+          :checkout_reopened ->
+            charge_closing_checkout(subscription, invoice, mark, opts, rounds - 1)
+
+          outcome ->
+            outcome
+        end
+
+      {:completed, checkout} ->
+        paid_through_checkout(subscription, invoice, mark, checkout)
+
+      {:error, :checkout_open} ->
+        put_off(invoice, mark)
+    end
+  end
+
+  # Only where a charge is about to be asked for: a subscriber with no card to charge
+  # pays through that very session.
+  defp close_checkout(%Subscription{} = subscription, %Invoice{} = invoice, mark, opts) do
+    repo = RepoHelper.repo()
+
+    stored =
+      Subscription
+      |> where([s], s.uuid == ^subscription.uuid)
+      |> preload([:subscription_type, :payment_method])
+      |> repo.one()
+
+    current = repo.get(Invoice, invoice.uuid)
+
+    if stored && current && opts[:due?].(stored) && charge_follows?(stored, current, mark),
+      do: CheckoutClosing.before_charge(current),
+      else: {:ok, nil}
+  end
+
+  # What `pay/4` will find, before the lock.
+  defp charge_follows?(%Subscription{} = subscription, %Invoice{} = invoice, mark) do
+    unmarked = without_mark(invoice, mark)
+
+    subscription.subscription_type != nil and subscription.payment_method != nil and
+      unmarked.status != "paid" and not Invoice.payment_under_review?(unmarked) and
+      ensure_chargeable(subscription.payment_method, unmarked) == :ok
+  end
+
+  # A session recorded after the one closed above was read.
+  defp reopened?(%Subscription{} = locked, %Invoice{} = invoice, mark, handled) do
+    case Billing.open_checkout(invoice.metadata || %{}) do
+      %{"provider_session_id" => id} when id != handled ->
+        charge_follows?(locked, invoice, mark)
+
+      _ ->
+        false
+    end
+  end
+
+  # Nothing is charged this time: the session may still be paid. It expires by itself
+  # (Stripe within a day), and the next run charges then at the latest.
+  defp put_off(%Invoice{} = invoice, mark) do
+    _ = if mark, do: release(invoice, mark)
+    {:ok, :checkout_open}
+  end
+
+  # The customer paid through the session, and the webhook has not said so: the money
+  # is taken to be in. Flagged, so nothing charges or ends the subscription until the
+  # webhook books it, or an admin finds at the provider that there is none. Past due,
+  # like a charge interrupted: the period is not paid yet.
+  defp paid_through_checkout(subscription, invoice, mark, checkout) do
+    result =
+      under_lock(subscription, fn locked ->
+        repo = RepoHelper.repo()
+
+        with %Invoice{} = current <- lock_invoice(invoice, repo),
+             {:flagged, flagged} <-
+               current |> take_off(mark) |> CheckoutClosing.flag_completed(checkout) do
+          if locked.status in ["active", "trialing"] and
+               flagged.metadata["period_end"] == period_key(locked) do
+            {:ok, _past_due} = write_past_due(locked, locked, ["active", "trialing"])
+          end
+
+          {:flagged, flagged}
+        end
+      end)
+
+    case result do
+      {:flagged, flagged} ->
+        Logger.warning(
+          "Invoice #{flagged.invoice_number} of subscription #{subscription.uuid} was paid " <>
+            "through its checkout session, which the webhook has not reported: not charged."
+        )
+
+        _ = Notifications.payment_failed(flagged, :payment_uncertain)
+        {:ok, :payment_uncertain}
+
+      # Paid or gone meanwhile.
+      _settled ->
+        {:ok, :skipped}
     end
   end
 
@@ -381,6 +504,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   end
 
   defp report_interrupted(%Invoice{} = invoice) do
+    CheckoutClosing.after_hold(invoice.uuid, %{})
     _ = Notifications.payment_failed(invoice, :payment_uncertain)
     {:ok, :payment_uncertain}
   end
@@ -388,8 +512,16 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   # In the charge's transaction: the mark comes off with whatever that commits, and is
   # back if it never does.
   defp take_off(%Invoice{} = invoice, mark) do
-    if mark != nil and match?(%{"id" => ^mark}, Invoice.payment_uncertain(invoice)),
-      do: drop_mark(invoice),
+    if marked?(invoice, mark), do: drop_mark(invoice), else: invoice
+  end
+
+  defp marked?(%Invoice{} = invoice, mark),
+    do: mark != nil and match?(%{"id" => ^mark}, Invoice.payment_uncertain(invoice))
+
+  # The invoice as `take_off/2` would leave it, with nothing written.
+  defp without_mark(%Invoice{} = invoice, mark) do
+    if marked?(invoice, mark),
+      do: %{invoice | metadata: Map.delete(invoice.metadata, "payment_uncertain")},
       else: invoice
   end
 
@@ -499,6 +631,10 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       {:ok, waiting} when waiting in [:payment_uncertain, :payment_under_review] ->
         {:ok, _past_due} = mark_past_due(subscription)
         {:error, {:payment_uncertain, waiting}}
+
+      # The open checkout could not be closed: nothing was asked of the card.
+      {:ok, :checkout_open} ->
+        retry_first_charge(subscription, :checkout_open)
     end
   end
 
@@ -842,26 +978,35 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   defp billing_details(nil), do: %{}
   defp billing_details(%BillingProfile{} = profile), do: BillingProfile.to_snapshot(profile)
 
-  defp settle(%Subscription{} = subscription, %Invoice{} = invoice, mark, opts) do
+  defp settle(%Subscription{} = subscription, %Invoice{} = invoice, mark, handled, opts) do
     repo = RepoHelper.repo()
     Process.delete(@charged)
 
     result =
       keeping_the_charge(fn ->
         repo.transaction(
-          fn ->
-            locked = lock_subscription(subscription, repo)
-            due = locked && opts[:due?].(locked)
-            current = locked && lock_invoice(invoice, repo)
-            unmarked = current && take_off(current, mark)
-
-            if due && unmarked, do: pay(locked, unmarked, opts, repo), else: :skipped
-          end,
+          fn -> settle_locked(subscription, invoice, mark, handled, opts, repo) end,
           timeout: @charge_timeout_ms
         )
       end)
 
     conclude(result, Process.delete(@charged), invoice, mark)
+  end
+
+  # Under both locks: everything is read again, a session recorded since the close
+  # included.
+  defp settle_locked(subscription, invoice, mark, handled, opts, repo) do
+    locked = lock_subscription(subscription, repo)
+    due = locked && opts[:due?].(locked)
+    current = locked && lock_invoice(invoice, repo)
+
+    if due && current && reopened?(locked, current, mark, handled) do
+      :checkout_reopened
+    else
+      unmarked = current && take_off(current, mark)
+
+      if due && unmarked, do: pay(locked, unmarked, opts, repo), else: :skipped
+    end
   end
 
   # After the commit: a notification reports a committed fact, and in a transaction

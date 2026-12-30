@@ -200,8 +200,9 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
   paid or no secret is there to sign the link with.
   """
   def pay_link(invoice) do
-    if PhoenixKitBilling.Invoice.payable?(invoice) and PhoenixKitBilling.InvoiceLinks.available?(),
-      do: PhoenixKitBilling.InvoiceLinks.pay_url(invoice)
+    if PhoenixKitBilling.Invoice.payable?(invoice) and
+         PhoenixKitBilling.InvoiceLinks.available?(),
+       do: PhoenixKitBilling.InvoiceLinks.pay_url(invoice)
   end
 
   @doc """
@@ -234,6 +235,26 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
 
       _ ->
         nil
+    end
+  end
+
+  @doc """
+  Whether voiding this invoice needs the admin to confirm a payment under review.
+  One that holds money is refused whatever they say.
+  """
+  def void_needs_review?(invoice) do
+    not Decimal.positive?(invoice.paid_amount || Decimal.new(0)) and
+      PhoenixKitBilling.Invoice.payment_under_review?(invoice)
+  end
+
+  @doc """
+  The provider of an open checkout that could not be closed after money came in, or
+  nil.
+  """
+  def unclosed_checkout_provider(invoice) do
+    case PhoenixKitBilling.open_checkout(invoice.metadata || %{}) do
+      %{"close_failed_at" => _, "provider" => provider} -> provider
+      _ -> nil
     end
   end
 

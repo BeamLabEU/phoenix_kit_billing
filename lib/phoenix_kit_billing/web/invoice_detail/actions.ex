@@ -518,9 +518,14 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
     end
   end
 
-  def void_invoice(socket, reason, void_anyway? \\ false) do
+  def void_invoice(socket, reason, void_anyway? \\ false, reviewed? \\ false) do
     actor_uuid = actor_uuid(socket)
-    opts = [actor_uuid: actor_uuid, close_checkout: not void_anyway?]
+
+    opts = [
+      actor_uuid: actor_uuid,
+      close_checkout: not void_anyway?,
+      void_under_review: reviewed?
+    ]
 
     case LockWait.short(fn -> Billing.void_invoice(socket.assigns.invoice, reason, opts) end) do
       {:ok, invoice} ->
@@ -533,6 +538,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
           metadata:
             %{"invoice_number" => invoice.invoice_number, "status" => invoice.status}
             |> then(&if(void_anyway?, do: Map.put(&1, "checkout_left_open", true), else: &1))
+            |> then(&if(reviewed?, do: Map.put(&1, "voided_under_review", true), else: &1))
         )
 
         {:noreply,

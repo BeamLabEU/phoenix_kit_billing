@@ -503,7 +503,8 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
       noted = invoice(subscription)
 
       {:ok, _} = Billing.cancel_subscription(stored(subscription), immediately: true)
-      {:ok, _} = Billing.void_invoice(noted)
+      # A void is refused while the charge may have gone through; an admin overrides.
+      {:ok, _} = Billing.void_invoice(noted, nil, void_under_review: true)
 
       capture_log(fn -> perform_job(SubscriptionRenewalWorker, %{}) end)
 
