@@ -180,6 +180,14 @@ defmodule PhoenixKitBilling.Providers.RazorpayRefundKeyTest do
       capture_log(fn -> assert {:error, {:outcome_unknown, "Something is wrong"}} = create() end)
     end
 
+    test "leaves the outcome unknown when the answer holds no list" do
+      razorpay(refused("Something is wrong"), fn conn, _skip ->
+        Req.Test.json(conn, %{"entity" => "collection"})
+      end)
+
+      capture_log(fn -> assert {:error, {:outcome_unknown, "Something is wrong"}} = create() end)
+    end
+
     test "leaves the outcome unknown when the list is read only in part" do
       others = for n <- 1..100, do: rfnd("rfnd_o#{n}", "other#{n}")
 
@@ -245,21 +253,25 @@ defmodule PhoenixKitBilling.Providers.RazorpayRefundKeyTest do
   end
 
   describe "a refund through billing that Razorpay refused" do
-    test "holds nothing: the next one goes out under its own key" do
+    # The same amount again, as after a topped-up balance: while a mark is held the
+    # key already sent goes out, so a new one shows that none is.
+    test "holds nothing: the same amount goes out under the next request's key" do
       invoice = paid_invoice()
       razorpay(refused("Your account does not have enough balance"))
 
       capture_log(fn ->
         assert {:error, "Your account does not have enough balance"} =
-                 Billing.refund_at_provider(invoice, %{amount: "10.00"})
+                 Billing.refund_at_provider(invoice, %{amount: "10.00", idempotency_key: "one"})
       end)
 
       assert_received {:posted, _, _, first}
       assert Invoice.refund_pending(Billing.get_invoice(invoice.uuid)) == nil
 
-      razorpay(answer(200, rfnd("rfnd_1", "r", %{"amount" => 500})))
+      razorpay(answer(200, rfnd("rfnd_1", "r")))
 
-      assert {:ok, [_]} = Billing.refund_at_provider(invoice, %{amount: "5.00"})
+      assert {:ok, [_]} =
+               Billing.refund_at_provider(invoice, %{amount: "10.00", idempotency_key: "two"})
+
       assert_received {:posted, _, _, second}
       refute second == first
     end
