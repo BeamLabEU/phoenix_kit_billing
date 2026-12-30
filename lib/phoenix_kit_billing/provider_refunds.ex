@@ -51,6 +51,22 @@ defmodule PhoenixKitBilling.ProviderRefunds do
     retry, perhaps booked by the webhook in between: it is booked up to the charge's
     running total, read back from Stripe.
 
+  ## A refund of unknown outcome
+
+  Before the provider is asked, the invoice is marked with the refund
+  (`metadata["refund_pending"]`, `Invoice.refund_pending/1`), committed, so a lost
+  answer (`{:outcome_unknown, _}`) or a process that died leaves a trace. While the
+  mark is there no other refund is made on the invoice (`:refund_unresolved`). The
+  same amount asked again is that refund again: the same payment, under the key
+  already sent - except at EveryPay, which takes no key, and past Stripe's 24 hours
+  only when the charge's running total shows nothing unbooked. The mark goes when
+  the refund is on the ledger (from here, the provider's webhook, or recorded by
+  hand under the same provider), when the provider refuses the request that made
+  it or reports the refund failed, or when an admin checked at the provider
+  (`PhoenixKitBilling.confirm_no_refund_made/2`). A refusal of a repeat leaves it:
+  it says nothing about the first. Inside the caller's transaction nothing is sent
+  (`:in_transaction`): the mark would roll back with it.
+
   ## Results
 
   `{:ok, [result]}`, one per payment refunded, each
@@ -64,6 +80,8 @@ defmodule PhoenixKitBilling.ProviderRefunds do
   - `{:error, :already_refunded}` - the provider payments are refunded already
   - `{:error, :invalid_amount}` / `{:error, :exceeds_paid_amount}` /
     `{:error, :exceeds_refundable}` - an amount that does not fit
+  - `{:error, :refund_unresolved}` / `{:error, :in_transaction}` - see above
+  - `{:error, {:outcome_unknown, reason}}` - no telling whether the provider made it
   - `{:error, reason}` - the provider refused the first refund; nothing changed
   - `{:error, {:refunded_not_recorded, refund, reason}}` - the provider made the
     refund and the ledger insert failed: the refund webhook books it, or record it
@@ -80,9 +98,16 @@ defmodule PhoenixKitBilling.ProviderRefunds do
 
   alias PhoenixKit.RepoHelper
   alias PhoenixKitBilling, as: Billing
-  alias PhoenixKitBilling.{Invoice, Providers, Transaction}
+  alias PhoenixKitBilling.{Invoice, LockWait, Providers, Transaction}
   alias PhoenixKitBilling.Providers.MinorUnits
   alias PhoenixKitBilling.Providers.Types.RefundResult
+
+  # Providers that answer a repeated key with the refund already made.
+  @resend_safe ~w(stripe paypal razorpay)
+  # Stripe keeps a key for 24 hours.
+  @stripe_key_seconds 23 * 3600
+  # A request younger than this may still be running.
+  @in_flight_seconds 300
 
   @doc "See the moduledoc and `PhoenixKitBilling.refund_at_provider/3`."
   def refund(%Invoice{trashed_at: %DateTime{}}, _attrs, _admin_user),
@@ -91,12 +116,228 @@ defmodule PhoenixKitBilling.ProviderRefunds do
   def refund(%Invoice{uuid: uuid}, attrs, admin_user) do
     attrs = normalize_attrs(attrs)
 
-    with {:ok, invoice} <- fetch_refundable_invoice(uuid),
+    with :ok <- outside_transaction(),
+         {:ok, invoice} <- fetch_refundable_invoice(uuid),
          :ok <- Billing.check_ledger_currency(invoice.currency),
-         {:ok, payments} <- refundable_payments(invoice, attrs),
-         {:ok, plan} <- plan(invoice, payments, attrs.amount) do
-      execute(invoice, plan, attrs, admin_user)
+         {:ok, plan, resent} <- what_to_send(invoice, attrs) do
+      execute(invoice, plan, attrs, resent, admin_user)
     end
+  end
+
+  defp outside_transaction,
+    do: if(repo().in_transaction?(), do: {:error, :in_transaction}, else: :ok)
+
+  # `resent` is the key of the unresolved refund the request repeats, else nil.
+  defp what_to_send(invoice, attrs) do
+    case Invoice.refund_pending(invoice) do
+      nil ->
+        with {:ok, plan} <- fresh_plan(invoice, attrs), do: {:ok, plan, nil}
+
+      pending ->
+        with {:ok, leg} <- pending_leg(invoice, pending, attrs),
+             do: {:ok, [leg], pending["key"]}
+    end
+  end
+
+  defp fresh_plan(invoice, attrs) do
+    with {:ok, payments} <- refundable_payments(invoice, attrs),
+         do: plan(invoice, payments, attrs.amount)
+  end
+
+  # The unresolved refund, when this request asks for it again. The payment and the
+  # amount are the ones sent: planning afresh could split them otherwise.
+  defp pending_leg(invoice, pending, attrs) do
+    amount = Decimal.new(pending["amount"])
+
+    with true <- pending["provider"] in @resend_safe,
+         true <- attrs.provider in [nil, pending["provider"]],
+         true <- attrs.transaction_uuid in [nil, pending["payment_uuid"]],
+         %Transaction{} = payment <- repo().get(Transaction, pending["payment_uuid"]),
+         true <- same_amount?(invoice, attrs, payment, amount),
+         :ok <- key_still_held(invoice, pending, payment) do
+      {:ok, {payment, amount}}
+    else
+      _ -> {:error, :refund_unresolved}
+    end
+  end
+
+  defp same_amount?(invoice, %{amount: nil} = attrs, payment, amount) do
+    case fresh_plan(invoice, attrs) do
+      {:ok, [{%{uuid: uuid}, take}]} -> uuid == payment.uuid and Decimal.equal?(take, amount)
+      _ -> false
+    end
+  end
+
+  defp same_amount?(_invoice, %{amount: %Decimal{} = asked}, _payment, amount),
+    do: Decimal.equal?(asked, amount)
+
+  defp same_amount?(_invoice, _attrs, _payment, _amount), do: false
+
+  # Past the time Stripe keeps a key, the same key makes a new refund: only when the
+  # charge holds nothing the ledger lacks.
+  defp key_still_held(invoice, %{"provider" => "stripe"} = pending, payment) do
+    with true <- age_seconds(pending) >= @stripe_key_seconds,
+         {:ok, total} <- provider_refunded_total(payment, invoice.currency),
+         :gt <- Decimal.compare(total, booked_on_payment(payment, refund_rows(invoice.uuid))) do
+      :made
+    else
+      false -> :ok
+      :unknown -> :unknown
+      _nothing_unbooked -> :ok
+    end
+  end
+
+  defp key_still_held(_invoice, _pending, _payment), do: :ok
+
+  defp age_seconds(%{"at" => at}) do
+    case DateTime.from_iso8601(at) do
+      {:ok, time, _offset} -> DateTime.diff(DateTime.utc_now(), time)
+      _ -> @stripe_key_seconds
+    end
+  end
+
+  defp age_seconds(_pending), do: @stripe_key_seconds
+
+  # ===========================================================================
+  # The mark of an unresolved refund
+  # ===========================================================================
+
+  @doc false
+  # See `PhoenixKitBilling.confirm_no_refund_made/2`.
+  def confirm_not_made(%Invoice{uuid: uuid}, key) do
+    with_locked(uuid, fn locked ->
+      case Invoice.refund_pending(locked) do
+        nil ->
+          {:ok, locked, nil}
+
+        %{"key" => ^key} = pending ->
+          if in_flight?(pending),
+            do: {:error, :refund_unresolved},
+            else: {:ok, drop_pending(locked), pending}
+
+        _another ->
+          {:error, :refund_unresolved}
+      end
+    end)
+  end
+
+  @doc false
+  # Whether an admin may be asked about the refund yet.
+  def in_flight?(%{"state" => "sending"} = pending),
+    do: age_seconds(pending) < @in_flight_seconds
+
+  def in_flight?(_pending), do: false
+
+  @doc false
+  # Under the invoice lock, after a refund went on the ledger: the unresolved one is
+  # settled when the ledger has grown by it since it was sent - by rows that name its
+  # payment, or name none (recorded by hand under the same provider).
+  def settle_booked(%Invoice{} = locked) do
+    with %{} = pending <- Invoice.refund_pending(locked),
+         %Transaction{} = payment <- repo().get(Transaction, pending["payment_uuid"]),
+         true <- booked_since?(pending, payment, refund_rows(locked.uuid)) do
+      drop_pending(locked)
+    end
+
+    :ok
+  end
+
+  defp booked_since?(pending, payment, refunds) do
+    named =
+      payment
+      |> recorded_against(refunds)
+      |> Decimal.sub(Decimal.new(pending["recorded_before"]))
+
+    unnamed =
+      payment.payment_method
+      |> unnamed_total(refunds)
+      |> Decimal.sub(Decimal.new(pending["unnamed_before"]))
+
+    Decimal.compare(Decimal.add(named, unnamed), Decimal.new(pending["amount"])) != :lt
+  end
+
+  defp unnamed_total(method, refunds) do
+    refunds
+    |> Enum.filter(fn refund ->
+      data = refund.provider_data || %{}
+      refund.payment_method == method and not reversed?(data) and names_no_payment?(data)
+    end)
+    |> Enum.reduce(Decimal.new(0), fn refund, sum ->
+      Decimal.add(sum, Decimal.abs(refund.amount))
+    end)
+  end
+
+  # Written and committed before the provider is asked. A request that found no mark
+  # writes one; a repeat goes on only while the mark is still the one it repeats.
+  defp mark_pending(invoice, payment, amount, key, resent) do
+    with_locked(invoice.uuid, fn locked ->
+      case {Invoice.refund_pending(locked), resent} do
+        {nil, nil} ->
+          refunds = refund_rows(locked.uuid)
+
+          put_pending(locked, %{
+            "key" => key,
+            "provider" => payment.payment_method,
+            "payment_uuid" => payment.uuid,
+            "amount" => Decimal.to_string(amount, :normal),
+            "currency" => locked.currency,
+            "recorded_before" => payment |> recorded_against(refunds) |> Decimal.to_string(),
+            "unnamed_before" =>
+              payment.payment_method |> unnamed_total(refunds) |> Decimal.to_string(),
+            "state" => "sending",
+            "at" => DateTime.to_iso8601(DateTime.utc_now())
+          })
+
+          {:ok, key, :new}
+
+        {%{"key" => ^resent}, resent} when is_binary(resent) ->
+          {:ok, resent, :resent}
+
+        _unresolved ->
+          {:error, :refund_unresolved}
+      end
+    end)
+  end
+
+  defp note_pending(invoice, key, state) do
+    with_locked(invoice.uuid, fn locked ->
+      case Invoice.refund_pending(locked) do
+        %{"key" => ^key} = pending -> put_pending(locked, Map.put(pending, "state", state))
+        _ -> locked
+      end
+    end)
+  end
+
+  defp clear_pending(invoice, key) do
+    with_locked(invoice.uuid, fn locked ->
+      case Invoice.refund_pending(locked) do
+        %{"key" => ^key} -> drop_pending(locked)
+        _ -> locked
+      end
+    end)
+  end
+
+  defp put_pending(locked, pending),
+    do: put_metadata(locked, Map.put(locked.metadata || %{}, "refund_pending", pending))
+
+  defp drop_pending(locked),
+    do: put_metadata(locked, Map.delete(locked.metadata || %{}, "refund_pending"))
+
+  defp put_metadata(locked, metadata),
+    do: locked |> Ecto.Changeset.change(metadata: metadata) |> repo().update!()
+
+  defp with_locked(uuid, fun) do
+    {:ok, result} =
+      repo().transaction(fn ->
+        LockWait.limit(repo())
+
+        case repo().one(from(i in Invoice, where: i.uuid == ^uuid, lock: "FOR UPDATE")) do
+          nil -> {:error, :invoice_not_found}
+          locked -> fun.(locked)
+        end
+      end)
+
+    result
   end
 
   defp fetch_refundable_invoice(uuid) do
@@ -332,10 +573,10 @@ defmodule PhoenixKitBilling.ProviderRefunds do
   # Refunding and recording
   # ===========================================================================
 
-  defp execute(invoice, plan, attrs, admin_user) do
+  defp execute(invoice, plan, attrs, resent, admin_user) do
     plan
     |> Enum.reduce_while({:ok, []}, fn {payment, amount}, {:ok, done} ->
-      case refund_payment(invoice, payment, amount, attrs, admin_user) do
+      case refund_payment(invoice, payment, amount, attrs, resent, admin_user) do
         {:ok, result} ->
           {:cont, {:ok, [result | done]}}
 
@@ -352,48 +593,70 @@ defmodule PhoenixKitBilling.ProviderRefunds do
     end
   end
 
-  defp refund_payment(invoice, payment, amount, attrs, admin_user) do
+  defp refund_payment(invoice, payment, amount, attrs, resent, admin_user) do
     refunds = refund_rows(invoice.uuid)
     before = recorded_against(payment, refunds)
     # A refund that failed and was put back takes `before` back where it was: the
     # count of those keeps "refund it again" from replaying the failed refund.
     failed = failed_against(payment, refunds)
+    key = idempotency_key(attrs, payment, {before, failed}, amount)
 
-    opts =
-      [
-        currency: invoice.currency,
-        idempotency_key: idempotency_key(attrs, payment, {before, failed}, amount),
-        metadata: %{
-          "invoice_uuid" => invoice.uuid,
-          "invoice_number" => invoice.invoice_number,
-          "transaction_uuid" => payment.uuid
-        }
-      ]
-      |> put_opt(:reason, attrs.reason)
-      |> put_opt(:note, attrs.description)
+    with {:ok, key, mark} <- mark_pending(invoice, payment, amount, key, resent) do
+      opts =
+        [
+          currency: invoice.currency,
+          idempotency_key: key,
+          metadata: %{
+            "invoice_uuid" => invoice.uuid,
+            "invoice_number" => invoice.invoice_number,
+            "transaction_uuid" => payment.uuid
+          }
+        ]
+        |> put_opt(:reason, attrs.reason)
+        |> put_opt(:note, attrs.description)
 
-    case Providers.create_refund(
-           payment.payment_method,
-           payment.provider_transaction_id,
-           amount,
-           opts
-         ) do
-      {:ok, %RefundResult{status: status}}
-      when status in ["failed", "canceled", "cancelled", "FAILED", "CANCELLED", "CANCELED"] ->
-        {:error, :request_failed}
+      payment.payment_method
+      |> Providers.create_refund(payment.provider_transaction_id, amount, opts)
+      |> case do
+        {:ok, %RefundResult{status: status}}
+        when status in ["failed", "canceled", "cancelled", "FAILED", "CANCELLED", "CANCELED"] ->
+          clear_pending(invoice, key)
+          {:error, :request_failed}
 
-      {:ok, %RefundResult{} = refund} ->
-        record(invoice, payment, refund, amount, refunds, attrs, admin_user)
+        {:ok, %RefundResult{} = refund} ->
+          invoice
+          |> record(payment, refund, amount, refunds, attrs, admin_user)
+          |> tap(&after_record(&1, invoice, key))
 
-      {:error, reason} ->
-        Logger.warning(
-          "[Billing] #{payment.payment_method} refused the refund of #{amount} " <>
-            "#{invoice.currency} on invoice #{invoice.invoice_number}: #{brief(reason)}"
-        )
+        {:error, {:outcome_unknown, detail}} = unknown ->
+          note_pending(invoice, key, "unknown")
 
-        {:error, reason}
+          Logger.warning(
+            "[Billing] no clear answer to the #{payment.payment_method} refund of #{amount} " <>
+              "#{invoice.currency} on invoice #{invoice.invoice_number}: #{brief(detail)}"
+          )
+
+          unknown
+
+        {:error, reason} ->
+          # A refusal of a repeat says nothing about the request it repeats.
+          if mark == :new, do: clear_pending(invoice, key)
+
+          Logger.warning(
+            "[Billing] #{payment.payment_method} refused the refund of #{amount} " <>
+              "#{invoice.currency} on invoice #{invoice.invoice_number}: #{brief(reason)}"
+          )
+
+          {:error, reason}
+      end
     end
   end
+
+  defp after_record({:ok, _result}, invoice, key), do: clear_pending(invoice, key)
+
+  # The money left: the mark stays until the refund is on the ledger.
+  defp after_record({:error, _not_recorded}, invoice, key),
+    do: note_pending(invoice, key, "not_recorded")
 
   defp put_opt(opts, _key, nil), do: opts
   defp put_opt(opts, key, value), do: Keyword.put(opts, key, value)

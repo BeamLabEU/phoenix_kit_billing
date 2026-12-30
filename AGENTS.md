@@ -310,7 +310,8 @@ payment or a hold the session is closed outside any transaction; the record stan
 whatever the provider says, and a failed close is logged, kept as
 `metadata["checkout"]["close_failed_at"]` and sent to admins
 (`:checkout_not_closed`). A call made inside a caller's transaction closes nothing.
-Providers without `expire_checkout_session/1` are charged as before. No new session
+Providers without `expire_checkout_session/1` are charged as before.
+No new session
 is recorded on an invoice under review, and `void_invoice/3` refuses one
 (`:payment_under_review`) unless `void_under_review: true`.
 
@@ -327,7 +328,19 @@ between the attempts. PayPal gets the key as `PayPal-Request-Id`; EveryPay takes
 SHA-256 as `X-Refund-Idempotency` and, the first 40 characters, as the refund's
 `receipt`; a 400 there reads the payment's refunds back for that receipt before it
 counts as a refusal. An answer that does not say whether the refund was made is
-`{:error, {:outcome_unknown, _}}`.
+`{:error, {:outcome_unknown, _}}`, from every provider: only an answer that says
+no money moved is a plain error.
+
+**A refund of unknown outcome** is marked on the invoice before the provider is
+asked (`metadata["refund_pending"]`, `Invoice.refund_pending/1`; billing's own).
+While the mark is there no other refund is sent (`:refund_unresolved`); the same
+amount is the same request again, under the key already sent (not at EveryPay;
+Stripe past 23 hours only when the charge's running total has nothing unbooked).
+It goes when the refund is on the ledger, a first attempt is refused, or an admin
+confirms on the invoice page that it did not go through
+(`confirm_no_refund_made/2`, activity `billing.refund_not_made_confirmed`).
+`refund_at_provider/3` sends nothing inside a caller's transaction
+(`:in_transaction`).
 The admin refund dialog takes this path for a provider method with a payment on
 the invoice, unless "Already refunded at the provider — only record it" is ticked.
 A refund that names no payment (recorded by hand) counts once, through
@@ -345,8 +358,8 @@ books what the ledger lacks; a failed read-back fails the event for a redelivery
 A currency with more than two decimal places is refused for provider refunds and
 new invoices (`:currency_too_precise`): the ledger columns are `numeric(15,2)`.
 `metadata["void"]`, `["pay_link_generation"]`, `["voided_by_refund"]`,
-`["refund_failures"]`, `["unbooked_payments"]` and `["payment_uncertain"]` are
-billing's own: `Invoice.changeset/2` keeps them.
+`["refund_failures"]`, `["unbooked_payments"]`, `["payment_uncertain"]` and
+`["refund_pending"]` are billing's own: `Invoice.changeset/2` keeps them.
 
 **Payments not booked, and charges that may have gone through.** A provider
 payment in another currency than the invoice's, a second payment on a paid

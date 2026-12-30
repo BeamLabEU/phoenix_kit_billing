@@ -114,6 +114,7 @@ defmodule PhoenixKitBilling.Errors do
           | :receipt_already_generated
           | :receipt_not_generated
           | :receipt_not_sendable
+          | :refund_unresolved
           | :request_failed
           | :requires_action
           | :signature_mismatch
@@ -322,6 +323,12 @@ defmodule PhoenixKitBilling.Errors do
 
   def message(:receipt_not_sendable),
     do: gettext("This receipt cannot be sent in its current state.")
+
+  def message(:refund_unresolved),
+    do:
+      gettext(
+        "An earlier refund on this invoice has no clear outcome yet. Settle it first: it is shown on the invoice page."
+      )
 
   def message({:outcome_unknown, _detail}),
     do:

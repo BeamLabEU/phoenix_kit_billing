@@ -198,6 +198,50 @@
       <% end %>
     <% end %>
 
+    <%!-- A refund sent to the provider whose outcome is not known: it holds back any other (ProviderRefunds). --%>
+    <%= if pending = PhoenixKitBilling.Invoice.refund_pending(@invoice) do %>
+      <div id="invoice-refund-pending" role="alert" class="alert alert-error mb-6">
+        <.icon name="hero-exclamation-triangle" class="w-6 h-6" />
+        <div class="flex-1">
+          <h3 class="font-bold">
+            {gettext("A refund of %{amount} %{currency} through %{provider} has no confirmed outcome",
+              amount: pending["amount"],
+              currency: pending["currency"],
+              provider: format_payment_method_name(pending["provider"])
+            )}
+          </h3>
+          <p class="text-sm">
+            {refund_pending_reason(pending)}
+            {gettext("No other refund is sent for this invoice until this one is settled. If the money was returned, record the refund instead, with the provider chosen.")}
+          </p>
+          <p
+            :if={pending["provider"] != "everypay" and pending["state"] != "not_recorded"}
+            class="text-sm"
+          >
+            {gettext("Refunding the same amount again repeats this request without paying twice.")}
+          </p>
+          <form
+            :if={not PhoenixKitBilling.ProviderRefunds.in_flight?(pending) and @can_manage_invoices}
+            id="invoice-confirm-no-refund"
+            phx-submit="confirm_no_refund"
+            class="mt-2 flex flex-wrap items-center gap-3"
+          >
+            <input type="hidden" name="key" value={pending["key"]} />
+            <.checkbox
+              id="no-refund-checked"
+              name="checked"
+              unchecked_value={nil}
+              required
+              label={gettext("I checked at the provider: the refund did not go through")}
+            />
+            <button type="submit" class="btn btn-sm btn-warning">
+              {gettext("Clear and allow refunding again")}
+            </button>
+          </form>
+        </div>
+      </div>
+    <% end %>
+
     <%!-- A refund the provider failed later was put back on the invoice (reverse_failed_refund/2). --%>
     <%= if failures = (@invoice.metadata || %{})["refund_failures"] do %>
       <div id="invoice-refund-failures" role="alert" class="alert alert-warning mb-6">

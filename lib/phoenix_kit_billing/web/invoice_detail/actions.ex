@@ -275,8 +275,10 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
         # The key stays for this opening: a retry of the same amount after a lost
         # answer (a timeout) gets the refund Stripe may have made, and a corrected
         # amount is another key (`refund_key/2`). A new opening is a new refund.
+        # Reloaded: a refund with no clear answer is now shown on the page.
         {:noreply,
          socket
+         |> reload_invoice()
          |> put_flash(
            :error,
            gettext("Refund failed: %{reason}", reason: Errors.message(reason))
@@ -615,6 +617,36 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
          socket
          |> reload_invoice()
          |> put_flash(:info, gettext("Marked as dealt with."))}
+
+      {:error, reason} ->
+        {:noreply, socket |> reload_invoice() |> put_flash(:error, Errors.message(reason))}
+    end
+  end
+
+  def confirm_no_refund(socket, key) do
+    invoice = socket.assigns.invoice
+
+    case LockWait.short(fn -> Billing.confirm_no_refund_made(invoice, key) end) do
+      {:ok, _invoice, cleared} ->
+        if cleared do
+          Activity.log("billing.refund_not_made_confirmed",
+            actor_uuid: actor_uuid(socket),
+            actor_role: actor_role(socket),
+            resource_type: "invoice",
+            resource_uuid: invoice.uuid,
+            metadata: %{
+              "invoice_number" => invoice.invoice_number,
+              "amount" => cleared["amount"],
+              "currency" => cleared["currency"],
+              "provider" => cleared["provider"]
+            }
+          )
+        end
+
+        {:noreply,
+         socket
+         |> reload_invoice()
+         |> put_flash(:info, gettext("Cleared: the invoice can be refunded again."))}
 
       {:error, reason} ->
         {:noreply, socket |> reload_invoice() |> put_flash(:error, Errors.message(reason))}

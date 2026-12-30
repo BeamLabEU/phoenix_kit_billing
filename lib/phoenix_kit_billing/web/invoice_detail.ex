@@ -463,6 +463,12 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
   end
 
   @impl true
+  def handle_event("confirm_no_refund", params, socket) do
+    Authz.authorize(socket, :manage_invoices, fn ->
+      gated_event("confirm_no_refund", params, socket)
+    end)
+  end
+
   def handle_event("confirm_no_payment", params, socket) do
     Authz.authorize(socket, :manage_invoices, fn ->
       gated_event("confirm_no_payment", params, socket)
@@ -470,6 +476,18 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
   end
 
   defp gated_event("record_payment", _params, socket), do: Actions.record_payment(socket)
+
+  defp gated_event("confirm_no_refund", %{"checked" => "true", "key" => key}, socket),
+    do: Actions.confirm_no_refund(socket, key)
+
+  defp gated_event("confirm_no_refund", _params, socket) do
+    {:noreply,
+     put_flash(
+       socket,
+       :error,
+       gettext("Tick the box once you have checked the provider: the refund did not go through.")
+     )}
+  end
 
   defp gated_event("resolve_unbooked_payment", %{"index" => index}, socket) do
     case Integer.parse(to_string(index)) do

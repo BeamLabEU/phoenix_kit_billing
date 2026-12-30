@@ -166,6 +166,47 @@ defmodule PhoenixKitBilling.Web.ProviderRefundDialogTest do
     assert other != key
   end
 
+  test "a refund with no answer is shown on the page and blocks another until checked",
+       %{conn: conn} do
+    invoice = paid_invoice()
+    Req.Test.stub(__MODULE__, &Req.Test.transport_error(&1, :timeout))
+
+    {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+    refute has_element?(view, "#invoice-refund-pending")
+    view |> element("button[phx-click=open_refund_modal]") |> render_click()
+
+    params = %{"amount" => "10.00", "payment_method" => "stripe", "description" => "late cancel"}
+    render_change(view, "update_refund_form", params)
+    render_hook(view, "record_refund", %{})
+
+    assert has_element?(view, "#invoice-refund-pending")
+    assert render(view) =~ "A refund of 10.00 EUR through Stripe has no confirmed outcome"
+
+    render_change(view, "update_refund_form", %{params | "amount" => "5.00"})
+    assert render_hook(view, "record_refund", %{}) =~ "An earlier refund on this invoice"
+
+    %{"key" => key} = Invoice.refund_pending(Repo.get!(Invoice, invoice.uuid))
+
+    # Without the tick nothing is cleared.
+    render_hook(view, "confirm_no_refund", %{"key" => key})
+    assert Invoice.refund_pending(Repo.get!(Invoice, invoice.uuid))
+
+    view
+    |> form("#invoice-confirm-no-refund", %{"checked" => "true"})
+    |> render_submit()
+
+    refute has_element?(view, "#invoice-refund-pending")
+    assert Invoice.refund_pending(Repo.get!(Invoice, invoice.uuid)) == nil
+
+    row =
+      assert_activity_logged("billing.refund_not_made_confirmed",
+        resource_uuid: invoice.uuid,
+        metadata_has: %{"amount" => "10.00", "currency" => "EUR", "provider" => "stripe"}
+      )
+
+    assert row.actor_uuid
+  end
+
   test "a refund put back after it failed at Stripe is flagged on the invoice page", %{conn: conn} do
     invoice = paid_invoice()
     {:ok, [%{transaction: tx}]} = Billing.refund_at_provider(invoice, %{amount: "10.00"})

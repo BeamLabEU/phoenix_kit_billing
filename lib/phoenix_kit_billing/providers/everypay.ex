@@ -303,14 +303,26 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
 
         {:ok, %{"payment_state" => state}} ->
           Logger.error("EveryPay refund returned unexpected state: #{code(state)}")
-          {:error, {:unexpected_state, state}}
+          {:error, {:outcome_unknown, {:unexpected_state, state}}}
+
+        {:ok, _not_a_payment} ->
+          Logger.error("EveryPay refund returned no payment state")
+          {:error, {:outcome_unknown, :invalid_response}}
 
         {:error, reason} ->
           Logger.error("EveryPay refund failed: #{brief(reason)}")
-          {:error, reason}
+          refund_error(reason)
       end
     end
   end
+
+  # The statuses that say no refund was made; anything else leaves that open.
+  defp refund_error(%{"status" => status} = error)
+       when status in [400, 401, 403, 404, 422, 429],
+       do: {:error, error}
+
+  defp refund_error(:not_configured), do: {:error, :not_configured}
+  defp refund_error(reason), do: {:error, {:outcome_unknown, reason}}
 
   @doc """
   Not supported by EveryPay.

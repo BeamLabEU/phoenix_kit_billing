@@ -5971,6 +5971,50 @@ msgstr "Я проверил платёж у провайдера: всё рав�
 msgid "The payment provider did not say whether the refund was made. Check there before refunding again."
 msgstr "Платёжный провайдер не сообщил, сделан ли возврат. Проверьте у провайдера, прежде чем возвращать снова."
 
+#, elixir-autogen, elixir-format
+msgid "An earlier refund on this invoice has no clear outcome yet. Settle it first: it is shown on the invoice page."
+msgstr "Предыдущий возврат по этому счёту ещё без ясного исхода. Сначала разберитесь с ним: он показан на странице счёта."
+
+#, elixir-autogen, elixir-format
+msgid "A refund of %{amount} %{currency} through %{provider} has no confirmed outcome"
+msgstr "Возврат %{amount} %{currency} через %{provider}: исход не подтверждён"
+
+#, elixir-autogen, elixir-format
+msgid "The provider made it, but it could not be recorded on the invoice."
+msgstr "Провайдер его выполнил, но записать на счёт не удалось."
+
+#, elixir-autogen, elixir-format
+msgid "The request was sent and no answer has been noted."
+msgstr "Запрос отправлен, ответ не зафиксирован."
+
+#, elixir-autogen, elixir-format
+msgid "The provider did not say whether the refund was made."
+msgstr "Провайдер не сообщил, сделан ли возврат."
+
+#, elixir-autogen, elixir-format
+msgid "No other refund is sent for this invoice until this one is settled. If the money was returned, record the refund instead, with the provider chosen."
+msgstr "Пока с ним не разобрались, другие возвраты по счёту не отправляются. Если деньги вернулись, запишите возврат вручную, выбрав этого провайдера."
+
+#, elixir-autogen, elixir-format
+msgid "Refunding the same amount again repeats this request without paying twice."
+msgstr "Повторный возврат той же суммы повторяет этот запрос и не платит дважды."
+
+#, elixir-autogen, elixir-format
+msgid "I checked at the provider: the refund did not go through"
+msgstr "Я проверил у провайдера: возврат не прошёл"
+
+#, elixir-autogen, elixir-format
+msgid "Clear and allow refunding again"
+msgstr "Снять и разрешить возврат снова"
+
+#, elixir-autogen, elixir-format
+msgid "Tick the box once you have checked the provider: the refund did not go through."
+msgstr "Отметьте, когда проверите у провайдера: возврат не прошёл."
+
+#, elixir-autogen, elixir-format
+msgid "Cleared: the invoice can be refunded again."
+msgstr "Снято: по счёту снова можно сделать возврат."
+
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:465
 #, elixir-autogen, elixir-format
 msgid "Clear"

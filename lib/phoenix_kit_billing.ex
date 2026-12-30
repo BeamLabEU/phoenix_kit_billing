@@ -69,6 +69,7 @@ defmodule PhoenixKitBilling do
   alias PhoenixKitBilling.Order
   alias PhoenixKitBilling.OrderEvents
   alias PhoenixKitBilling.PaymentOption
+  alias PhoenixKitBilling.ProviderRefunds
   alias PhoenixKitBilling.Providers
   alias PhoenixKitBilling.Providers.MinorUnits
   alias PhoenixKitBilling.TaxRate
@@ -7398,7 +7399,22 @@ defmodule PhoenixKitBilling do
       {:ok, _results} = Billing.refund_at_provider(invoice, %{}, nil)
   """
   def refund_at_provider(%Invoice{} = invoice, attrs \\ %{}, admin_user \\ nil),
-    do: PhoenixKitBilling.ProviderRefunds.refund(invoice, attrs, admin_user)
+    do: ProviderRefunds.refund(invoice, attrs, admin_user)
+
+  @doc """
+  What an admin does after checking at the provider that the unresolved refund
+  (`Invoice.refund_pending/1`) was not made: clears it, so that the invoice can be
+  refunded again. `key` is that mark's `"key"`, the one checked. When the refund
+  WAS made, record it on the invoice instead.
+
+  `{:ok, invoice, cleared}`, `cleared` being the mark removed (nil when there was
+  none any more), or `{:error, :refund_unresolved}`: another refund is waiting
+  now, or the request may still be running.
+  """
+  @spec confirm_no_refund_made(Invoice.t(), String.t()) ::
+          {:ok, Invoice.t(), map() | nil} | {:error, term()}
+  def confirm_no_refund_made(%Invoice{} = invoice, key),
+    do: ProviderRefunds.confirm_not_made(invoice, key)
 
   @doc """
   What `refund_at_provider/3` could refund on `invoice` right now, through
@@ -7406,7 +7422,7 @@ defmodule PhoenixKitBilling do
   recorded against them, capped by `paid_amount`.
   """
   def provider_refundable_amount(%Invoice{} = invoice, provider \\ nil),
-    do: PhoenixKitBilling.ProviderRefunds.refundable_amount(invoice, provider)
+    do: ProviderRefunds.refundable_amount(invoice, provider)
 
   defp do_record_transaction(invoice, amount_or_fun, attrs, admin_user) do
     result =
@@ -7506,6 +7522,9 @@ defmodule PhoenixKitBilling do
         # leaving the column out of step with the ledger.
         invoice_broadcasts = apply_transaction_to_invoice(locked, amount, transaction)
         if Decimal.positive?(amount), do: close_booked_charge(locked, transaction)
+        # A refund now on the ledger may be the one whose outcome was unknown.
+        if Decimal.negative?(amount),
+          do: ProviderRefunds.settle_booked(fetch_locked_invoice(locked))
 
         transaction_broadcast =
           if Decimal.negative?(amount),

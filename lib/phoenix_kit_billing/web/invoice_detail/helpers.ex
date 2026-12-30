@@ -6,6 +6,8 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
   and other template-callable utilities.
   """
 
+  use Gettext, backend: PhoenixKitBilling.Gettext
+
   alias PhoenixKitBilling.Web.InvoiceDetail.TimelineEvent
 
   @doc """
@@ -279,6 +281,16 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
   @doc """
   Formats payment method name for display.
   """
+  @doc "Why the outcome of an unresolved refund is not known."
+  def refund_pending_reason(%{"state" => "not_recorded"}),
+    do: gettext("The provider made it, but it could not be recorded on the invoice.")
+
+  def refund_pending_reason(%{"state" => "sending"}),
+    do: gettext("The request was sent and no answer has been noted.")
+
+  def refund_pending_reason(_pending),
+    do: gettext("The provider did not say whether the refund was made.")
+
   def format_payment_method_name("bank"), do: "Bank Transfer"
   def format_payment_method_name("stripe"), do: "Stripe"
   def format_payment_method_name("paypal"), do: "PayPal"
