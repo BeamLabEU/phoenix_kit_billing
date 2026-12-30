@@ -235,7 +235,11 @@ defmodule PhoenixKitBilling.Migrations do
   row using it, so creates queue up, a rolled-back insert gives its number
   back, and deleting a row never frees one. A scope with no row yet for the
   year is seeded from the rows already there (the larger of their count and
-  their highest number), so an existing install continues where it was.
+  their highest number), so an existing install continues where it was. The
+  default invoice counter reads that much only until counters have been used in an
+  earlier year; from then on a new year starts after the highest number with the
+  configured prefix, zero-padded or not, so invoices numbered some other way do
+  not move it.
 
   Numbers taken outside the counter are met in two ways. A number the caller
   types, or changes a row to, that has this year's shape with the configured
