@@ -36,7 +36,11 @@ defmodule PhoenixKitBilling.CoreCompat do
   # by hand below.
   @runtime_calls [
     {PhoenixKit.Activity, :log, 3},
-    # `Migrations` and the generated `ExpectedSchema` validate the prefix they are handed.
+    # `Migrations` reads and validates through core's module-chain plumbing.
+    {PhoenixKit.Migrations.ModuleChain, :migrated_version, 3},
+    {PhoenixKit.Migrations.ModuleChain, :migrated_version_runtime, 3},
+    {PhoenixKit.Migrations.ModuleChain, :prefix!, 1},
+    # The generated `ExpectedSchema` validates the prefix it is handed.
     {PhoenixKit.Migrations.Postgres.Helpers, :validate_prefix!, 1},
     # InvoiceEvents and OrderEvents find modules declaring their handler callbacks.
     {PhoenixKit.ModuleRegistry, :all_modules, 0},
