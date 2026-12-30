@@ -45,6 +45,8 @@ defmodule PhoenixKitBilling.Notifications do
   alias PhoenixKitBilling.LogBrief
   alias PhoenixKitBilling.Paths
 
+  alias PhoenixKitBilling.{Invoice, InvoiceLinks}
+
   @invoice_issued_action "billing.invoice_issued"
   @payment_received_action "billing.payment_received"
   @payment_failed_action "billing.payment_failed"
@@ -52,7 +54,9 @@ defmodule PhoenixKitBilling.Notifications do
   @customer_payment_action "billing.your_payment_received"
 
   @doc """
-  An invoice was issued: tells billing operators, and the customer.
+  An invoice was issued: tells billing operators, and the customer. Sent when an
+  operator sends the invoice, and by the renewal of a subscription that has no payment
+  method, whose customer pays by invoice.
 
   Separate sub-types, so an operator muting the invoice firehose does not
   also silence their own receipts.
@@ -258,6 +262,14 @@ defmodule PhoenixKitBilling.Notifications do
   # be reused here: on a host with both modules installed it would collide
   # with, or silently shadow, the ecommerce module's own UI over the same
   # underlying `PhoenixKitBilling.Order` data.
+  #
+  # That page lists an invoice under its order. An invoice of no order (a
+  # subscription's) is not on it, so it is linked as its e-mail links it: to its signed
+  # payment page, where the customer can read it and pay.
+  defp customer_link(%Invoice{order_uuid: nil} = invoice) do
+    if InvoiceLinks.available?(), do: InvoiceLinks.pay_path(invoice), else: Paths.user_orders()
+  end
+
   defp customer_link(_record), do: Paths.user_orders()
 
   @doc """
