@@ -403,8 +403,9 @@ name the payment. A caller's key stays when its request is called not made
 nowhere): asked again after another refund was recorded, before or after the
 confirmation, it sends nothing until `confirmed_repeat:` (or take a new key).
 The key of a request without one is the payment, what the ledger holds against it
-and the amount, plus a count of the refunds that figure does not see (by hand with
-no payment named, or dismissed), so a later refund of the same size is a new one.
+and the amount, plus a count of the provider's refunds that figure does not see (by
+hand with no payment named, or dismissed), so a later refund of the same size is a
+new one. With none to count it is the key earlier releases made.
 A failed Razorpay refund keeps its receipt, which the key makes: the same key is
 answered `:refund_failed_use_new_key`, and a request without a key of its own gets
 that too until the ledger changes (the dialog has a key per opening).

@@ -606,7 +606,8 @@ defmodule PhoenixKitBilling.ProviderRefunds do
     # count of those keeps "refund it again" from replaying the failed refund. So
     # does the count of the refunds `before` does not see, or the next refund of
     # the same size would be answered with the old one.
-    counts = {before, failed_against(payment, refunds), unseen_by_total(locked, refunds)}
+    unseen = unseen_by_total(locked, payment.payment_method, refunds)
+    counts = {before, failed_against(payment, refunds), unseen}
     key = idempotency_key(attrs, payment, counts, amount)
     now = now_iso()
 
@@ -1043,10 +1044,13 @@ defmodule PhoenixKitBilling.ProviderRefunds do
   defp counted(_letter, 0), do: ""
   defp counted(letter, count), do: ":#{letter}#{count}"
 
-  # Recorded by hand with no payment named, or dealt with by an admin.
-  defp unseen_by_total(locked, refunds) do
-    Enum.count(refunds, &names_no_payment?(&1.provider_data || %{})) +
-      length(RefundHistory.dismissed(locked))
+  # Under this provider: recorded by hand with no payment named, or dealt with by an
+  # admin. A record under another method says nothing of what the provider did, and
+  # a lost request keeps its key past it.
+  defp unseen_by_total(locked, method, refunds) do
+    Enum.count(refunds, fn refund ->
+      refund.payment_method == method and names_no_payment?(refund.provider_data || %{})
+    end) + Enum.count(RefundHistory.dismissed(locked), &(&1["provider"] == method))
   end
 
   defp failed_against(payment, refunds) do

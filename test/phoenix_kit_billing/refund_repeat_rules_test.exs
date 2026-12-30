@@ -942,6 +942,17 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
       assert mark(invoice)["key"] == "pkb-refund:#{payment.uuid}:30.00:20.00"
     end
 
+    test "another method's record by hand leaves a lost request its key" do
+      # PayPal cannot be asked: an admin may clear a refund that was made.
+      invoice = paid("paypal")
+      lose(invoice, %{amount: "30.00"})
+      clear(invoice)
+      by_hand(invoice, "10.00")
+
+      assert {:ok, [_]} = refund(invoice, %{amount: "30.00"})
+      assert made() == [3000]
+    end
+
     for method <- ~w(stripe paypal razorpay) do
       test "#{method}: everything left is a new refund after half was recorded by hand" do
         method = unquote(method)

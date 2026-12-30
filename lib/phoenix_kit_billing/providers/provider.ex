@@ -225,6 +225,8 @@ defmodule PhoenixKitBilling.Providers.Provider do
   - `{:error, :already_refunded}` - Transaction already refunded
   - `{:error, {:outcome_unknown, reason}}` - no telling whether the refund was made
     (no answer, a server error): the request is not repeated blindly
+  - `{:error, :refund_failed_use_new_key}` - the refund made under this key failed
+    and keeps it: nothing is on the way, only another key asks again
   - `{:error, reason}` - refused: no money moved
   """
   @callback create_refund(
