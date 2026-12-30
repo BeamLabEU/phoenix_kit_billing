@@ -207,6 +207,28 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
       subscription |> Ecto.Changeset.change(attrs) |> Repo.update!()
     end
 
+    test "says when a checkout could not be asked about in time", %{conn: conn, user: user} do
+      ends = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second)
+      subscription = subscription!(user, %{status: "past_due", current_period_end: ends})
+
+      {:ok, invoice} =
+        Billing.create_invoice(user.uuid, %{
+          subscription_uuid: subscription.uuid,
+          total: Decimal.new("5.00"),
+          currency: "EUR",
+          status: "sent",
+          metadata: %{"period_end" => DateTime.to_iso8601(ends)}
+        })
+
+      {:ok, _} = Billing.put_payment_uncertain(invoice, "stripe", :checkout_unanswered)
+
+      {:ok, view, _html} = live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}")
+      warning = view |> element("#subscription-payment-uncertain") |> render()
+
+      assert warning =~ "could not be asked in time"
+      refute warning =~ "The last charge attempt may have gone through"
+    end
+
     test "a charge that may have gone through: dunning restarts once the admin checked",
          %{conn: conn, user: user} do
       ends = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second)
