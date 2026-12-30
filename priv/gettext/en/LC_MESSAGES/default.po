@@ -5683,6 +5683,26 @@ msgstr "The customer's checkout may still be payable. Void the invoice anyway?"
 msgid "Void anyway"
 msgstr "Void anyway"
 
+#, elixir-autogen, elixir-format
+msgid "The customer's open checkout at %{provider} could not be closed: it may still take money for this invoice."
+msgstr "The customer's open checkout at %{provider} could not be closed: it may still take money for this invoice."
+
+#, elixir-autogen, elixir-format
+msgid "The last charge for this invoice may have gone through at the payment provider."
+msgstr "The last charge for this invoice may have gone through at the payment provider."
+
+#, elixir-autogen, elixir-format
+msgid "A payment is held on this invoice and has not been dealt with."
+msgstr "A payment is held on this invoice and has not been dealt with."
+
+#, elixir-autogen, elixir-format
+msgid "Voided, it is out of the way of a new invoice, and the same money may be taken again."
+msgstr "Voided, it is out of the way of a new invoice, and the same money may be taken again."
+
+#, elixir-autogen, elixir-format
+msgid "I checked the payment at the provider: void the invoice anyway"
+msgstr "I checked the payment at the provider: void the invoice anyway"
+
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:981
 #, elixir-autogen, elixir-format
 msgid "Already refunded at the provider — only record it"
@@ -6297,23 +6317,3 @@ msgstr "A charge is in progress at the provider. Reload the page in a minute."
 #, elixir-autogen, elixir-format
 msgid "The exchange rate of this currency is missing or zero."
 msgstr "The exchange rate of this currency is missing or zero."
-
-#, elixir-autogen, elixir-format
-msgid "The customer's open checkout at %{provider} could not be closed: it may still take money for this invoice."
-msgstr "The customer's open checkout at %{provider} could not be closed: it may still take money for this invoice."
-
-#, elixir-autogen, elixir-format
-msgid "The last charge for this invoice may have gone through at the payment provider."
-msgstr "The last charge for this invoice may have gone through at the payment provider."
-
-#, elixir-autogen, elixir-format
-msgid "A payment is held on this invoice and has not been dealt with."
-msgstr "A payment is held on this invoice and has not been dealt with."
-
-#, elixir-autogen, elixir-format
-msgid "Voided, it is out of the way of a new invoice, and the same money may be taken again."
-msgstr "Voided, it is out of the way of a new invoice, and the same money may be taken again."
-
-#, elixir-autogen, elixir-format
-msgid "I checked the payment at the provider: void the invoice anyway"
-msgstr "I checked the payment at the provider: void the invoice anyway"

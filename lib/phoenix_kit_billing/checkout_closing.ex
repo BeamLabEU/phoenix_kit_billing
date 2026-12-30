@@ -17,7 +17,7 @@ defmodule PhoenixKitBilling.CheckoutClosing do
   alias PhoenixKit.RepoHelper
   alias PhoenixKit.Utils.Date, as: UtilsDate
   alias PhoenixKitBilling, as: Billing
-  alias PhoenixKitBilling.{Invoice, Notifications, Providers}
+  alias PhoenixKitBilling.{Invoice, LockWait, Notifications, Providers}
 
   require Logger
 
@@ -139,6 +139,9 @@ defmodule PhoenixKitBilling.CheckoutClosing do
           checkout["provider_session_id"],
           "paid"
         )
+
+        # The session's money is here: what is held says so, not the wait for it.
+        drop_completed_flag(invoice.uuid)
       else
         close(invoice, "payment_held", fn _invoice, _checkout -> :ok end)
       end
@@ -223,6 +226,8 @@ defmodule PhoenixKitBilling.CheckoutClosing do
 
     {:ok, result} =
       repo.transaction(fn ->
+        LockWait.limit(repo)
+
         case lock_invoice(invoice.uuid, repo) do
           nil -> :settled
           locked -> flag_completed(locked, checkout)
@@ -258,6 +263,8 @@ defmodule PhoenixKitBilling.CheckoutClosing do
 
     {:ok, _} =
       repo.transaction(fn ->
+        LockWait.limit(repo)
+
         with %Invoice{} = locked <- lock_invoice(invoice.uuid, repo) do
           put_checkout(
             locked,

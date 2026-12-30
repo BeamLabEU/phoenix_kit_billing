@@ -82,6 +82,16 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   once it is older than a live charge could be, leaves the subscription past due for
   an admin as a charge that may have gone through.
 
+  ## An open checkout
+
+  The invoice's open hosted checkout takes money too, so it is closed before a charge
+  (`PhoenixKitBilling.CheckoutClosing`), outside the two transactions. When the
+  provider cannot say whether it closed, nothing is charged this time and the result
+  is `{:ok, :checkout_open}`; the session's `expires_at` bounds that. When the
+  customer has paid through it already, the invoice is flagged
+  `metadata["payment_uncertain"]` (reason `:checkout_completed`, on Stripe too) and
+  waits for the webhook or an admin, like a charge that may have gone through.
+
   ## A charge in another currency
 
   A provider that reports a currency other than the invoice's (EveryPay charges in

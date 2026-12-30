@@ -327,6 +327,67 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
       refute charged?(paths())
     end
 
+    test "the provider reporting the delayed payment failed lets it be charged again" do
+      subscription = due!()
+      invoice = subscription |> period_invoice!() |> with_session("cs_done")
+      stripe(expire: :completed)
+      capture_log(fn -> renew(subscription) end)
+      assert Invoice.payment_uncertain(stored(invoice))
+
+      capture_log(fn ->
+        WebhookProcessor.process(%{
+          event_id: "evt_#{System.unique_integer([:positive])}",
+          provider: :stripe,
+          type: "payment.failed",
+          data: %{
+            invoice_uuid: invoice.uuid,
+            session_id: "cs_done",
+            error_code: "async_payment_failed"
+          }
+        })
+      end)
+
+      assert Invoice.payment_uncertain(stored(invoice)) == nil
+      assert_enqueued(worker: SubscriptionDunningWorker)
+    end
+
+    test "a failed attempt that names no session leaves the wait in place" do
+      subscription = due!()
+      invoice = subscription |> period_invoice!() |> with_session("cs_done")
+      stripe(expire: :completed)
+      capture_log(fn -> renew(subscription) end)
+
+      capture_log(fn ->
+        WebhookProcessor.process(%{
+          event_id: "evt_#{System.unique_integer([:positive])}",
+          provider: :stripe,
+          type: "payment.failed",
+          data: %{invoice_uuid: invoice.uuid, error_code: "card_declined"}
+        })
+      end)
+
+      assert Invoice.payment_uncertain(stored(invoice))
+    end
+
+    test "a payment of that session held for review replaces the wait for it" do
+      subscription = due!()
+      invoice = subscription |> period_invoice!() |> with_session("cs_done")
+      stripe(expire: :completed)
+      capture_log(fn -> renew(subscription) end)
+
+      capture_log(fn ->
+        WebhookProcessor.process(%{
+          checkout_completed(invoice, "cs_done")
+          | data: %{checkout_completed(invoice, "cs_done").data | currency: "usd"}
+        })
+      end)
+
+      assert [%{"reason" => "currency_mismatch"}] =
+               Invoice.open_unbooked_payments(stored(invoice))
+
+      assert Invoice.payment_uncertain(stored(invoice)) == nil
+    end
+
     test "an admin who finds no payment clears it, and the retry charges without asking again" do
       subscription = due!()
       invoice = subscription |> period_invoice!() |> with_session("cs_done")
