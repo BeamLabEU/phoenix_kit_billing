@@ -5542,26 +5542,6 @@ msgstr ""
 msgid "Void anyway"
 msgstr ""
 
-#, elixir-autogen, elixir-format
-msgid "The customer's open checkout at %{provider} could not be closed: it may still take money for this invoice."
-msgstr ""
-
-#, elixir-autogen, elixir-format
-msgid "The last charge for this invoice may have gone through at the payment provider."
-msgstr ""
-
-#, elixir-autogen, elixir-format
-msgid "A payment is held on this invoice and has not been dealt with."
-msgstr ""
-
-#, elixir-autogen, elixir-format
-msgid "Voided, it is out of the way of a new invoice, and the same money may be taken again."
-msgstr ""
-
-#, elixir-autogen, elixir-format
-msgid "I checked the payment at the provider: void the invoice anyway"
-msgstr ""
-
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:981
 #, elixir-autogen, elixir-format
 msgid "Already refunded at the provider — only record it"
@@ -5810,6 +5790,26 @@ msgstr "Recherche en cours…"
 #, elixir-autogen, elixir-format
 msgid "No matches"
 msgstr "Aucun résultat"
+
+#, elixir-autogen, elixir-format
+msgid "The customer's open checkout at %{provider} could not be closed: it may still take money for this invoice."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "The last charge for this invoice may have gone through at the payment provider."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "A payment is held on this invoice and has not been dealt with."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Voided, it is out of the way of a new invoice, and the same money may be taken again."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "I checked the payment at the provider: void the invoice anyway"
+msgstr ""
 
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:465
 #, elixir-autogen, elixir-format

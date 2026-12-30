@@ -5684,26 +5684,6 @@ msgstr "Kliendi makse võib olla veel tasutav. Kas tühistada arve siiski?"
 msgid "Void anyway"
 msgstr "Tühista siiski"
 
-#, elixir-autogen, elixir-format
-msgid "The customer's open checkout at %{provider} could not be closed: it may still take money for this invoice."
-msgstr "Kliendi avatud makselehte teenusepakkuja %{provider} juures ei õnnestunud sulgeda: selle arve eest võib sealt veel raha laekuda."
-
-#, elixir-autogen, elixir-format
-msgid "The last charge for this invoice may have gone through at the payment provider."
-msgstr "Selle arve viimane mahaarvamine võis makseteenuse pakkuja juures läbi minna."
-
-#, elixir-autogen, elixir-format
-msgid "A payment is held on this invoice and has not been dealt with."
-msgstr "Selle arve juures on kinni peetud makse, mida pole veel lahendatud."
-
-#, elixir-autogen, elixir-format
-msgid "Voided, it is out of the way of a new invoice, and the same money may be taken again."
-msgstr "Tühistatuna ei takista see uut arvet ja sama raha võidakse uuesti võtta."
-
-#, elixir-autogen, elixir-format
-msgid "I checked the payment at the provider: void the invoice anyway"
-msgstr "Kontrollisin makset teenusepakkuja juures: tühista arve ikkagi"
-
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:981
 #, elixir-autogen, elixir-format
 msgid "Already refunded at the provider — only record it"
@@ -5952,6 +5932,26 @@ msgstr "Otsimine…"
 #, elixir-autogen, elixir-format
 msgid "No matches"
 msgstr "Vasteid pole"
+
+#, elixir-autogen, elixir-format
+msgid "The customer's open checkout at %{provider} could not be closed: it may still take money for this invoice."
+msgstr "Kliendi avatud makselehte teenusepakkuja %{provider} juures ei õnnestunud sulgeda: selle arve eest võib sealt veel raha laekuda."
+
+#, elixir-autogen, elixir-format
+msgid "The last charge for this invoice may have gone through at the payment provider."
+msgstr "Selle arve viimane mahaarvamine võis makseteenuse pakkuja juures läbi minna."
+
+#, elixir-autogen, elixir-format
+msgid "A payment is held on this invoice and has not been dealt with."
+msgstr "Selle arve juures on kinni peetud makse, mida pole veel lahendatud."
+
+#, elixir-autogen, elixir-format
+msgid "Voided, it is out of the way of a new invoice, and the same money may be taken again."
+msgstr "Tühistatuna ei takista see uut arvet ja sama raha võidakse uuesti võtta."
+
+#, elixir-autogen, elixir-format
+msgid "I checked the payment at the provider: void the invoice anyway"
+msgstr "Kontrollisin makset teenusepakkuja juures: tühista arve ikkagi"
 
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:465
 #, elixir-autogen, elixir-format

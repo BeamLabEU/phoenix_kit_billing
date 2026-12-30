@@ -5698,26 +5698,6 @@ msgstr "Оплата клиента может быть ещё доступна.
 msgid "Void anyway"
 msgstr "Всё равно аннулировать"
 
-#, elixir-autogen, elixir-format
-msgid "The customer's open checkout at %{provider} could not be closed: it may still take money for this invoice."
-msgstr "Открытую страницу оплаты клиента у %{provider} закрыть не удалось: по этому счёту с неё всё ещё могут прийти деньги."
-
-#, elixir-autogen, elixir-format
-msgid "The last charge for this invoice may have gone through at the payment provider."
-msgstr "Последнее списание по этому счёту могло пройти у платёжного провайдера."
-
-#, elixir-autogen, elixir-format
-msgid "A payment is held on this invoice and has not been dealt with."
-msgstr "По этому счёту есть удержанный платёж, он ещё не разобран."
-
-#, elixir-autogen, elixir-format
-msgid "Voided, it is out of the way of a new invoice, and the same money may be taken again."
-msgstr "После аннулирования он не помешает новому счёту, и те же деньги могут списать ещё раз."
-
-#, elixir-autogen, elixir-format
-msgid "I checked the payment at the provider: void the invoice anyway"
-msgstr "Я проверил платёж у провайдера: всё равно аннулировать счёт"
-
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:981
 #, elixir-autogen, elixir-format
 msgid "Already refunded at the provider — only record it"
@@ -5966,6 +5946,26 @@ msgstr "Поиск…"
 #, elixir-autogen, elixir-format
 msgid "No matches"
 msgstr "Совпадений нет"
+
+#, elixir-autogen, elixir-format
+msgid "The customer's open checkout at %{provider} could not be closed: it may still take money for this invoice."
+msgstr "Открытую страницу оплаты клиента у %{provider} закрыть не удалось: по этому счёту с неё всё ещё могут прийти деньги."
+
+#, elixir-autogen, elixir-format
+msgid "The last charge for this invoice may have gone through at the payment provider."
+msgstr "Последнее списание по этому счёту могло пройти у платёжного провайдера."
+
+#, elixir-autogen, elixir-format
+msgid "A payment is held on this invoice and has not been dealt with."
+msgstr "По этому счёту есть удержанный платёж, он ещё не разобран."
+
+#, elixir-autogen, elixir-format
+msgid "Voided, it is out of the way of a new invoice, and the same money may be taken again."
+msgstr "После аннулирования он не помешает новому счёту, и те же деньги могут списать ещё раз."
+
+#, elixir-autogen, elixir-format
+msgid "I checked the payment at the provider: void the invoice anyway"
+msgstr "Я проверил платёж у провайдера: всё равно аннулировать счёт"
 
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:465
 #, elixir-autogen, elixir-format
