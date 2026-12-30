@@ -311,7 +311,11 @@ whatever the provider says, and a failed close is logged, kept as
 `metadata["checkout"]["close_failed_at"]` and sent to admins
 (`:checkout_not_closed`). A call made inside a caller's transaction closes nothing.
 Providers without `expire_checkout_session/1` are charged as before.
-No new session
+Razorpay's session is a payment link: its id is recorded and the link is cancelled
+to close it (a paid or part-paid link answers `:checkout_completed`; a session
+recorded as an order id answers `:not_supported`). Razorpay's `order.paid` names
+the link's own order, not the link, so a paid link is closed by one more cancel
+and read after the payment is booked. No new session
 is recorded on an invoice under review, and `void_invoice/3` refuses one
 (`:payment_under_review`) unless `void_under_review: true`.
 

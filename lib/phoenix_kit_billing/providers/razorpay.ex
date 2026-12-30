@@ -80,11 +80,45 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
          {:ok, payment_link} <- create_payment_link(order, merged_opts) do
       {:ok,
        %CheckoutSession{
-         id: order["id"],
+         # The link is what takes the money, and what is cancelled to close it.
+         id: payment_link["id"],
          url: payment_link["short_url"],
          provider: :razorpay,
          expires_at: payment_link["expire_by"] |> datetime_from_unix()
        }}
+    end
+  end
+
+  @doc """
+  Cancels a payment link. `{:error, :checkout_completed}` when the customer has paid
+  through it, in whole or in part, `:ok` when it can no longer be paid. A session
+  recorded before billing kept the link's id is an order, which cannot be closed:
+  `{:error, :not_supported}`.
+  """
+  @impl true
+  def expire_checkout_session("plink_" <> _ = link_id) do
+    path = "/v1/payment_links/#{URI.encode_www_form(link_id)}"
+
+    case request(:post, path <> "/cancel", %{}) do
+      {:ok, %{"status" => "cancelled"}} -> :ok
+      {:ok, _other} -> read_link(path, :unexpected_response)
+      # Razorpay cancels only a link nothing was paid on and that has not expired.
+      {:error, reason} -> read_link(path, reason)
+    end
+  end
+
+  def expire_checkout_session(_session_id), do: {:error, :not_supported}
+
+  defp read_link(path, cancel_error) do
+    case request(:get, path, nil) do
+      {:ok, %{"status" => status}} when status in ["paid", "partially_paid"] ->
+        {:error, :checkout_completed}
+
+      {:ok, %{"status" => status}} when status in ["expired", "cancelled"] ->
+        :ok
+
+      _open_or_unread ->
+        {:error, cancel_error}
     end
   end
 
@@ -268,7 +302,20 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
       expire_by: System.system_time(:second) + 1800
     }
 
-    request(:post, "/v1/payment_links", body)
+    request(:post, "/v1/payment_links", put_reference(body, metadata))
+  end
+
+  # The invoice and the moment, within the 40 characters Razorpay takes, unique per
+  # link as it must be: the invoice is found by it in Razorpay's dashboard.
+  defp put_reference(body, metadata) do
+    case metadata[:invoice_uuid] || metadata["invoice_uuid"] do
+      uuid when is_binary(uuid) ->
+        moment = Integer.to_string(System.system_time(:millisecond), 36)
+        Map.put(body, :reference_id, String.slice(String.replace(uuid, "-", "") <> moment, 0, 40))
+
+      _ ->
+        body
+    end
   end
 
   defp create_recurring_payment(order, token_id, customer_id, opts) do
