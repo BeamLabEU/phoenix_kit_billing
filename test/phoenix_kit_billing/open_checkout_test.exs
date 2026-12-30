@@ -856,6 +856,23 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
         assert stored(subscription).status == "cancelled"
         assert checkout(invoice)["closed_at"]
       end
+
+      # "No payment was taken" says nothing about a link that can still be paid.
+      test "#{which}: a session that did not answer is asked about again after the admin" do
+        {subscription, invoice} = at_the_end(unquote(which))
+        stripe(expire: :down)
+        capture_log(fn -> dun(subscription) end)
+
+        refute checkout(invoice)["closed_at"]
+
+        stripe(expire: :closed)
+        assert {:ok, _} = Billing.confirm_no_payment_taken(stored(invoice))
+        paths()
+        capture_log(fn -> dun(subscription) end)
+
+        assert "POST /v1/checkout/sessions/cs_end/expire" in paths()
+        assert stored(subscription).status == "cancelled"
+      end
     end
   end
 

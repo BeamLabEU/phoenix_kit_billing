@@ -616,18 +616,21 @@ defmodule PhoenixKitBilling.CheckoutClosing do
   """
   @spec flag_completed(Invoice.t(), [map()]) :: {:flagged, Invoice.t()} | :settled
   def flag_completed(%Invoice{} = locked, records),
-    do: flag(locked, records, "completed", :checkout_completed)
+    do: flag(locked, records, {records, "completed"}, :checkout_completed)
 
   @doc """
-  As `flag_completed/2`, for sessions the provider could not be asked about in the
-  three days past their expiry: they may have been paid, and only an admin can say.
+  As `flag_completed/2`, for sessions the provider could not be asked about: they may
+  have been paid, and only an admin can say. One whose payment may still be reported
+  (dunning's end does not wait for that) stays on record, to be asked about again.
   """
   @spec flag_unanswered(Invoice.t(), [map()]) :: {:flagged, Invoice.t()} | :settled
-  def flag_unanswered(%Invoice{} = locked, records),
-    do: flag(locked, records, "unanswered", :checkout_unanswered)
+  def flag_unanswered(%Invoice{} = locked, records) do
+    past = Enum.reject(records, &awaited?/1)
+    flag(locked, records, {past, "unanswered"}, :checkout_unanswered)
+  end
 
-  defp flag(%Invoice{} = locked, records, closed_reason, reason) do
-    locked = close_records(locked, records, closed_reason)
+  defp flag(%Invoice{} = locked, records, {closing, closed_reason}, reason) do
+    locked = close_records(locked, closing, closed_reason)
 
     cond do
       not Invoice.payable?(locked) or not Decimal.positive?(Invoice.remaining_amount(locked)) ->
