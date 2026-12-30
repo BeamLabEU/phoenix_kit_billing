@@ -2557,15 +2557,23 @@ defmodule PhoenixKitBilling do
   neither void nor in the trash: a settled invoice settles its order, so the order
   would end up paid for an amount nobody billed. Void or trash the invoice first.
 
+  ## Options
+
+    * `:expected_currency` - the currency the amounts in the attrs were made in. If
+      the stored order is in another one (case aside), nothing is written and
+      `{:error, :order_currency_changed}` is returned.
+
   Returns `{:ok, order}`, `{:error, :order_not_editable}`,
   `{:error, :order_amount_invoiced}`, `{:error, :order_trashed}` for an order in
   the trash (checked on the stored row too), `{:error, :not_found}` when the order
   is gone, or `{:error, changeset}`. Refusals are returned, not rolled back, so a
   transaction of the caller's stays usable.
   """
-  def update_order(%Order{trashed_at: %DateTime{}}, _attrs), do: {:error, :order_trashed}
+  def update_order(order, attrs, opts \\ [])
 
-  def update_order(%Order{} = order, attrs) do
+  def update_order(%Order{trashed_at: %DateTime{}}, _attrs, _opts), do: {:error, :order_trashed}
+
+  def update_order(%Order{} = order, attrs, opts) do
     # Decided on the stored row, under its lock: the struct may be from before
     # another admin cancelled, confirmed or paid the order, and neither the
     # editable check nor the forward-only status rule may run on that.
@@ -2573,7 +2581,7 @@ defmodule PhoenixKitBilling do
       unwrap_transaction(fn ->
         case lock_order(order, attrs) do
           nil -> {:error, :not_found}
-          locked -> update_locked_order(locked, attrs)
+          locked -> update_expected_order(locked, attrs, opts[:expected_currency])
         end
       end)
 
@@ -2585,6 +2593,14 @@ defmodule PhoenixKitBilling do
       error ->
         error
     end
+  end
+
+  # Decided on the locked row. An order that takes no edit at all says that first.
+  defp update_expected_order(locked, attrs, expected) do
+    if is_binary(expected) and Order.editable?(locked) and not Order.trashed?(locked) and
+         String.upcase(to_string(locked.currency)) != String.upcase(expected),
+       do: {:error, :order_currency_changed},
+       else: update_locked_order(locked, attrs)
   end
 
   defp update_locked_order(%Order{trashed_at: %DateTime{}}, _attrs), do: {:error, :order_trashed}

@@ -2628,6 +2628,9 @@ msgstr "Vali uus tellimuse tüüp"
 msgid "Select User *"
 msgstr "Vali kasutaja *"
 
+msgid "Select a currency..."
+msgstr "Valige valuuta..."
+
 #: lib/phoenix_kit_billing/web/order_form.html.heex:31
 #, elixir-autogen, elixir-format
 msgid "Select a customer..."
@@ -5373,6 +5376,10 @@ msgstr "Teie tellimused ilmuvad siia pärast esimese tellimuse esitamist"
 #, elixir-autogen, elixir-format
 msgid "This invoice has payments on it. Refund them before voiding it."
 msgstr "Sellel arvel on makseid. Tagastage need enne arve tühistamist."
+
+#: lib/phoenix_kit_billing/errors.ex
+msgid "The currency of this order was changed. Check the amounts and save again."
+msgstr "Selle tellimuse valuutat muudeti. Kontrollige summasid ja salvestage uuesti."
 
 #: lib/phoenix_kit_billing/errors.ex:267
 #, elixir-autogen, elixir-format

@@ -19,6 +19,9 @@ defmodule PhoenixKitBilling.Web.OrderForm do
 
   Of the order's own fields the save takes from the client only those the form
   has an input for: currency, status and the two kinds of notes.
+
+  The currency select offers the enabled currencies and the one the order is
+  already in (see `PhoenixKitBilling.Web.CurrencySelect`).
   """
 
   use Phoenix.LiveView
@@ -38,10 +41,12 @@ defmodule PhoenixKitBilling.Web.OrderForm do
   alias PhoenixKit.Utils.UUID
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.Activity
+  alias PhoenixKitBilling.Currency
   alias PhoenixKitBilling.Errors
   alias PhoenixKitBilling.Order
   alias PhoenixKitBilling.Paths
   alias PhoenixKitBilling.TaxRate
+  alias PhoenixKitBilling.Web.CurrencySelect
   alias PhoenixKitBilling.Web.Trail
 
   @input_names %{name: "name", description: "desc", quantity: "qty", unit_price: "price"}
@@ -67,6 +72,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
        |> assign(:project_title, nil)
        |> assign(:users, [])
        |> assign(:currencies, [])
+       |> assign(:currency_options, [])
        # No DB in mount (see above), so no real currency to offer yet —
        # `nil`, not a currency literal (§3.3). `handle_params/3` sets the
        # real base currency before `load_order/2` ever reads this assign,
@@ -74,6 +80,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
        |> assign(:default_currency, nil)
        |> assign(:billing_profiles, [])
        |> assign(:order, nil)
+       |> assign(:shown_currency, nil)
        |> assign(:form, nil)
        |> assign(:line_items, [])
        |> assign(:selected_user_uuid, nil)
@@ -106,6 +113,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
       |> assign(:default_currency, default_currency)
       |> load_order(params["id"])
       |> include_selected_user()
+      |> assign_currency_options()
 
     {:noreply, socket}
   end
@@ -125,6 +133,31 @@ defmodule PhoenixKitBilling.Web.OrderForm do
     end
   end
 
+  # The order's own currency as the form last showed it from the database, not a
+  # value that was submitted.
+  defp assign_currency_options(socket) do
+    options = Enum.map(socket.assigns.currencies, &currency_option/1)
+
+    kept =
+      case socket.assigns.shown_currency do
+        code when is_binary(code) -> own_currency_option(code)
+        _ -> nil
+      end
+
+    assign(socket, :currency_options, CurrencySelect.keep(options, kept))
+  end
+
+  # A currency that was disabled since keeps its name; one with no row any more
+  # has only its code.
+  defp own_currency_option(code) do
+    case Billing.get_currency_by_code(code) do
+      %Currency{code: ^code} = currency -> {elem(currency_option(currency), 0), code}
+      _ -> {code, code}
+    end
+  end
+
+  defp currency_option(currency), do: {"#{currency.code} - #{currency.name}", currency.code}
+
   defp load_order(socket, nil) do
     # New order
     changeset =
@@ -137,6 +170,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
     |> assign(:tax_rate_unreadable?, TaxRate.configured() == :error)
     |> Trail.billing(gettext("New order"), [Trail.orders()])
     |> assign(:order, nil)
+    |> assign(:shown_currency, nil)
     |> assign(:form, to_form(changeset))
     |> assign(:line_items, [%{id: 0, name: "", description: "", quantity: 1, unit_price: "0.00"}])
     |> assign(:selected_user_uuid, nil)
@@ -179,6 +213,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
           Trail.crumb(order.order_number, Paths.order_detail(order.uuid))
         ])
         |> assign(:order, order)
+        |> assign(:shown_currency, order.currency)
         |> assign(:form, to_form(changeset))
         |> assign(:line_items, line_items)
         |> assign(:selected_user_uuid, order.user_uuid)
@@ -333,6 +368,7 @@ defmodule PhoenixKitBilling.Web.OrderForm do
           |> Map.take(fields)
           |> Map.filter(fn {_field, value} -> is_binary(value) end)
           |> put_user_uuid(socket)
+          |> drop_untouched_currency(socket)
           |> Map.put("billing_profile_uuid", socket.assigns.selected_billing_profile_uuid)
           |> price_and_save(socket, lines)
 
@@ -587,10 +623,58 @@ defmodule PhoenixKitBilling.Web.OrderForm do
   defp put_user_uuid(params, socket),
     do: Map.put(params, "user_uuid", socket.assigns.selected_user_uuid)
 
+  # The currency the form showed is not one the operator picked: the form may be from
+  # before another admin changed it. A new order shows none from the database.
+  defp drop_untouched_currency(%{"currency" => shown} = params, %{
+         assigns: %{shown_currency: shown}
+       }),
+       do: Map.delete(params, "currency")
+
+  defp drop_untouched_currency(params, _socket), do: params
+
+  # A refused save shows the order as stored now. A currency the operator did pick is
+  # sent from here on, whatever the select goes back to.
+  defp after_refusal(socket, %{"currency" => _picked}, _changeset),
+    do: assign(socket, :shown_currency, nil)
+
+  defp after_refusal(socket, _params, changeset) do
+    socket
+    |> assign(:shown_currency, Ecto.Changeset.get_field(changeset, :currency))
+    |> assign_currency_options()
+  end
+
+  # New amounts were typed under the currency the form shows. When the operator
+  # did not pick another, the stored order still has to be in that one.
+  defp amounts_currency(%{assigns: %{shown_currency: shown}}, %{"total" => _} = params)
+       when is_binary(shown) and not is_map_key(params, "currency"),
+       do: [expected_currency: shown]
+
+  defp amounts_currency(_socket, _params), do: []
+
+  # Shows the stored currency and keeps what was typed, so a second save is a choice.
+  defp show_changed_currency(socket, params) do
+    case Billing.get_order(socket.assigns.order.uuid) do
+      nil ->
+        {:noreply,
+         socket
+         |> put_flash(:error, Errors.message(:not_found))
+         |> push_navigate(to: Routes.path("/admin/billing/orders"))}
+
+      stored ->
+        changeset = stored |> Billing.change_order(params) |> Map.put(:action, :validate)
+
+        {:noreply,
+         socket
+         |> after_refusal(params, changeset)
+         |> assign(:form, to_form(changeset))
+         |> put_flash(:error, Errors.message(:order_currency_changed))}
+    end
+  end
+
   defp save_order(socket, params) do
     result =
       if socket.assigns.order do
-        Billing.update_order(socket.assigns.order, params)
+        Billing.update_order(socket.assigns.order, params, amounts_currency(socket, params))
       else
         Billing.create_order(params)
       end
@@ -624,15 +708,24 @@ defmodule PhoenixKitBilling.Web.OrderForm do
          |> put_flash(:error, Errors.message(:not_found))
          |> push_navigate(to: Routes.path("/admin/billing/orders"))}
 
+      {:error, :order_currency_changed} ->
+        show_changed_currency(socket, params)
+
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply,
          socket
          |> flash_total_error(changeset)
+         |> after_refusal(params, changeset)
          |> assign(:form, to_form(changeset))}
 
       # A refusal that is not about a field: an order in the trash, or one that
       # can no longer be edited.
       {:error, reason} ->
+        socket =
+          if Map.has_key?(params, "currency"),
+            do: assign(socket, :shown_currency, nil),
+            else: socket
+
         {:noreply, put_flash(socket, :error, Errors.message(reason))}
     end
   rescue

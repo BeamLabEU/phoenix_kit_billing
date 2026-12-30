@@ -23,7 +23,10 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
   alias PhoenixKitBilling.Activity
   alias PhoenixKitBilling.Errors
   alias PhoenixKitBilling.SubscriptionType
+  alias PhoenixKitBilling.Web.CurrencySelect
   alias PhoenixKitBilling.Web.Trail
+
+  @currency_options Enum.map(~w(EUR USD GBP INR), &{&1, &1})
 
   @impl true
   def mount(params, session, socket) do
@@ -66,6 +69,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
           |> assign(:project_title, project_title)
           |> assign(:mode, mode)
           |> assign(:subscription_type, type)
+          |> assign(:currency_options, currency_options(type.currency))
           |> assign(:changeset, changeset)
           |> assign(:features_input, format_features(type.features))
           |> assign(:form, to_form(changeset))
@@ -84,6 +88,13 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
        |> push_navigate(to: Routes.path("/admin"))}
     end
   end
+
+  # The type's own currency (a new type's is the base one) is offered too, when
+  # it is not among these.
+  defp currency_options(nil), do: @currency_options
+
+  defp currency_options(code),
+    do: CurrencySelect.keep(@currency_options, {code, code})
 
   @impl true
   def handle_params(_params, _url, socket) do
@@ -104,7 +115,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
 
     changeset =
       socket.assigns.subscription_type
-      |> SubscriptionType.changeset(params)
+      |> form_changeset(params)
       |> Map.put(:action, :validate)
 
     {:noreply, assign(socket, :form, to_form(changeset))}
@@ -142,6 +153,23 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
     params
     |> Map.put("features", features)
     |> Map.put("price", price)
+    |> drop_blank_currency()
+  end
+
+  # The select's empty option is no answer. `cast/3` would read it as the schema's
+  # default currency, so it is left out: a stored type keeps its own.
+  defp drop_blank_currency(%{"currency" => currency} = params) when is_binary(currency) do
+    if String.trim(currency) == "", do: Map.delete(params, "currency"), else: params
+  end
+
+  defp drop_blank_currency(params), do: params
+
+  # A type that has no currency yet (no base currency is set) needs one from the
+  # form, or the database would fill in its own default.
+  defp form_changeset(type, params) do
+    type
+    |> SubscriptionType.changeset(params)
+    |> Ecto.Changeset.validate_required([:currency])
   end
 
   defp normalize_price(p) do
@@ -224,16 +252,27 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
   def max_trial_days(%{trial_days: stored}),
     do: max(SubscriptionType.max_trial_days(), stored || 0)
 
+  defp save_type(socket, params) do
+    changeset = form_changeset(socket.assigns.subscription_type, params)
+
+    cond do
+      Keyword.has_key?(changeset.errors, :currency) ->
+        {:error, Map.put(changeset, :action, :validate)}
+
+      socket.assigns.mode == :new ->
+        # A currency the params lack is the one the form holds, not the database's.
+        currency = Ecto.Changeset.get_field(changeset, :currency)
+        Billing.create_subscription_type(Map.put_new(params, "currency", currency))
+
+      true ->
+        Billing.update_subscription_type(socket.assigns.subscription_type, params)
+    end
+  end
+
   defp gated_event("save", %{"subscription_type" => params}, socket) do
     params = process_params(params, socket.assigns.features_input)
 
-    result =
-      case socket.assigns.mode do
-        :new -> Billing.create_subscription_type(params)
-        :edit -> Billing.update_subscription_type(socket.assigns.subscription_type, params)
-      end
-
-    case result do
+    case save_type(socket, params) do
       {:ok, type} ->
         action =
           if socket.assigns.mode == :new,
@@ -254,7 +293,10 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
          |> push_navigate(to: Routes.path("/admin/billing/subscription-types"))}
 
       {:error, %Ecto.Changeset{} = changeset} ->
-        {:noreply, assign(socket, :form, to_form(changeset))}
+        {:noreply,
+         socket
+         |> flash_currency_error(changeset)
+         |> assign(:form, to_form(changeset))}
 
       {:error, :subscription_type_not_found = reason} ->
         {:noreply,
@@ -270,5 +312,12 @@ defmodule PhoenixKitBilling.Web.SubscriptionTypeForm do
            gettext("Failed to save subscription type: %{reason}", reason: Errors.message(reason))
          )}
     end
+  end
+
+  # The field's own error is not shown for a select left untouched.
+  defp flash_currency_error(socket, changeset) do
+    if Keyword.has_key?(changeset.errors, :currency),
+      do: put_flash(socket, :error, gettext("Select a currency...")),
+      else: socket
   end
 end

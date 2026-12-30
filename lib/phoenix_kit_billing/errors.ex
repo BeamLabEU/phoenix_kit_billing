@@ -96,6 +96,7 @@ defmodule PhoenixKitBilling.Errors do
           | :order_has_invoices
           | :order_cancelled
           | :order_amount_invoiced
+          | :order_currency_changed
           | :order_has_open_invoices
           | :order_not_found
           | :order_not_cancellable
@@ -293,6 +294,9 @@ defmodule PhoenixKitBilling.Errors do
 
   def message(:order_not_cancellable),
     do: gettext("This order cannot be cancelled in its current state.")
+
+  def message(:order_currency_changed),
+    do: gettext("The currency of this order was changed. Check the amounts and save again.")
 
   def message(:order_not_editable), do: gettext("This order can no longer be edited.")
   def message(:order_not_found), do: gettext("Order not found.")
