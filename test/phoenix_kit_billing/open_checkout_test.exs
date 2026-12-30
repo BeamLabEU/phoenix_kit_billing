@@ -15,6 +15,7 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
   alias PhoenixKit.Notifications
   alias PhoenixKit.Settings
   alias PhoenixKitBilling, as: Billing
+  alias PhoenixKitBilling.CheckoutClosing
   alias PhoenixKitBilling.Errors
   alias PhoenixKitBilling.{Invoice, PaymentMethod, Subscription, WebhookProcessor}
   alias PhoenixKitBilling.Providers.Types.CheckoutSession
@@ -764,6 +765,16 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
       asked = paths()
       assert "POST /v1/checkout/sessions/cs_b/expire" in asked
       assert earlier_ids(invoice) == ["cs_a"]
+    end
+
+    test "replaced before its own closing began leaves the newer one open" do
+      invoice = sent_invoice!() |> two_sessions("cs_a", "cs_b")
+      stripe(expire: :closed)
+
+      assert :ok = CheckoutClosing.after_new_session(invoice, "cs_a", %{})
+
+      assert paths() == []
+      refute checkout(invoice)["closed_at"]
     end
 
     test "a charge asks about every session on record" do
@@ -1730,6 +1741,28 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
       capture_log(fn -> assert {:ok, _} = Billing.mark_invoice_paid(stored(invoice)) end)
 
       assert stored(invoice).status == "paid"
+    end
+
+    # The refund is committed by then: whatever stops the closing (a lock the admin's
+    # short wait gave up on, too) must not be answered as "nothing was written".
+    test "nor the refund that voids the invoice" do
+      invoice = sent_invoice!()
+
+      {:ok, _} = Billing.record_payment(invoice, %{amount: "40.00", payment_method: "bank"}, nil)
+
+      invoice = invoice |> stored() |> with_session("cs_one")
+      set_checkout(invoice, "cs_one", %{"earlier" => ["not a record"]})
+
+      capture_log(fn ->
+        assert {:ok, _} =
+                 Billing.record_refund(
+                   stored(invoice),
+                   %{amount: Decimal.new("40.00"), payment_method: "bank", description: "r"},
+                   nil
+                 )
+      end)
+
+      assert stored(invoice).status == "void"
     end
   end
 

@@ -132,13 +132,13 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
   end
 
   # Whether the refund sent under `idempotency_key` is among the payment's refunds:
-  # found by the receipt `post_refund/3` gives it.
+  # found by the receipt `post_refund/3` gives it. One that failed was not made.
   @impl true
   def refund_made?(payment_id, idempotency_key) do
     receipt = receipt(key_hash(idempotency_key))
 
     with {:ok, refunds} <- list_refunds(payment_id, 0, []),
-         do: {:ok, Enum.any?(refunds, &(&1["receipt"] == receipt))}
+         do: {:ok, Enum.any?(refunds, &(&1["receipt"] == receipt and not failed?(&1)))}
   end
 
   @impl true
@@ -447,7 +447,7 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
   # A 400 is also what a retry of a refund already made gets, without the refund in it:
   # it is read back by our receipt. A refusal when all the payment's refunds were read,
   # none included, ours is not among them, and Razorpay does not say the receipt is
-  # taken.
+  # taken. Ours that failed keeps the receipt, so only a new key can ask again.
   defp read_refund_back(_payment_id, nil, message), do: {:error, message}
 
   defp read_refund_back(payment_id, hash, message) do
@@ -455,8 +455,11 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
 
     case list_refunds(payment_id, 0, []) do
       {:ok, refunds} ->
+        ours = Enum.filter(refunds, &(&1["receipt"] == receipt))
+
         cond do
-          refund = Enum.find(refunds, &(&1["receipt"] == receipt)) -> {:ok, refund}
+          refund = Enum.find(ours, &(not failed?(&1))) -> {:ok, refund}
+          ours != [] -> {:error, :refund_failed_use_new_key}
           message =~ "receipt" -> {:error, {:outcome_unknown, message}}
           true -> {:error, message}
         end
@@ -465,6 +468,8 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
         {:error, {:outcome_unknown, message}}
     end
   end
+
+  defp failed?(refund), do: refund["status"] == "failed"
 
   @refunds_page 100
 

@@ -377,7 +377,8 @@ each keeps the request's key and whose it is (`"request_key"`, `"key_source"`), 
 part sent and the whole asked for; a row booked by the webhook or by hand that
 settles an unresolved refund is stamped with them. A caller's own key found there
 sends nothing (the recorded refund, `{:partially_refunded, [], {:remaining, _}}`,
-`:refund_key_reused`, `:refund_failed_use_new_key`). Without one, or from the admin
+`:refund_key_reused`, `:refund_failed_use_new_key` once every part of it failed).
+Without one, or from the admin
 dialog, an amount equal to a recorded refund's row, part or whole, however old,
 sends nothing until `confirmed_another:` names the rows seen; a refund of
 everything left is not held. Rows put back (`reversed_by_uuid`) count nowhere.
@@ -394,7 +395,25 @@ paid, or on a void invoice; after another refund was recorded, until
 when a request sent once is refused, or an admin confirms on the invoice page that it
 did not go through (`confirm_no_refund_made/2`: not within five minutes of the last
 request, and not when the provider shows a refund the ledger lacks - Stripe's running
-total, Razorpay's `refund_made?/2`; activity `billing.refund_not_made_confirmed`).
+total at Stripe and EveryPay, Razorpay's `refund_made?/2`, where a failed refund is not
+one; activity `billing.refund_not_made_confirmed`). EveryPay's total is the listed
+refunds or `initial_amount` less `standing_amount`, the larger, in the payment's
+currency, else `billing_everypay_account_currency`, else (for this check) the invoice's;
+without the amounts it is unknown and the admin's word is taken. A repeat answered with
+a refund the ledger already counts gets no row: its key is kept in
+`refunds_dismissed`, so the next request under it is not sent. By a total, "shows" means both that it
+differs from what the ledger holds and that it is at least the part above the rows that
+name the payment. A caller's key stays when its request is called not made
+(an entry `"not_made"` in `metadata["refunds_dismissed"]`, which counts as a refund
+nowhere): asked again after another refund was recorded, before or after the
+confirmation, it sends nothing until `confirmed_repeat:` (or take a new key).
+The key of a request without one is the payment, what the ledger holds against it
+and the amount, plus a count of the provider's refunds that figure does not see (by
+hand with no payment named, or dismissed), so a later refund of the same size is a
+new one. With none to count it is the key earlier releases made.
+A failed Razorpay refund keeps its receipt, which the key makes: the same key is
+answered `:refund_failed_use_new_key`, and a request without a key of its own gets
+that too until the ledger changes (the dialog has a key per opening).
 A refund that was made and would not go on the ledger is dismissed
 (`dismiss_unrecorded_refund/2`, activity `billing.unrecorded_refund_dismissed`) and
 kept in `metadata["refunds_dismissed"]`, read like a ledger row.
@@ -419,7 +438,8 @@ A currency with more than two decimal places is refused for provider refunds and
 new invoices (`:currency_too_precise`): the ledger columns are `numeric(15,2)`.
 `metadata["void"]`, `["pay_link_generation"]`, `["voided_by_refund"]`,
 `["refund_failures"]`, `["unbooked_payments"]`, `["payment_uncertain"]`,
-`["charge_keys_spent"]`, `["refund_pending"]` and `["refunds_dismissed"]` are billing's own: `Invoice.changeset/2` keeps them.
+`["charge_keys_spent"]`, `["refund_pending"]` and `["refunds_dismissed"]` are billing's
+own: `Invoice.changeset/2` keeps them.
 
 **Payments not booked, and charges that may have gone through.** A provider
 payment in another currency than the invoice's, a second payment on a paid

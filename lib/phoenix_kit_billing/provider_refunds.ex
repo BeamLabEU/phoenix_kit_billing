@@ -194,18 +194,40 @@ defmodule PhoenixKitBilling.ProviderRefunds do
 
     cond do
       found not in [nil, []] -> answer_recorded(found, attrs)
+      since = refunded_since_not_made(locked, records, attrs) -> since
       held = held_back(records, attrs) -> {:error, {:refund_already_recorded, held}}
       true -> first_leg(locked, attrs)
     end
   end
 
-  # The request under this key is on the ledger: nothing is sent.
+  # A caller's key that was called not made, and a refund recorded since it was
+  # sent: that may be the same money given back some other way, so the request
+  # needs a word from someone who saw it, as a repeat of an unresolved one does.
+  defp refunded_since_not_made(locked, records, %{key_source: "caller"} = attrs) do
+    ids = Enum.map(records, & &1.id)
+
+    with seen when is_list(seen) <-
+           RefundHistory.seen_when_not_made(locked, attrs.idempotency_key),
+         false <- Enum.all?(ids, &(&1 in seen)),
+         false <- all_seen?(ids, attrs.confirmed_repeat) do
+      {:error, {:refund_repeat_unconfirmed, ids}}
+    else
+      _ -> nil
+    end
+  end
+
+  defp refunded_since_not_made(_locked, _records, _attrs), do: nil
+
+  # The request under this key is on the ledger: nothing is sent. A part the
+  # provider failed later is owed again; only when all of them failed is the whole
+  # request.
   defp answer_recorded([first | _] = found, attrs) do
+    standing = Enum.reject(found, & &1.reversed?)
     requested = first.requested || RefundHistory.parts_total(found)
-    left = Decimal.sub(requested, RefundHistory.parts_total(found))
+    left = Decimal.sub(requested, RefundHistory.parts_total(standing))
 
     cond do
-      Enum.any?(found, & &1.reversed?) ->
+      standing == [] ->
         {:error, :refund_failed_use_new_key}
 
       attrs.amount && not same?(attrs.amount, requested) ->
@@ -215,7 +237,7 @@ defmodule PhoenixKitBilling.ProviderRefunds do
         {:error, {:partially_refunded, [], {:remaining, left}}}
 
       true ->
-        {:recorded, Enum.map(found, &recorded_result/1)}
+        {:recorded, Enum.map(standing, &recorded_result/1)}
     end
   end
 
@@ -420,7 +442,7 @@ defmodule PhoenixKitBilling.ProviderRefunds do
               {:error, :refund_found_at_provider}
 
             true ->
-              {:ok, drop_pending(locked), pending}
+              {:ok, locked |> keep_not_made(pending) |> drop_pending(), pending}
           end
 
         _another ->
@@ -428,6 +450,15 @@ defmodule PhoenixKitBilling.ProviderRefunds do
       end
     end)
   end
+
+  # A job repeats its request under its own key, whatever an admin says in the
+  # meantime: the key stays, to be compared when it comes back.
+  defp keep_not_made(locked, %{"key_source" => "caller"} = pending) do
+    entries = RefundHistory.with_not_made(locked, pending)
+    put_metadata(locked, Map.put(locked.metadata, "refunds_dismissed", entries))
+  end
+
+  defp keep_not_made(locked, _pending), do: locked
 
   defp stored(uuid), do: repo().get(Invoice, uuid)
   defp pending_of(nil), do: nil
@@ -438,29 +469,37 @@ defmodule PhoenixKitBilling.ProviderRefunds do
 
   defp askable?(_pending, _key), do: false
 
-  # Whether the provider shows a refund the ledger lacks.
+  # Whether the provider shows a refund the ledger lacks: by its running total where
+  # it gives one (Stripe, EveryPay), else by looking for the refund itself.
   defp made_at_provider?(invoice, pending) do
     case repo().get(Transaction, pending["payment_uuid"]) do
       nil ->
         false
 
       payment ->
-        case pending["provider"] do
-          "stripe" ->
-            case provider_refunded_total(payment, invoice.currency) do
-              {:ok, total} ->
-                booked = booked_on_payment(payment, RefundHistory.rows(invoice.uuid))
-                Decimal.compare(total, booked) == :gt
+        case provider_refunded_total(payment, invoice.currency) do
+          {:ok, total} ->
+            unbooked_ours?(payment, total, pending, RefundHistory.rows(invoice.uuid))
 
-              :unknown ->
-                false
-            end
-
-          provider ->
-            Providers.refund_made?(provider, payment.provider_transaction_id, pending["key"]) ==
-              {:ok, true}
+          :unknown ->
+            Providers.refund_made?(
+              pending["provider"],
+              payment.provider_transaction_id,
+              pending["key"]
+            ) == {:ok, true}
         end
     end
+  end
+
+  # The provider's total differs from what the ledger holds, and is enough beyond the
+  # rows that name the payment to be ours. A record by hand names none and may be a
+  # refund the provider never had, so only the first test counts it - and it may put
+  # the ledger above the provider, hiding ours.
+  defp unbooked_ours?(payment, total, pending, refunds) do
+    beyond_named = Decimal.sub(total, recorded_against(payment, refunds))
+
+    Decimal.compare(total, booked_on_payment(payment, refunds)) != :eq and
+      Decimal.compare(beyond_named, Decimal.new(pending["amount"])) != :lt
   end
 
   @doc false
@@ -473,7 +512,7 @@ defmodule PhoenixKitBilling.ProviderRefunds do
           {:ok, locked, nil}
 
         %{"key" => ^key, "state" => "not_recorded"} = pending ->
-          dismissed = RefundHistory.dismissed(locked) ++ [RefundHistory.dismissed_entry(pending)]
+          dismissed = RefundHistory.entries(locked) ++ [RefundHistory.dismissed_entry(pending)]
 
           updated =
             put_metadata(
@@ -563,8 +602,12 @@ defmodule PhoenixKitBilling.ProviderRefunds do
     refunds = RefundHistory.rows(locked.uuid)
     before = recorded_against(payment, refunds)
     # A refund that failed and was put back takes `before` back where it was: the
-    # count of those keeps "refund it again" from replaying the failed refund.
-    key = idempotency_key(attrs, payment, {before, failed_against(payment, refunds)}, amount)
+    # count of those keeps "refund it again" from replaying the failed refund. So
+    # does the count of the refunds `before` does not see, or the next refund of
+    # the same size would be answered with the old one.
+    unseen = unseen_by_total(locked, payment.payment_method, refunds)
+    counts = {before, failed_against(payment, refunds), unseen}
+    key = idempotency_key(attrs, payment, counts, amount)
     now = now_iso()
 
     put_pending(locked, %{
@@ -960,6 +1003,12 @@ defmodule PhoenixKitBilling.ProviderRefunds do
 
         unknown
 
+      # The provider's word that the request under this key failed: whatever was
+      # sent before, nothing of it is on the way.
+      {:error, :refund_failed_use_new_key} = failed ->
+        clear_pending(invoice, key)
+        failed
+
       {:error, reason} ->
         refused(invoice, key)
 
@@ -984,12 +1033,24 @@ defmodule PhoenixKitBilling.ProviderRefunds do
   defp idempotency_key(%{idempotency_key: key}, payment, _before, _amount) when is_binary(key),
     do: "#{key}:#{payment.uuid}"
 
-  defp idempotency_key(_attrs, payment, {before, 0}, amount),
-    do: "pkb-refund:#{payment.uuid}:#{Decimal.to_string(before)}:#{Decimal.to_string(amount)}"
+  # With nothing to count the key is the one earlier releases made, so a request
+  # they lost is still repeated under it.
+  defp idempotency_key(_attrs, payment, {before, failed, unseen}, amount) do
+    "pkb-refund:#{payment.uuid}:#{Decimal.to_string(before)}:#{Decimal.to_string(amount)}" <>
+      counted("f", failed) <> counted("n", unseen)
+  end
 
-  defp idempotency_key(_attrs, payment, {before, failed}, amount),
-    do:
-      "pkb-refund:#{payment.uuid}:#{Decimal.to_string(before)}:#{Decimal.to_string(amount)}:f#{failed}"
+  defp counted(_letter, 0), do: ""
+  defp counted(letter, count), do: ":#{letter}#{count}"
+
+  # Under this provider: recorded by hand with no payment named, or dealt with by an
+  # admin. A record under another method says nothing of what the provider did, and
+  # a lost request keeps its key past it.
+  defp unseen_by_total(locked, method, refunds) do
+    Enum.count(refunds, fn refund ->
+      refund.payment_method == method and names_no_payment?(refund.provider_data || %{})
+    end) + Enum.count(RefundHistory.dismissed(locked), &(&1["provider"] == method))
+  end
 
   defp failed_against(payment, refunds) do
     ids = payment_ids(payment)
@@ -1007,29 +1068,17 @@ defmodule PhoenixKitBilling.ProviderRefunds do
     # EveryPay returns the original payment reference for each partial refund.
     reference = refund.provider_refund_id || refund.id
     refund_id = unless reference in payment_ids(payment), do: reference
-    payment_data = payment.provider_data || %{}
     # Read before the lock: a provider call never runs under the invoice lock.
     provider_total = replayed_refund_total(refund, payment, invoice.currency)
 
-    ledger_attrs = %{
-      payment_method: payment.payment_method,
-      description: request.description || "Refund via #{payment.payment_method}",
-      provider_transaction_id: refund_id,
-      provider_data:
-        %{
-          "refund_id" => refund_id,
-          "refund_status" => refund.status,
-          "refunded_transaction_uuid" => payment.uuid,
-          "charge_id" =>
-            refund.metadata["charge_id"] || payment_data["charge_id"] ||
-              charge_id_of(payment.provider_transaction_id),
-          "payment_intent_id" =>
-            refund.metadata["payment_intent_id"] || payment_data["payment_intent_id"] ||
-              intent_id_of(payment.provider_transaction_id),
-          "source" => "refund_at_provider"
-        }
-        |> Map.merge(request_of(payment, amount, request, attrs))
-    }
+    ledger_attrs =
+      ledger_attrs(
+        payment,
+        refund,
+        refund_id,
+        request.description,
+        request_of(payment, amount, request, attrs)
+      )
 
     result =
       Billing.record_provider_refund(
@@ -1046,18 +1095,100 @@ defmodule PhoenixKitBilling.ProviderRefunds do
         {:ok, %{payment: payment, refund: refund, transaction: transaction}}
 
       {:error, :already_recorded} ->
-        {:ok, %{payment: payment, refund: refund, transaction: nil}}
+        # The money left and no row says under which request: it is kept first, and
+        # the mark goes only then.
+        kept =
+          keep_unrowed(invoice, payment, {refund_id, previous_refunds}, amount, request, attrs)
+
+        case kept do
+          :ok -> {:ok, %{payment: payment, refund: refund, transaction: nil}}
+          {:error, reason} -> {:error, {:refunded_not_recorded, refund, reason}}
+        end
 
       {:error, reason} ->
-        Logger.error(
-          "[Billing] #{payment.payment_method} refund #{refund_id} of #{refunded} " <>
-            "#{invoice.currency} on invoice #{invoice.invoice_number} was made but NOT " <>
-            "recorded: #{brief(reason)}. The provider's refund webhook books it; " <>
-            "otherwise record it by hand with this refund id."
-        )
-
-        {:error, {:refunded_not_recorded, refund, reason}}
+        not_recorded(invoice, payment, {refund, refund_id, refunded}, reason)
     end
+  end
+
+  defp ledger_attrs(payment, refund, refund_id, description, asked) do
+    payment_data = payment.provider_data || %{}
+
+    %{
+      payment_method: payment.payment_method,
+      description: description || "Refund via #{payment.payment_method}",
+      provider_transaction_id: refund_id,
+      provider_data:
+        %{
+          "refund_id" => refund_id,
+          "refund_status" => refund.status,
+          "refunded_transaction_uuid" => payment.uuid,
+          "charge_id" =>
+            refund.metadata["charge_id"] || payment_data["charge_id"] ||
+              charge_id_of(payment.provider_transaction_id),
+          "payment_intent_id" =>
+            refund.metadata["payment_intent_id"] || payment_data["payment_intent_id"] ||
+              intent_id_of(payment.provider_transaction_id),
+          "source" => "refund_at_provider"
+        }
+        |> Map.merge(asked)
+    }
+  end
+
+  defp not_recorded(invoice, payment, {refund, refund_id, refunded}, reason) do
+    Logger.error(
+      "[Billing] #{payment.payment_method} refund #{refund_id} of #{refunded} " <>
+        "#{invoice.currency} on invoice #{invoice.invoice_number} was made but NOT " <>
+        "recorded: #{brief(reason)}. The provider's refund webhook books it; " <>
+        "otherwise record it by hand with this refund id."
+    )
+
+    {:error, {:refunded_not_recorded, refund, reason}}
+  end
+
+  # A repeat answered with a refund the ledger already counts gets no row of its
+  # own. Without this the next request under its key finds nothing and is sent.
+  defp keep_unrowed(invoice, payment, made, amount, request, attrs) do
+    entry =
+      RefundHistory.dismissed_entry(%{
+        "request_key" => attrs.idempotency_key,
+        "key_source" => attrs.key_source,
+        "payment_uuid" => payment.uuid,
+        "provider" => payment.payment_method,
+        "amount" => Decimal.to_string(amount, :normal),
+        "requested" => Decimal.to_string(request.requested, :normal)
+      })
+
+    keep = fn locked ->
+      if on_record?(locked, attrs.idempotency_key, payment, made) do
+        :ok
+      else
+        entries = RefundHistory.entries(locked) ++ [entry]
+        put_metadata(locked, Map.put(locked.metadata || %{}, "refunds_dismissed", entries))
+        :ok
+      end
+    end
+
+    with_locked(invoice.uuid, keep)
+  end
+
+  # Whether this part of the request is found again: by its key, or, for a request
+  # without one, by the refund's id or a row for the payment that was not there
+  # before it was sent (the webhook's).
+  defp on_record?(locked, nil, payment, {refund_id, previous_refunds}) do
+    known = MapSet.new(previous_refunds, & &1.uuid)
+    ids = payment_ids(payment)
+
+    (is_binary(refund_id) and Billing.refund_id_recorded?(locked, refund_id)) or
+      Enum.any?(RefundHistory.rows(locked.uuid), fn row ->
+        row.uuid not in known and names_payment?(row.provider_data || %{}, ids, payment.uuid)
+      end)
+  end
+
+  defp on_record?(locked, key, payment, _made) do
+    locked
+    |> RefundHistory.records()
+    |> RefundHistory.by_key(key)
+    |> Enum.any?(&(&1.payment_uuid == payment.uuid))
   end
 
   defp request_of(payment, amount, request, attrs) do
@@ -1125,7 +1256,7 @@ defmodule PhoenixKitBilling.ProviderRefunds do
        when is_binary(id) and is_binary(currency) do
     with {:ok, %{amount_refunded_total: total, currency: code}}
          when is_integer(total) and is_binary(code) <-
-           Providers.refunded_total(payment.payment_method, id),
+           Providers.refunded_total(payment.payment_method, id, currency),
          true <- String.upcase(code) == String.upcase(currency),
          {:ok, amount} <- MinorUnits.from_minor_units(total, currency) do
       {:ok, amount}

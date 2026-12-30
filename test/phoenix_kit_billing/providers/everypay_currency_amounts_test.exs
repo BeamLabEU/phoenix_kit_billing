@@ -101,11 +101,109 @@ defmodule PhoenixKitBilling.Providers.EveryPayCurrencyAmountsTest do
                EveryPay.refunded_total("ref_1")
     end
 
-    test "a payment with no refunds listed has refunded nothing" do
-      stub_payment(%{"payment_reference" => "ref_2", "currency" => "EUR"})
+    # The shape of the payment status answer in EveryPay's published API description:
+    # no currency and no list of refunds, the two amounts.
+    defp published(fields \\ %{}) do
+      Map.merge(
+        %{
+          "payment_reference" => "ref_3",
+          "payment_state" => "refunded",
+          "initial_amount" => 100.0,
+          "standing_amount" => 70.0
+        },
+        fields
+      )
+    end
 
-      assert {:ok, %{amount_refunded_total: 0, currency: "EUR"}} =
-               EveryPay.refunded_total("ref_2")
+    defp account_currency(code) do
+      Settings.update_setting("billing_everypay_account_currency", code)
+
+      on_exit(fn -> Settings.update_setting("billing_everypay_account_currency", "") end)
+    end
+
+    defp total(payment) do
+      stub_payment(payment)
+      EveryPay.refunded_total("ref_3")
+    end
+
+    defp total_of(cents), do: {:ok, %{amount_refunded_total: cents, currency: "EUR"}}
+
+    test "without a list, what the payment started with less what still stands" do
+      account_currency("EUR")
+
+      assert total(published()) == total_of(3000)
+      assert total(published(%{"refunds" => []})) == total_of(3000)
+      assert total(published(%{"standing_amount" => 100.0})) == total_of(0)
+
+      assert total(published(%{"initial_amount" => "0.30", "standing_amount" => "0.10"})) ==
+               total_of(20)
+
+      assert total(published(%{"initial_amount" => 0.3, "standing_amount" => 0.2})) ==
+               total_of(10)
+    end
+
+    test "with a list and the amounts, the larger of the two" do
+      account_currency("EUR")
+
+      assert total(published(%{"refunds" => [%{"amount" => 45.0}]})) == total_of(4500)
+      assert total(published(%{"refunds" => [%{"amount" => 10.0}]})) == total_of(3000)
+
+      # One amount is no pair: the list is all there is.
+      listed = published(%{"refunds" => [%{"amount" => 10.0}]}) |> Map.delete("initial_amount")
+      assert total(listed) == total_of(1000)
+    end
+
+    test "with neither a list nor both amounts it cannot say" do
+      account_currency("EUR")
+
+      for payment <- [
+            %{"payment_reference" => "ref_3", "currency" => "EUR"},
+            %{"payment_reference" => "ref_3", "currency" => "EUR", "refunds" => []},
+            Map.delete(published(), "standing_amount"),
+            Map.delete(published(), "initial_amount")
+          ] do
+        assert total(payment) == {:error, :no_refunded_amount}
+      end
+    end
+
+    test "the currency is the answer's, else the account's, else unknown" do
+      assert total(published()) == {:error, :no_currency}
+
+      account_currency("EUR")
+      assert total(published()) == total_of(3000)
+
+      # JPY has no minor unit: 30 is 30, in the answer's currency.
+      assert total(published(%{"currency" => "JPY"})) ==
+               {:ok, %{amount_refunded_total: 30, currency: "JPY"}}
+    end
+
+    test "a currency assumed by the caller is used only when there is no other" do
+      stub_payment(published())
+      assert EveryPay.refunded_total("ref_3", "EUR") == total_of(3000)
+
+      account_currency("JPY")
+
+      assert EveryPay.refunded_total("ref_3", "EUR") ==
+               {:ok, %{amount_refunded_total: 30, currency: "JPY"}}
+
+      stub_payment(published(%{"currency" => "EUR"}))
+      assert EveryPay.refunded_total("ref_3", "JPY") == total_of(3000)
+    end
+
+    test "amounts it cannot read are an error, not zero" do
+      account_currency("EUR")
+
+      for fields <- [
+            %{"standing_amount" => 100.01},
+            %{"standing_amount" => "n/a"},
+            %{"initial_amount" => "NaN"},
+            %{"initial_amount" => %{}},
+            %{"refunds" => [%{"amount" => "five"}]},
+            %{"refunds" => [%{}]},
+            %{"refunds" => ["5.00"]}
+          ] do
+        assert total(published(fields)) == {:error, :invalid_amount}, inspect(fields)
+      end
     end
   end
 end

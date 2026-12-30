@@ -203,6 +203,28 @@ defmodule PhoenixKitBilling.Web.InvoiceDetailDialogsTest do
                Helpers.void_checkout_note(%{invoice | paid_amount: Decimal.new(0)})
     end
 
+    test "promises to close a Razorpay link, not an old order session" do
+      for {key, value} <- [{"enabled", "true"}, {"key_id", "x"}, {"key_secret", "x"}] do
+        PhoenixKit.Settings.update_setting("billing_razorpay_#{key}", value)
+      end
+
+      on_exit(fn ->
+        PhoenixKit.Settings.update_setting("billing_razorpay_enabled", "false")
+      end)
+
+      note = fn session ->
+        Helpers.void_checkout_note(%Invoice{
+          paid_amount: Decimal.new(0),
+          metadata: %{
+            "checkout" => %{"provider" => "razorpay", "provider_session_id" => session}
+          }
+        })
+      end
+
+      assert note.("plink_1") == {:closed, "razorpay"}
+      assert note.("order_1") == {:left_open, "razorpay"}
+    end
+
     test "says nothing without an open checkout", %{conn: conn, user: user} do
       invoice = sent_invoice(user)
       {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")

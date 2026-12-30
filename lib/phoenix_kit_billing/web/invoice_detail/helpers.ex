@@ -231,8 +231,8 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
     paid? = Decimal.positive?(invoice.paid_amount || Decimal.new(0))
 
     case not paid? && open_record(invoice, fn _ -> true end) do
-      %{"provider" => provider} when is_binary(provider) ->
-        if PhoenixKitBilling.Providers.closes_checkout?(provider),
+      %{"provider" => provider, "provider_session_id" => id} when is_binary(provider) ->
+        if PhoenixKitBilling.Providers.closes_checkout?(provider, id),
           do: {:closed, provider},
           else: {:left_open, provider}
 

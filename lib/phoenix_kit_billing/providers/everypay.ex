@@ -360,22 +360,89 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
 
   @doc """
   EveryPay's running total of refunds on a payment, from the payment record
-  (`fetch_payment/1`): the sum of its listed refunds, 0 when it lists none.
+  (`fetch_payment/1`): the sum of its listed refunds, or `initial_amount` less
+  `standing_amount` (what a void or a refund left), the larger when it has both.
+  An error when it has neither or an amount cannot be read: that is not "nothing
+  refunded". In the record's currency, else the account's
+  (`billing_everypay_account_currency`), else `{:error, :no_currency}`.
   """
   @impl true
-  def refunded_total(payment_reference) when is_binary(payment_reference) do
-    with {:ok, payment} <- fetch_payment(payment_reference),
-         currency when is_binary(currency) <- payment["currency"] do
-      total = amount_cents(listed_refunds(payment) || Decimal.new(0), currency)
+  def refunded_total(payment_reference), do: refunded_total(payment_reference, nil)
 
-      if is_integer(total),
-        do: {:ok, %{amount_refunded_total: total, currency: currency}},
-        else: {:error, :unknown_currency}
+  @doc """
+  `refunded_total/1` for a caller that knows what the payment was made in:
+  `assumed_currency` stands in when neither the record nor the account names one.
+  """
+  @spec refunded_total(String.t(), String.t() | nil) ::
+          {:ok, %{amount_refunded_total: integer(), currency: String.t()}} | {:error, term()}
+  def refunded_total(payment_reference, assumed_currency) when is_binary(payment_reference) do
+    with {:ok, payment} <- fetch_payment(payment_reference),
+         {:ok, currency} <- total_currency(payment, assumed_currency),
+         {:ok, total} <- total_refunded(payment),
+         minor when is_integer(minor) <- amount_cents(total, currency) do
+      {:ok, %{amount_refunded_total: minor, currency: currency}}
     else
       {:error, reason} -> {:error, reason}
-      _ -> {:error, :no_currency}
+      nil -> {:error, :unknown_currency}
     end
   end
+
+  defp total_currency(%{"currency" => currency}, _assumed)
+       when is_binary(currency) and currency != "",
+       do: {:ok, currency}
+
+  defp total_currency(_payment, assumed) do
+    case account_currency() || assumed do
+      nil -> {:error, :no_currency}
+      currency -> {:ok, currency}
+    end
+  end
+
+  defp total_refunded(payment) do
+    with {:ok, listed} <- listed_total(payment),
+         {:ok, taken} <- taken_off_total(payment) do
+      case Enum.reject([listed, taken], &is_nil/1) do
+        [] -> {:error, :no_refunded_amount}
+        totals -> {:ok, Enum.max(totals, Decimal)}
+      end
+    end
+  end
+
+  # `{:ok, nil}` without a list.
+  defp listed_total(%{"refunds" => [_ | _] = refunds} = payment) do
+    if Enum.all?(refunds, &(is_map(&1) and match?({:ok, _}, read_amount(&1["amount"])))),
+      do: {:ok, listed_refunds(payment)},
+      else: {:error, :invalid_amount}
+  end
+
+  defp listed_total(_payment), do: {:ok, nil}
+
+  # `{:ok, nil}` without both amounts.
+  defp taken_off_total(%{"initial_amount" => initial, "standing_amount" => standing})
+       when not is_nil(initial) and not is_nil(standing) do
+    with {:ok, initial} <- read_amount(initial),
+         {:ok, standing} <- read_amount(standing),
+         false <- Decimal.gt?(standing, initial) do
+      {:ok, Decimal.sub(initial, standing)}
+    else
+      _ -> {:error, :invalid_amount}
+    end
+  end
+
+  defp taken_off_total(_payment), do: {:ok, nil}
+
+  defp read_amount(value) when is_integer(value), do: {:ok, Decimal.new(value)}
+  defp read_amount(value) when is_float(value), do: {:ok, Decimal.from_float(value)}
+
+  # "NaN" and "Infinity" parse too, and have no integer coefficient.
+  defp read_amount(value) when is_binary(value) do
+    case Decimal.parse(value) do
+      {%Decimal{coef: coef} = amount, ""} when is_integer(coef) -> {:ok, amount}
+      _ -> :error
+    end
+  end
+
+  defp read_amount(_value), do: :error
 
   # ===========================================
   # Private Helpers

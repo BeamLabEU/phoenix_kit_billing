@@ -81,6 +81,13 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
     end)
   end
 
+  # The last refund the provider took did not go through there after all.
+  defp fails_at_provider do
+    Agent.update(bank(), fn s ->
+      %{s | made: List.update_at(s.made, -1, &Map.put(&1, :status, "failed"))}
+    end)
+  end
+
   defp total_unreadable, do: Agent.update(bank(), &%{&1 | total: :unreadable})
 
   defp provider(method) do
@@ -227,7 +234,7 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
       "currency" => "EUR",
       "payment_id" => pay,
       "receipt" => r.key,
-      "status" => "processed"
+      "status" => Map.get(r, :status, "processed")
     }
   end
 
@@ -249,6 +256,14 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
             "amount_refunded" => total(bank),
             "currency" => "eur"
           }
+        })
+
+      {"everypay", _} ->
+        Req.Test.json(conn, %{
+          "payment_reference" => pay,
+          "payment_state" => "refunded",
+          "currency" => "EUR",
+          "refunds" => [%{"amount" => total(bank) / 100}]
         })
 
       {"razorpay", _} ->
@@ -769,7 +784,7 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
                {:error, :refund_unresolved}
     end
 
-    for method <- ~w(stripe razorpay) do
+    for method <- ~w(stripe razorpay everypay) do
       test "is not believed when #{method} shows a refund the ledger lacks" do
         method = unquote(method)
         invoice = paid(method)
@@ -822,6 +837,513 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
       changeset = Invoice.changeset(stored(invoice), %{metadata: %{}})
       {:ok, updated} = Repo.update(changeset)
       assert [_] = updated.metadata["refunds_dismissed"]
+    end
+  end
+
+  # The request of 30.00 under `key` that never arrived, and the admin's word that it
+  # did not.
+  defp never_arrived(invoice, key) do
+    lose(invoice, %{amount: "30.00", idempotency_key: key}, :unsent)
+  end
+
+  defp clear(invoice) do
+    age(invoice, 600)
+    assert {:ok, _, _} = Billing.confirm_no_refund_made(stored(invoice), mark(invoice)["key"])
+    assert mark(invoice) == nil
+  end
+
+  defp job(invoice, attrs \\ %{}),
+    do: refund(invoice, Map.merge(%{amount: "30.00", idempotency_key: "job-1"}, attrs))
+
+  describe "a caller's key that was called not made" do
+    test "is held by a refund recorded before it was cleared" do
+      invoice = paid()
+      never_arrived(invoice, "job-1")
+      by_hand(invoice, "30.00")
+      assert {:error, {:refund_repeat_unconfirmed, _}} = job(invoice)
+      clear(invoice)
+
+      assert {:error, {:refund_repeat_unconfirmed, _}} = job(invoice)
+      assert made() == []
+    end
+
+    test "is held by a refund recorded after it was cleared, until confirmed" do
+      invoice = paid()
+      never_arrived(invoice, "job-1")
+      clear(invoice)
+      row = by_hand(invoice, "30.00")
+
+      assert {:error, {:refund_repeat_unconfirmed, seen}} = job(invoice)
+      assert seen == [row.uuid]
+      assert made() == []
+
+      assert {:ok, [_]} = job(invoice, %{confirmed_repeat: seen})
+      assert made() == [3000]
+    end
+
+    test "is held by a refund an admin dealt with afterwards" do
+      invoice = paid()
+      never_arrived(invoice, "job-1")
+      clear(invoice)
+      lose(invoice, dialog("20.00"))
+      put_state(stored(invoice), "not_recorded")
+      {:ok, _, _} = Billing.dismiss_unrecorded_refund(stored(invoice), mark(invoice)["key"])
+
+      assert {:error, {:refund_repeat_unconfirmed, _}} = job(invoice)
+      assert made() == [2000]
+    end
+
+    test "is sent again when nothing else was refunded" do
+      invoice = paid()
+      never_arrived(invoice, "job-1")
+      clear(invoice)
+
+      assert {:ok, [_]} = job(invoice)
+      assert made() == [3000]
+    end
+
+    test "goes by what was there at its last clearing" do
+      invoice = paid()
+      never_arrived(invoice, "job-1")
+      clear(invoice)
+      by_hand(invoice, "30.00")
+      assert {:error, {:refund_repeat_unconfirmed, seen}} = job(invoice)
+
+      answers([:unsent])
+      assert {:error, {:outcome_unknown, _}} = job(invoice, %{confirmed_repeat: seen})
+      clear(invoice)
+
+      assert {:ok, [_]} = job(invoice)
+      assert made() == [3000]
+    end
+
+    test "is not a refund: nothing is held by it, and a lost request keeps its key" do
+      # PayPal cannot be asked: an admin may clear a refund that was made.
+      invoice = paid("paypal")
+      lose(invoice, %{amount: "30.00"})
+      clear(invoice)
+
+      assert {:ok, [_]} = refund(invoice, %{amount: "30.00"})
+      assert made() == [3000]
+    end
+
+    test "is not a refund for the dialog either" do
+      invoice = paid()
+      never_arrived(invoice, "job-1")
+      clear(invoice)
+
+      assert {:ok, [_]} = refund(invoice, dialog("30.00"))
+    end
+  end
+
+  # -- the key of a request without one -------------------------------------------
+
+  describe "the default key" do
+    test "stays as it was while the payment's total shows every refund" do
+      invoice = paid()
+      assert {:ok, [_]} = refund(invoice, %{amount: "30.00"})
+      lose(invoice, %{amount: "20.00"}, :unsent)
+
+      payment =
+        Repo.get_by!(Transaction, invoice_uuid: invoice.uuid, provider_transaction_id: "pi_123")
+
+      assert mark(invoice)["key"] == "pkb-refund:#{payment.uuid}:30.00:20.00"
+    end
+
+    test "another method's record by hand leaves a lost request its key" do
+      # PayPal cannot be asked: an admin may clear a refund that was made.
+      invoice = paid("paypal")
+      lose(invoice, %{amount: "30.00"})
+      clear(invoice)
+      by_hand(invoice, "10.00")
+
+      assert {:ok, [_]} = refund(invoice, %{amount: "30.00"})
+      assert made() == [3000]
+    end
+
+    for method <- ~w(stripe paypal razorpay) do
+      test "#{method}: everything left is a new refund after half was recorded by hand" do
+        method = unquote(method)
+        invoice = paid(method)
+        lose(invoice, %{amount: "50.00"})
+        by_hand(invoice, "50.00", method)
+        assert mark(invoice) == nil
+
+        assert {:ok, [%{transaction: %Transaction{}}]} = refund(invoice, %{})
+        assert made() == [5000, 5000]
+        assert booked(invoice) == ["50.00", "50.00"]
+      end
+    end
+
+    test "one more, confirmed without a key, is made after a hand record" do
+      invoice = paid()
+      lose(invoice, %{amount: "30.00"})
+      by_hand(invoice, "30.00", "stripe")
+
+      assert {:error, {:refund_already_recorded, held}} = refund(invoice, %{amount: "30.00"})
+
+      assert {:ok, [%{transaction: %Transaction{}}]} =
+               refund(invoice, %{amount: "30.00", confirmed_another: held.seen})
+
+      assert made() == [3000, 3000]
+    end
+
+    test "one more, confirmed without a key, is made after one dealt with" do
+      invoice = paid()
+      lose(invoice, %{amount: "30.00"})
+      put_state(stored(invoice), "not_recorded")
+      {:ok, _, _} = Billing.dismiss_unrecorded_refund(stored(invoice), mark(invoice)["key"])
+
+      assert {:error, {:refund_already_recorded, held}} = refund(invoice, %{amount: "30.00"})
+
+      assert {:ok, [_]} = refund(invoice, %{amount: "30.00", confirmed_another: held.seen})
+      assert made() == [3000, 3000]
+    end
+  end
+
+  # -- a split refund, part of which failed ----------------------------------------
+
+  test "a split refund with one part failed says what is left, all failed asks a new key" do
+    invoice = paid("stripe", [{"30.00", "pi_old"}, {"50.00", "pi_new"}])
+    attrs = %{amount: "80.00", idempotency_key: "job-1"}
+    assert {:ok, [_, _]} = refund(invoice, attrs)
+    rows = rows(invoice)
+
+    fail = fn amount ->
+      row = Enum.find(rows, &Decimal.equal?(Decimal.abs(&1.amount), amount))
+
+      {:ok, _} =
+        Billing.reverse_failed_refund(row, %{
+          provider: :stripe,
+          refund_id: row.provider_transaction_id,
+          status: "failed"
+        })
+    end
+
+    fail.(30)
+    assert {:error, {:partially_refunded, [], {:remaining, left}}} = refund(invoice, attrs)
+    assert Decimal.equal?(left, 30)
+
+    fail.(50)
+    assert refund(invoice, attrs) == {:error, :refund_failed_use_new_key}
+    assert made() == [5000, 3000]
+  end
+
+  # -- "not made" against the provider's total -------------------------------------------
+
+  for method <- ~w(stripe everypay) do
+    describe "calling a refund not made at #{method}, by its total" do
+      test "is accepted when what is unbooked there is less than ours" do
+        invoice = paid(unquote(method))
+        lose(invoice, %{amount: "30.00"}, :unsent)
+        dashboard(1000)
+
+        clear(invoice)
+      end
+
+      # A record by hand that the provider does not have must not hide our refund.
+      test "is refused when the ledger holds more than the provider and ours is there" do
+        method = unquote(method)
+        invoice = paid(method)
+        by_hand(invoice, "40.00", method)
+        lose(invoice, %{amount: "30.00", idempotency_key: "job-1"})
+        age(invoice, 600)
+
+        assert Billing.confirm_no_refund_made(stored(invoice), mark(invoice)["key"]) ==
+                 {:error, :refund_found_at_provider}
+      end
+
+      test "is accepted when the provider has just what was recorded by hand" do
+        method = unquote(method)
+        invoice = paid(method)
+        by_hand(invoice, "30.00", method)
+        dashboard(3000)
+        lose(invoice, %{amount: "30.00", idempotency_key: "job-1"}, :unsent)
+
+        clear(invoice)
+      end
+
+      test "is accepted when the provider shows nothing, whatever was recorded" do
+        method = unquote(method)
+        invoice = paid(method)
+        by_hand(invoice, "40.00", method)
+        lose(invoice, %{amount: "30.00", idempotency_key: "job-1"}, :unsent)
+
+        clear(invoice)
+      end
+
+      test "is refused when ours is there beside a record the provider does not have" do
+        method = unquote(method)
+        invoice = paid(method)
+        lose(invoice, %{amount: "30.00"})
+        by_hand(invoice, "20.00", method)
+        age(invoice, 600)
+
+        assert Billing.confirm_no_refund_made(stored(invoice), mark(invoice)["key"]) ==
+                 {:error, :refund_found_at_provider}
+      end
+    end
+  end
+
+  test "EveryPay: a payment with only the published amounts holds a made refund" do
+    Settings.update_setting("billing_everypay_account_currency", "EUR")
+    on_exit(fn -> Settings.update_setting("billing_everypay_account_currency", "") end)
+    invoice = paid("everypay")
+    lose(invoice, %{amount: "30.00"})
+    age(invoice, 600)
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      Req.Test.json(conn, %{
+        "payment_reference" => "pi_123",
+        "payment_state" => "refunded",
+        "initial_amount" => 100.0,
+        "standing_amount" => 70.0
+      })
+    end)
+
+    assert Billing.confirm_no_refund_made(stored(invoice), mark(invoice)["key"]) ==
+             {:error, :refund_found_at_provider}
+
+    assert %{"state" => "not_recorded"} = mark(invoice)
+  end
+
+  # Neither the answer nor the settings name a currency: the invoice's is assumed.
+  test "EveryPay: without a currency anywhere a made refund is still held" do
+    invoice = paid("everypay")
+    lose(invoice, %{amount: "30.00"})
+    age(invoice, 600)
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      Req.Test.json(conn, %{
+        "payment_reference" => "pi_123",
+        "payment_state" => "refunded",
+        "initial_amount" => 100.0,
+        "standing_amount" => 70.0
+      })
+    end)
+
+    assert Billing.confirm_no_refund_made(stored(invoice), mark(invoice)["key"]) ==
+             {:error, :refund_found_at_provider}
+  end
+
+  # -- a repeat answered with the refund the ledger already counts ----------------
+
+  describe "a repeat answered with a refund that gets no row" do
+    test "keeps the request's key, so that the next one is not sent" do
+      invoice = paid()
+      # A record by hand holds the amount already: nothing of the replay is booked.
+      by_hand(invoice, "30.00", "stripe")
+      lose(invoice, %{amount: "30.00", idempotency_key: "job-1"})
+
+      assert {:ok, [%{transaction: nil}]} = job(invoice)
+      assert mark(invoice) == nil
+      assert [%{"request_key" => "job-1"}] = stored(invoice).metadata["refunds_dismissed"]
+
+      flush_posts()
+      assert {:ok, [_]} = job(invoice)
+      refute_received {:post, _, _}
+    end
+
+    test "keeps nothing when a row already carries the key" do
+      invoice = paid()
+      lose(invoice, %{amount: "30.00", idempotency_key: "job-1"})
+
+      # The webhook books it while the repeat runs.
+      answers([
+        fn conn ->
+          webhook("stripe", "pi_123")
+
+          conn
+          |> Plug.Conn.put_resp_header("idempotent-replayed", "true")
+          |> Req.Test.json(answer("stripe", List.last(Agent.get(bank(), & &1.made)), "pi_123", 0))
+        end
+      ])
+
+      assert {:ok, [%{transaction: nil}]} = job(invoice)
+      assert mark(invoice) == nil
+      refute stored(invoice).metadata["refunds_dismissed"]
+    end
+
+    for method <- ["stripe", "everypay"], key <- [nil, "job-1"] do
+      test "#{method}: keeps nothing when the webhook booked it first, key #{inspect(key)}" do
+        method = unquote(method)
+        invoice = paid(method)
+
+        answers([
+          fn conn ->
+            dashboard(3000)
+            webhook(method, "pi_123")
+            last = List.last(Agent.get(bank(), & &1.made))
+            Req.Test.json(conn, answer(method, last, "pi_123", 3000))
+          end
+        ])
+
+        attrs = %{amount: "30.00", idempotency_key: unquote(key)}
+        assert {:ok, [%{transaction: nil}]} = refund(invoice, attrs)
+        assert mark(invoice) == nil
+        refute stored(invoice).metadata["refunds_dismissed"]
+      end
+    end
+
+    test "keeps the part of a split refund, whose other part has a row" do
+      invoice = paid("stripe", [{"100.00", "pi_x"}, {"30.00", "pi_old"}, {"50.00", "pi_new"}])
+      by_hand(invoice, "80.00", "stripe")
+      attrs = %{amount: "80.00", idempotency_key: "job-1"}
+      answers([:ok, :lost])
+      assert {:error, {:partially_refunded, [_], _}} = refund(invoice, attrs)
+
+      assert {:ok, [%{transaction: nil}]} = refund(invoice, attrs)
+      assert {:ok, _both} = refund(invoice, attrs)
+      assert made() == [5000, 3000]
+    end
+  end
+
+  # The fields EveryPay's published description of a payment has: no currency.
+  test "EveryPay: a total it cannot give is unknown, not zero" do
+    provider("everypay")
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      Req.Test.json(conn, %{
+        "payment_reference" => "pi_123",
+        "payment_state" => "refunded",
+        "initial_amount" => 100.0,
+        "standing_amount" => 70.0
+      })
+    end)
+
+    assert {:error, :no_currency} = Providers.refunded_total(:everypay, "pi_123")
+
+    Req.Test.stub(__MODULE__, &Req.Test.transport_error(&1, :timeout))
+
+    capture_log(fn ->
+      assert {:error, _} = Providers.refunded_total(:everypay, "pi_123")
+    end)
+  end
+
+  # -- a refund that failed at Razorpay --------------------------------------------
+
+  describe "a refund that failed at Razorpay" do
+    test "does not count as made" do
+      invoice = paid("razorpay")
+      lose(invoice, %{amount: "30.00"})
+      fails_at_provider()
+
+      clear(invoice)
+    end
+
+    test "is answered as failed on a repeat, books nothing and takes the mark off" do
+      invoice = paid("razorpay")
+      lose(invoice, %{amount: "30.00", idempotency_key: "job-1"})
+      fails_at_provider()
+
+      assert job(invoice) == {:error, :refund_failed_use_new_key}
+      assert mark(invoice) == nil
+      assert rows(invoice) == []
+
+      assert {:ok, [_]} = job(invoice, %{idempotency_key: "job-2"})
+      assert booked(invoice) == ["30.00"]
+    end
+  end
+
+  # -- lines the reviewer's mutants went through -----------------------------------
+
+  describe "a split refund" do
+    test "whose last part is repeated by the whole is not reported short" do
+      invoice = paid("stripe", [{"30.00", "pi_old"}, {"50.00", "pi_new"}])
+      answers([:ok, :lost])
+      attrs = %{amount: "80.00", idempotency_key: "job-1"}
+      assert {:error, {:partially_refunded, [_], _}} = refund(invoice, attrs)
+
+      assert {:ok, [_]} = refund(invoice, attrs)
+    end
+
+    test "holds back the whole that was asked for, and the part that was sent" do
+      invoice = paid("stripe", [{"100.00", "pi_old"}, {"50.00", "pi_new"}])
+      # 50.00 of 80.00 is lost; the webhook books 60.00.
+      lose(invoice, %{amount: "80.00"})
+      webhook("stripe", "pi_new", total: 6000)
+
+      assert {:error, {:refund_already_recorded, _}} = refund(invoice, %{amount: "80.00"})
+      assert {:error, {:refund_already_recorded, _}} = refund(invoice, %{amount: "50.00"})
+      assert made() == [5000]
+    end
+
+    test "stops when less is left paid than the next part" do
+      invoice = paid("stripe", [{"30.00", "pi_old"}, {"50.00", "pi_new"}])
+
+      answers([
+        fn conn ->
+          by_hand(invoice, "20.00")
+
+          Req.Test.json(
+            conn,
+            answer("stripe", %{id: "re_first", amount: 5000}, "pi_new", 5000)
+          )
+        end
+      ])
+
+      assert {:error, {:partially_refunded, [_], :exceeds_paid_amount}} =
+               refund(invoice, %{amount: "80.00"})
+
+      assert mark(invoice) == nil
+    end
+  end
+
+  test "a repeat sent while the provider was asked leaves the mark" do
+    invoice = paid()
+    lose(invoice, %{amount: "30.00"}, :unsent)
+    age(invoice, 600)
+    key = mark(invoice)["key"]
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      # More than the wait ago, so only the change of the time tells.
+      age(invoice, 600, 400)
+
+      Req.Test.json(conn, %{
+        "id" => "pi_123",
+        "object" => "payment_intent",
+        "currency" => "eur",
+        "latest_charge" => %{"object" => "charge", "amount_refunded" => 0, "currency" => "eur"}
+      })
+    end)
+
+    assert Billing.confirm_no_refund_made(stored(invoice), key) == {:error, :refund_unresolved}
+    assert mark(invoice)["key"] == key
+  end
+
+  test "Stripe: an amount in a currency billing cannot read is not a refusal" do
+    invoice = paid()
+
+    answers([
+      fn conn ->
+        Req.Test.json(conn, %{
+          "id" => "re_odd",
+          "object" => "refund",
+          "amount" => 3000,
+          "currency" => "zzz",
+          "status" => "succeeded"
+        })
+      end
+    ])
+
+    assert {:error, {:outcome_unknown, _}} = refund(invoice, %{amount: "30.00"})
+    assert mark(invoice)
+  end
+
+  # "Everything left" under a key that is on the ledger gets the recorded refund: a
+  # job repeats its own request this way.
+  test "a caller's recorded key asked again without an amount gets the recorded refund" do
+    invoice = paid()
+    assert {:ok, [_]} = refund(invoice, %{idempotency_key: "job-1"})
+    assert {:ok, [_]} = refund(invoice, %{idempotency_key: "job-1"})
+    assert made() == [10_000]
+  end
+
+  defp flush_posts do
+    receive do
+      {:post, _, _} -> flush_posts()
+    after
+      0 -> :ok
     end
   end
 

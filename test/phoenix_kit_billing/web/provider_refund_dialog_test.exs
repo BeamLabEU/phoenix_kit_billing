@@ -432,6 +432,19 @@ defmodule PhoenixKitBilling.Web.ProviderRefundDialogTest do
     refute has_element?(view, "#refund-held")
   end
 
+  test "the same submit again without the box ticked sends nothing", %{conn: conn} do
+    invoice = paid_invoice()
+    {:ok, _} = Billing.refund_at_provider(invoice, %{amount: "10.00"})
+    assert_received {:stripe_refund, _, _}
+    {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+    lost_refund(view, "10.00")
+    assert has_element?(view, "#refund-held")
+    render_hook(view, "record_refund", %{})
+
+    refute_received {:stripe_refund, _, _}
+    assert length(refund_rows(invoice)) == 1
+  end
+
   # 15.00 paid as 5.00 and then 10.00: a refund of all of it goes in two parts.
   defp split_invoice do
     {:ok, invoice} =

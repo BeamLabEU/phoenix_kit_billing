@@ -194,6 +194,21 @@ defmodule PhoenixKitBilling.OrderPaymentTest do
     assert fourth.url != third.url
   end
 
+  test "a link handed out again keeps the return URLs it was opened with", %{stripe: stripe} do
+    order = order!(stripe)
+    {:ok, first} = Billing.start_order_payment(order, @urls)
+
+    # The provider cannot say what became of the first session.
+    Req.Test.stub(__MODULE__, &Req.Test.transport_error(&1, :timeout))
+    other = Keyword.put(@urls, :success_url, "https://shop.test/another-order")
+
+    ExUnit.CaptureLog.capture_log(fn ->
+      assert {:ok, again} = Billing.start_order_payment(order, other)
+      assert again.url == first.url
+      assert again.invoice.metadata["checkout"]["success_url"] == @urls[:success_url]
+    end)
+  end
+
   test "a session in another currency is not reused for the same numeric amount", %{
     stripe: stripe
   } do

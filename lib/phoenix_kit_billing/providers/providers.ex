@@ -371,11 +371,19 @@ defmodule PhoenixKitBilling.Providers do
   `{:error, :not_supported}` for a provider without one, or another error.
   """
   @spec refunded_total(atom() | String.t(), String.t()) :: {:ok, map()} | {:error, term()}
-  def refunded_total(provider, payment_id) when is_binary(payment_id) do
+  def refunded_total(provider, payment_id, assumed_currency \\ nil)
+      when is_binary(payment_id) do
     with {:ok, module} <- get_available_provider(provider) do
-      if function_exported?(module, :refunded_total, 1),
-        do: module.refunded_total(payment_id),
-        else: {:error, :not_supported}
+      cond do
+        assumed_currency && function_exported?(module, :refunded_total, 2) ->
+          module.refunded_total(payment_id, assumed_currency)
+
+        function_exported?(module, :refunded_total, 1) ->
+          module.refunded_total(payment_id)
+
+        true ->
+          {:error, :not_supported}
+      end
     end
   end
 
@@ -409,6 +417,14 @@ defmodule PhoenixKitBilling.Providers do
   end
 
   def closes_checkout?(_), do: false
+
+  @doc """
+  `closes_checkout?/1` for one session: a provider may hold sessions that nothing
+  closes (`closable_checkout_session?/1`).
+  """
+  @spec closes_checkout?(atom() | String.t(), String.t()) :: boolean()
+  def closes_checkout?(provider, session_id) when is_binary(session_id),
+    do: closes_checkout?(provider) and not never_closes?(provider, session_id)
 
   @doc """
   Closes a hosted checkout session at its provider, so it can no longer be paid.

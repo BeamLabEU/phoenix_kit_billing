@@ -7479,7 +7479,8 @@ defmodule PhoenixKitBilling do
   - `:confirmed_another` - the `seen` of `{:refund_already_recorded, held}`: an equal
     refund is on the invoice, and this is one more
   - `:confirmed_repeat` - the ids of `{:refund_repeat_unconfirmed, seen}`: send the
-    unresolved refund again although another one was recorded since
+    unresolved refund again, or the one under a key that was called not made,
+    although another refund was recorded since
 
   `admin_user` (a user, a scope or nil) is who the ledger rows are attributed to.
   Results and errors: `PhoenixKitBilling.ProviderRefunds`. A full refund voids
