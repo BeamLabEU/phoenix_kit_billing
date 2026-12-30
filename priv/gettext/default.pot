@@ -2631,6 +2631,10 @@ msgstr ""
 msgid "Select a currency..."
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/order_form.html.heex
+msgid "Select a billing profile..."
+msgstr ""
+
 #: lib/phoenix_kit_billing/web/order_form.html.heex:31
 #, elixir-autogen, elixir-format
 msgid "Select a customer..."

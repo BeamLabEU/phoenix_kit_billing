@@ -6,7 +6,11 @@ defmodule PhoenixKitBilling.OrderExpectedCurrencyTest do
 
   use PhoenixKitBilling.DataCase, async: false
 
+  import Ecto.Query
+
+  alias PhoenixKit.Modules.Billing, as: LegacyBilling
   alias PhoenixKitBilling, as: Billing
+  alias PhoenixKitBilling.Order
 
   setup do
     {:ok, order} =
@@ -53,6 +57,24 @@ defmodule PhoenixKitBilling.OrderExpectedCurrencyTest do
 
     assert Billing.update_order(order, %{"total" => "12.00"}, expected_currency: "EUR") ==
              {:error, :order_trashed}
+  end
+
+  # A code stored before codes were checked, or by an import.
+  test "a stored code in lowercase is the expected currency", %{order: order} do
+    {1, _} =
+      Order
+      |> where([o], o.uuid == ^order.uuid)
+      |> Repo.update_all(set: [currency: "usd"])
+
+    assert {:ok, _} = Billing.update_order(order, %{"total" => "12.00"}, expected_currency: "USD")
+    assert stored(order) == {"12.00", "usd"}
+  end
+
+  test "the legacy namespace takes the option too", %{order: order} do
+    assert LegacyBilling.update_order(order, %{"total" => "12.00"}, expected_currency: "EUR") ==
+             {:error, :order_currency_changed}
+
+    assert stored(order) == {"10.00", "USD"}
   end
 
   test "without the option nothing is expected", %{order: order} do

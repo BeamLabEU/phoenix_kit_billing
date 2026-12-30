@@ -51,6 +51,8 @@ defmodule PhoenixKitBilling.Web.Components.BillingProfileFields do
   use Phoenix.Component
   use Gettext, backend: PhoenixKitBilling.Gettext
 
+  alias PhoenixKitBilling.Web.SelectOptions
+
   import PhoenixKitWeb.Components.Core.Checkbox, only: [checkbox: 1]
   import PhoenixKitWeb.Components.Core.Icon, only: [icon: 1]
   import PhoenixKitWeb.Components.Core.Input, only: [input: 1]
@@ -69,6 +71,18 @@ defmodule PhoenixKitBilling.Web.Components.BillingProfileFields do
   def type_label(type) when is_binary(type), do: String.capitalize(type)
   def type_label(type) when is_atom(type), do: type |> Atom.to_string() |> type_label()
   def type_label(_type), do: ""
+
+  @doc """
+  The form's params with a blank country as no country. Cast as it is, a blank
+  becomes the schema's default, `"EE"`, which nobody picked and new orders would
+  be taxed as. For a LiveView to apply on change and on save.
+  """
+  @spec blank_country_as_none(map()) :: map()
+  def blank_country_as_none(%{"country" => country} = params) when is_binary(country) do
+    if String.trim(country) == "", do: %{params | "country" => nil}, else: params
+  end
+
+  def blank_country_as_none(params), do: params
 
   attr(:form, Phoenix.HTML.Form, required: true, doc: "form over a billing profile changeset")
   attr(:type, :string, required: true, values: ~w(individual company))
@@ -361,6 +375,14 @@ defmodule PhoenixKitBilling.Web.Components.BillingProfileFields do
     """
   end
 
+  # The stored code stays on offer when the list lacks it (unknown, or written in
+  # another case), or the browser would submit some other option.
+  defp country_options(countries, %{source: %Ecto.Changeset{data: %{country: code}}})
+       when is_binary(code) and code != "",
+       do: SelectOptions.keep(countries, {code, code})
+
+  defp country_options(countries, _form), do: countries
+
   attr(:form, Phoenix.HTML.Form, required: true)
   attr(:countries, :list, required: true)
   attr(:subdivision_label, :string, default: nil)
@@ -380,7 +402,7 @@ defmodule PhoenixKitBilling.Web.Components.BillingProfileFields do
           id={"#{@id_prefix}-country"}
           label={gettext("Country")}
           prompt={gettext("Select country...")}
-          options={@countries}
+          options={country_options(@countries, @form)}
           required={@require_address}
         />
 

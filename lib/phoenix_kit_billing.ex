@@ -2573,6 +2573,11 @@ defmodule PhoenixKitBilling do
   move forward from the stored status (see `Order.changeset/2`). The attrs are
   applied to the stored row.
 
+  The frozen `base_currency`, `exchange_rate` and `base_total` follow the amount,
+  unless the attrs name one of them. A new total is converted at the order's own
+  rate; a base total that was never known stays unknown. Another currency leaves the rate and the base total unknown (`nil`), except
+  the base currency itself, which takes the rate one.
+
   The total and the currency cannot change while the order has an invoice that is
   neither void nor in the trash: a settled invoice settles its order, so the order
   would end up paid for an amount nobody billed. Void or trash the invoice first.
@@ -2629,7 +2634,7 @@ defmodule PhoenixKitBilling do
     if Order.editable?(locked) do
       # Update billing_snapshot if billing_profile_uuid changed
       attrs = maybe_update_billing_snapshot(locked, attrs)
-      changeset = Order.changeset(locked, attrs)
+      changeset = locked |> Order.changeset(attrs) |> keep_base_figures(attrs)
 
       with :ok <- ensure_amount_not_invoiced(changeset) do
         update_numbered_locked(changeset, order_number: "order")
@@ -2638,6 +2643,75 @@ defmodule PhoenixKitBilling do
       {:error, :order_not_editable}
     end
   end
+
+  # The frozen base figures describe the order's amount in its currency, so they
+  # move with either, unless the caller gives its own. Today's rate is never used,
+  # as the order was not priced at it: another currency leaves them unknown.
+  defp keep_base_figures(%Ecto.Changeset{changes: changes} = changeset, attrs) do
+    cond do
+      names_any?(attrs, [:base_currency, :exchange_rate, :base_total]) -> changeset
+      currency_changed?(changeset) -> base_figures_for_currency(changeset)
+      Map.has_key?(changes, :total) -> base_figures_for_total(changeset)
+      true -> changeset
+    end
+  end
+
+  # "usd" for "USD" is the same money.
+  defp currency_changed?(%{changes: %{currency: new}, data: %{currency: old}})
+       when is_binary(new) and is_binary(old),
+       do: String.upcase(new) != String.upcase(old)
+
+  defp currency_changed?(%{changes: changes}), do: Map.has_key?(changes, :currency)
+
+  defp base_figures_for_currency(changeset) do
+    {rate, base_total} =
+      if in_base_currency?(changeset),
+        do: {Decimal.new(1), Ecto.Changeset.get_field(changeset, :total)},
+        else: {nil, nil}
+
+    changeset
+    |> Ecto.Changeset.put_change(:exchange_rate, rate)
+    |> Ecto.Changeset.put_change(:base_total, base_total)
+  end
+
+  # An order with no base currency has no base figures to keep.
+  defp base_figures_for_total(%{data: %Order{base_currency: nil}} = changeset), do: changeset
+
+  defp base_figures_for_total(%{data: order} = changeset) do
+    total = Ecto.Changeset.get_field(changeset, :total)
+
+    base_total =
+      cond do
+        in_base_currency?(changeset) -> total
+        # Never known, so the rate may be a later guess: it stays unknown.
+        is_nil(order.base_total) -> nil
+        true -> at_stored_rate(total, order)
+      end
+
+    Ecto.Changeset.put_change(changeset, :base_total, base_total)
+  end
+
+  defp in_base_currency?(%{data: %Order{base_currency: base}} = changeset) do
+    currency = Ecto.Changeset.get_field(changeset, :currency)
+
+    is_binary(base) and is_binary(currency) and String.upcase(currency) == String.upcase(base)
+  end
+
+  defp at_stored_rate(%Decimal{} = total, %Order{exchange_rate: %Decimal{} = rate} = order) do
+    if Decimal.compare(rate, 0) == :gt do
+      places =
+        case get_currency_by_code(order.base_currency) do
+          %Currency{decimal_places: places} when is_integer(places) -> places
+          _ -> 2
+        end
+
+      value = total |> Decimal.div(rate) |> Decimal.round(places)
+      # `numeric(15,2)`: a tiny rate can take the figure past the column.
+      if Decimal.compare(value, Decimal.new("1.0e13")) == :lt, do: value
+    end
+  end
+
+  defp at_stored_rate(_total, _order), do: nil
 
   # Before any counter is touched. The same total written another way (25 for 25.00)
   # is no change, so saving the form with the amount untouched is not refused.
