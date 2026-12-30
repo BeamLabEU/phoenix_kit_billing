@@ -278,9 +278,6 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
     end
   end
 
-  @doc """
-  Formats payment method name for display.
-  """
   @doc "Why the outcome of an unresolved refund is not known."
   def refund_pending_reason(%{"state" => "not_recorded"}),
     do: gettext("The provider made it, but it could not be recorded on the invoice.")
@@ -291,6 +288,9 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
   def refund_pending_reason(_pending),
     do: gettext("The provider did not say whether the refund was made.")
 
+  @doc """
+  Formats payment method name for display.
+  """
   def format_payment_method_name("bank"), do: "Bank Transfer"
   def format_payment_method_name("stripe"), do: "Stripe"
   def format_payment_method_name("paypal"), do: "PayPal"

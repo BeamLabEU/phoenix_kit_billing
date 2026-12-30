@@ -321,7 +321,6 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
        when status in [400, 401, 403, 404, 422, 429],
        do: {:error, error}
 
-  defp refund_error(:not_configured), do: {:error, :not_configured}
   defp refund_error(reason), do: {:error, {:outcome_unknown, reason}}
 
   @doc """
