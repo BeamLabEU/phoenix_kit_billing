@@ -53,6 +53,8 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
 
   require Logger
 
+  import PhoenixKitBilling.LogBrief
+
   @base_url "https://api.razorpay.com"
 
   # ============================================
@@ -529,14 +531,14 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
   end
 
   defp handle_response({:ok, %{status: status, body: body}}) do
-    Logger.error("Razorpay API error: #{status} - #{inspect(body)}")
+    Logger.error("Razorpay API error: #{status}, #{brief(body)}")
     # A gateway in front of the API can answer with a page that is not JSON.
     error = if is_map(body) and is_map(body["error"]), do: body["error"], else: %{}
     {:error, {:api_error, status, error, error["description"] || "API error"}}
   end
 
   defp handle_response({:error, reason}) do
-    Logger.error("Razorpay request failed: #{inspect(reason)}")
+    Logger.error("Razorpay request failed: #{brief(reason)}")
     {:error, :request_failed}
   end
 

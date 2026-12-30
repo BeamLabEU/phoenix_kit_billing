@@ -72,6 +72,8 @@ defmodule PhoenixKitBilling.Providers.Stripe do
 
   require Logger
 
+  import PhoenixKitBilling.LogBrief
+
   @stripe_api_version "2023-10-16"
 
   # Provider identification
@@ -142,7 +144,7 @@ defmodule PhoenixKitBilling.Providers.Stripe do
            }}
 
         {:error, reason} ->
-          Logger.error("Stripe checkout session creation failed: #{inspect(reason)}")
+          Logger.error("Stripe checkout session creation failed: #{brief(reason)}")
           {:error, reason}
       end
     end
@@ -192,7 +194,7 @@ defmodule PhoenixKitBilling.Providers.Stripe do
         :ok
 
       _other ->
-        Logger.error("Stripe checkout session could not be expired: #{inspect(expire_error)}")
+        Logger.error("Stripe checkout session could not be expired: #{brief(expire_error)}")
         {:error, expire_error}
     end
   end
@@ -278,7 +280,7 @@ defmodule PhoenixKitBilling.Providers.Stripe do
            }}
 
         {:error, reason} ->
-          Logger.error("Stripe setup session creation failed: #{inspect(reason)}")
+          Logger.error("Stripe setup session creation failed: #{brief(reason)}")
           {:error, reason}
       end
     end
@@ -350,7 +352,7 @@ defmodule PhoenixKitBilling.Providers.Stripe do
           {:error, :payment_method_expired}
 
         {:error, reason} ->
-          Logger.error("Stripe charge failed: #{inspect(reason)}")
+          Logger.error("Stripe charge failed: #{brief(reason)}")
           {:error, reason}
       end
     end
@@ -487,14 +489,20 @@ defmodule PhoenixKitBilling.Providers.Stripe do
           end
 
         {:ok, unexpected, _response} ->
-          Logger.error("Stripe refund response missing an expected field: #{inspect(unexpected)}")
+          # A 2xx body need not be an object.
+          id = if is_map(unexpected), do: unexpected["id"]
+
+          Logger.error(
+            "Stripe refund response missing an expected field (refund #{provider_id(id)})"
+          )
+
           {:error, :unexpected_response}
 
         {:error, %{"code" => "charge_already_refunded"}} ->
           {:error, :already_refunded}
 
         {:error, reason} ->
-          Logger.error("Stripe refund failed: #{inspect(reason)}")
+          Logger.error("Stripe refund failed: #{brief(reason)}")
           {:error, reason}
       end
     end
@@ -597,7 +605,7 @@ defmodule PhoenixKitBilling.Providers.Stripe do
           {:error, :not_found}
 
         {:error, reason} ->
-          Logger.error("Stripe get payment method failed: #{inspect(reason)}")
+          Logger.error("Stripe get payment method failed: #{brief(reason)}")
           {:error, reason}
       end
     end

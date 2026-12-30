@@ -16,6 +16,8 @@ defmodule PhoenixKitBilling.Web.GuestInvoice do
 
   require Logger
 
+  import PhoenixKitBilling.LogBrief
+
   import PhoenixKitBilling.Web.Components.CurrencyDisplay
   import PhoenixKitBilling.Web.Components.InvoiceStatusBadge
 
@@ -106,7 +108,7 @@ defmodule PhoenixKitBilling.Web.GuestInvoice do
   defp checkout_error(invoice, provider, reason) do
     Logger.error(
       "[Billing] #{provider} checkout for invoice #{invoice.invoice_number} could not be " <>
-        "started from its payment link: #{inspect(reason)}"
+        "started from its payment link: #{brief(reason)}"
     )
 
     gettext("The payment could not be started. Please try again later.")

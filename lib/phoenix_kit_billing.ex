@@ -78,6 +78,8 @@ defmodule PhoenixKitBilling do
 
   require Logger
 
+  import PhoenixKitBilling.LogBrief
+
   # How many numbers a create tries before it gives up on a run of taken ones.
   @number_attempts 20
 
@@ -1264,6 +1266,8 @@ defmodule PhoenixKitBilling do
       {:error, :invalid_base_rate}
     else
       repo().transaction(fn ->
+        lock_currencies!()
+
         # 0. Reload before doing anything else: the caller's struct can be
         #    stale by the time this transaction actually starts (another
         #    process changed the row in between), so the guard above,
@@ -1446,6 +1450,8 @@ defmodule PhoenixKitBilling do
 
   defp do_change_base_currency(%Currency{} = new_base, reprice) do
     repo().transaction(fn ->
+      lock_currencies!()
+
       # Reload before doing anything else: the row fetched above can be
       # stale by the time this transaction actually starts (mirrors
       # `set_default_currency/1`'s own guard, for the same reason).
@@ -1520,6 +1526,15 @@ defmodule PhoenixKitBilling do
       {:ok, _} -> :ok
       {:error, reason} -> repo().rollback(reason)
     end
+  end
+
+  # The first statement of every transaction that writes several currency rows
+  # (`set_default_currency/1`, `change_base_currency/2`, a rate refresh): one lock
+  # order for all of them, by uuid, which no edit changes, so that two never wait for
+  # each other. No condition on a column an edit does change: after a wait a row comes
+  # back as it was committed, and one that stopped matching would be left out.
+  defp lock_currencies! do
+    Currency |> order_by([c], asc: c.uuid) |> lock("FOR UPDATE") |> repo().all()
   end
 
   # Shared by `set_default_currency/1` and `change_base_currency/2` —
@@ -1681,6 +1696,15 @@ defmodule PhoenixKitBilling do
   Absent config resolves to `{:error, :no_provider}` — an explicit
   answer, never a silent no-op success.
 
+  Each rate is in units of its currency per one unit of the base currency as
+  it is when the function is called. If the base is another one by the time the
+  rates are written, nothing is written, on a dry run too, and the answer is
+  `{:error, {:base_currency_changed, asked_for, now}}`. The function is not
+  called again here: a feed with the base fixed in its own settings would still
+  answer for the old one. A feed that asks billing for the base reads
+  `get_default_currency/0`: the cached `get_base_currency/0` can be behind a
+  change made on another node.
+
   ## Validation — refused WHOLE, nothing partially applied
 
   Every entry is checked BEFORE any write happens, against the SAME
@@ -1728,29 +1752,22 @@ defmodule PhoenixKitBilling do
   ## Atomicity
 
   Validation and (on success) every write run inside ONE
-  `repo().transaction/1` — the base currency is read fresh as the FIRST
-  thing inside it, `SELECT ... FOR UPDATE`, not the plain unlocked
-  `get_default_currency/0` every other caller in this module gets, and
-  not reused from before the transaction opened. Holding that row's lock
-  for the life of this transaction is what makes a straddle actually
-  impossible rather than merely narrowed: `set_default_currency/1` and
-  `change_base_currency/2` both renormalize EVERY currency's rate via a
-  table-wide `update_all` (no `WHERE`) as their first write, which always
-  touches whichever row is currently the default — so once this function
-  holds that row's lock, either call has already fully committed before
-  this read ran, or it blocks on that renormalization until this
-  transaction ends. A lock-free `SELECT` (or a read taken before the
-  transaction opened) would not give that guarantee — nothing stops a
-  promotion from committing, and releasing its locks, in the gap between
-  such a read and this function's own writes on the very row it just
-  promoted.
+  `repo().transaction/1`, whose first statement locks every currency row
+  (`SELECT ... FOR UPDATE`, ordered by uuid). `set_default_currency/1` and
+  `change_base_currency/2` open with the same statement, so either of them has
+  fully committed before this function reads anything, or it waits until this
+  transaction ends, and neither can deadlock with it. The base currency is the
+  `is_default` row among the locked ones, read as committed: a refresh that
+  waited for a change of the base sees the new base, and writes nothing (see
+  "The hook"). A lock-free read would not give that guarantee, and neither would a lock
+  on the rows `WHERE is_default` alone: after a wait, the old base no longer
+  matches and the new one is not returned either.
 
-  The known-code set is also read fresh, inside the same transaction,
-  right after the locked base read. If any write fails after others in
-  the same batch already succeeded (an unexpected DB-level error — the
-  precision checks above are what keep this from happening on any input
-  this function itself rejects), the whole transaction rolls back rather
-  than leaving a partial write committed.
+  The known codes come from the same locked rows. If any write fails after
+  others in the same batch already succeeded (an unexpected DB-level error —
+  the precision checks above are what keep this from happening on any input
+  this function itself rejects), the whole transaction rolls back rather than
+  leaving a partial write committed.
 
   ## Writing, and announcing it AFTER it is real
 
@@ -1812,10 +1829,19 @@ defmodule PhoenixKitBilling do
   @spec refresh_rates_from_provider(keyword()) :: {:ok, map()} | {:error, term()}
   def refresh_rates_from_provider(opts \\ []) do
     case Application.get_env(:phoenix_kit, :fx_rate_provider) do
-      {mod, fun} -> mod |> call_fx_rate_provider(fun) |> apply_provider_rates(opts)
-      _ -> {:error, :no_provider}
+      {mod, fun} ->
+        # The quotes are for the base of this moment, not of the moment they are written.
+        asked_for = stored_base_code()
+        mod |> call_fx_rate_provider(fun) |> apply_provider_rates(asked_for, opts)
+
+      _ ->
+        {:error, :no_provider}
     end
   end
+
+  # From the table, not the cache, which may be behind a change of the base.
+  defp stored_base_code,
+    do: repo().one(from(c in Currency, where: c.is_default, select: c.code))
 
   defp call_fx_rate_provider(mod, fun) do
     {:ok, apply(mod, fun, [])}
@@ -1825,17 +1851,17 @@ defmodule PhoenixKitBilling do
     :exit, reason -> {:error, {:provider_exited, reason}}
   end
 
-  defp apply_provider_rates({:error, _} = error, _opts), do: error
+  defp apply_provider_rates({:error, _} = error, _asked_for, _opts), do: error
 
-  defp apply_provider_rates({:ok, raw}, _opts) when not is_map(raw) do
+  defp apply_provider_rates({:ok, raw}, _asked_for, _opts) when not is_map(raw) do
     {:error, {:invalid_provider_response, raw}}
   end
 
-  defp apply_provider_rates({:ok, raw}, opts) do
+  defp apply_provider_rates({:ok, raw}, asked_for, opts) do
     dry_run? = Keyword.get(opts, :dry_run, false)
     normalized = normalize_provider_keys(raw)
 
-    fn -> classify_and_apply_provider_rates(normalized, dry_run?) end
+    fn -> classify_and_apply_provider_rates(normalized, asked_for, dry_run?) end
     |> repo().transaction()
     |> announce_committed_fx_rates()
   end
@@ -1859,29 +1885,15 @@ defmodule PhoenixKitBilling do
 
   defp announce_committed_fx_rates(result), do: result
 
-  # `FOR UPDATE`, deliberately not the plain, unlocked `get_default_currency/0`
-  # every other caller in this module gets — see the moduledoc's
-  # "Atomicity" section for why holding this specific row's lock for the
-  # life of the transaction is what makes "a concurrent promotion cannot
-  # straddle this call" true rather than merely likely. Written locally
-  # instead of adding a lock option to the shared function, so no other
-  # caller's behavior changes. A locked `SELECT` matching zero rows (no
-  # default currency at all — a pathological, out-of-scope state) simply
-  # returns `nil`, same as the unlocked query.
-  defp lock_default_currency_for_update do
-    Currency
-    |> where([c], c.is_default == true)
-    |> lock("FOR UPDATE")
-    |> repo().one()
-  end
-
   # Read fresh INSIDE the transaction, not reused from before it opened —
   # see the moduledoc's "Atomicity" section. Both the skip/accept/reject
   # decision below and (on the write path) the writes themselves are
-  # backed by this same snapshot.
-  defp classify_and_apply_provider_rates(normalized, dry_run?) do
-    base = lock_default_currency_for_update()
-    known_by_code = Map.new(list_currencies(), &{&1.code, &1})
+  # backed by this same snapshot, locked before anything is decided.
+  defp classify_and_apply_provider_rates(normalized, asked_for, dry_run?) do
+    currencies = lock_currencies!()
+    base = Enum.find(currencies, & &1.is_default)
+    ensure_quoted_base!(base, asked_for)
+    known_by_code = Map.new(currencies, &{&1.code, &1})
 
     classified = Enum.map(normalized, &classify_provider_entry(&1, base, known_by_code))
     issues = for {:error, code, reason} <- classified, do: %{code: code, reason: reason}
@@ -1894,6 +1906,14 @@ defmodule PhoenixKitBilling do
 
       apply_accepted_fx_rates(accepted, skipped_base, dry_run?)
     end
+  end
+
+  # Another base divides prices by another rate: these quotes would price them wrongly.
+  defp ensure_quoted_base!(base, asked_for) do
+    now = base && base.code
+
+    if now != asked_for,
+      do: repo().rollback({:base_currency_changed, asked_for, now})
   end
 
   defp apply_accepted_fx_rates(accepted, skipped_base, true = _dry_run?) do
@@ -5573,7 +5593,7 @@ defmodule PhoenixKitBilling do
         {:error, reason} ->
           Logger.warning(
             "Invoice #{stored.invoice_number} not voided: its #{provider} checkout session " <>
-              "could not be closed: #{inspect(reason)}"
+              "could not be closed: #{brief(reason)}"
           )
 
           {:error, {:checkout_not_closed, reason}}
@@ -7415,7 +7435,7 @@ defmodule PhoenixKitBilling do
         {:error, reason} ->
           Logger.warning(
             "Invoice #{invoice.invoice_number} was voided by a full refund with its " <>
-              "#{provider} checkout session #{session_id} still open: #{inspect(reason)}"
+              "#{provider} checkout session #{session_id} still open: #{brief(reason)}"
           )
       end
     end
@@ -8742,7 +8762,7 @@ defmodule PhoenixKitBilling do
       {:error, reason} ->
         Logger.warning(
           "Checkout session #{session_id} could not be recorded on its invoice and " <>
-            "could not be closed: #{inspect(reason)}"
+            "could not be closed: #{brief(reason)}"
         )
     end
   end
@@ -8835,7 +8855,7 @@ defmodule PhoenixKitBilling do
       {:error, reason} ->
         Logger.warning(
           "Checkout session #{id} replaced by a newer one could not be closed at " <>
-            "#{provider}: #{inspect(reason)}"
+            "#{provider}: #{brief(reason)}"
         )
     end
   end

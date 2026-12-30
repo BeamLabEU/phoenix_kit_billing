@@ -63,6 +63,8 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
 
   require Logger
 
+  import PhoenixKitBilling.LogBrief
+
   @live_base_url "https://pay.every-pay.eu"
   @demo_base_url "https://igw-demo.every-pay.com"
   @api_path "/api/v4"
@@ -135,11 +137,11 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
            }}
 
         {:ok, body} ->
-          Logger.error("EveryPay oneoff response missing payment_link: #{inspect(body)}")
+          Logger.error("EveryPay oneoff response missing payment_link: #{brief(body)}")
           {:error, :invalid_response}
 
         {:error, reason} ->
-          Logger.error("EveryPay checkout session creation failed: #{inspect(reason)}")
+          Logger.error("EveryPay checkout session creation failed: #{brief(reason)}")
           {:error, reason}
       end
     end
@@ -210,11 +212,11 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
           {:error, :card_declined}
 
         {:ok, %{"payment_state" => state}} ->
-          Logger.error("EveryPay MIT charge returned unexpected state: #{state}")
+          Logger.error("EveryPay MIT charge returned unexpected state: #{code(state)}")
           {:error, {:unexpected_state, state}}
 
         {:error, reason} ->
-          Logger.error("EveryPay MIT charge failed: #{inspect(reason)}")
+          Logger.error("EveryPay MIT charge failed: #{brief(reason)}")
           {:error, reason}
       end
     end
@@ -256,7 +258,7 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
          }}
 
       {:error, :unknown_event} ->
-        Logger.debug("EveryPay payment in non-final state: #{state}")
+        Logger.debug("EveryPay payment in non-final state: #{code(state)}")
         {:error, :unknown_event}
     end
   end
@@ -300,11 +302,11 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
            }}
 
         {:ok, %{"payment_state" => state}} ->
-          Logger.error("EveryPay refund returned unexpected state: #{state}")
+          Logger.error("EveryPay refund returned unexpected state: #{code(state)}")
           {:error, {:unexpected_state, state}}
 
         {:error, reason} ->
-          Logger.error("EveryPay refund failed: #{inspect(reason)}")
+          Logger.error("EveryPay refund failed: #{brief(reason)}")
           {:error, reason}
       end
     end

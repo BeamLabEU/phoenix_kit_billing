@@ -23,24 +23,30 @@ defmodule PhoenixKitBilling.Test.LockWait do
   def wait_until_a_backend_waits_on_a_lock(
         attempts \\ 200,
         message \\ "no backend ever waited on a lock"
-      ) do
-    waiting =
+      ),
+      do: wait_until_backends_wait_on_locks(1, attempts, message)
+
+  @doc "As `wait_until_a_backend_waits_on_a_lock/2`, for `count` backends at once."
+  @spec wait_until_backends_wait_on_locks(pos_integer(), non_neg_integer(), String.t() | nil) ::
+          :ok
+  def wait_until_backends_wait_on_locks(count, attempts \\ 200, message \\ nil) do
+    %{rows: [[waiting]]} =
       Repo.query!("""
       SELECT count(*) FROM pg_stat_activity
       WHERE datname = current_database() AND wait_event_type = 'Lock'
-      """).rows
+      """)
 
     cond do
-      waiting != [[0]] ->
+      waiting >= count ->
         :ok
 
       attempts == 0 ->
-        flunk(message)
+        flunk(message || "#{waiting} backends wait on a lock, not #{count}")
 
       true ->
         receive do
         after
-          25 -> wait_until_a_backend_waits_on_a_lock(attempts - 1, message)
+          25 -> wait_until_backends_wait_on_locks(count, attempts - 1, message)
         end
     end
   end
