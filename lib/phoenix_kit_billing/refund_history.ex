@@ -3,6 +3,9 @@ defmodule PhoenixKitBilling.RefundHistory do
   # What an invoice knows of its refunds, for `ProviderRefunds` to decide whether a
   # request has been made before: its refund rows, and the refunds an admin dealt
   # with that are on no row (`metadata["refunds_dismissed"]`).
+  #
+  # That list also keeps the callers' keys of requests an admin called "not made"
+  # (`"not_made" => true`). Those are not refunds: only the lookup by key reads them.
 
   import Ecto.Query
 
@@ -69,7 +72,38 @@ defmodule PhoenixKitBilling.RefundHistory do
   end
 
   @doc false
-  def dismissed(%Invoice{metadata: metadata}), do: (metadata || %{})["refunds_dismissed"] || []
+  # The refunds an admin dealt with.
+  def dismissed(%Invoice{} = invoice), do: Enum.reject(entries(invoice), & &1["not_made"])
+
+  @doc false
+  # Everything the list holds.
+  def entries(%Invoice{metadata: metadata}), do: (metadata || %{})["refunds_dismissed"] || []
+
+  @doc false
+  # The list, once the unresolved refund `pending` of a caller's key has been called
+  # not made: the key, and the refunds that were known then.
+  def with_not_made(%Invoice{} = invoice, pending) do
+    key = pending["request_key"]
+
+    entry = %{
+      "id" => Ecto.UUID.generate(),
+      "not_made" => true,
+      "request_key" => key,
+      "seen" => pending["rows_before"] ++ Enum.map(dismissed(invoice), & &1["id"]),
+      "at" => DateTime.to_iso8601(DateTime.utc_now())
+    }
+
+    Enum.reject(entries(invoice), &(&1["not_made"] && &1["request_key"] == key)) ++ [entry]
+  end
+
+  @doc false
+  # The refunds that were known when the request under `key` was called not made,
+  # or nil when it never was.
+  def seen_when_not_made(%Invoice{} = invoice, key) do
+    Enum.find_value(entries(invoice), fn entry ->
+      if entry["not_made"] && entry["request_key"] == key, do: entry["seen"]
+    end)
+  end
 
   @doc false
   # What is kept of the unresolved refund `pending` an admin dealt with.

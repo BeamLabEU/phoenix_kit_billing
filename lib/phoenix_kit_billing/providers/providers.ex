@@ -411,6 +411,14 @@ defmodule PhoenixKitBilling.Providers do
   def closes_checkout?(_), do: false
 
   @doc """
+  `closes_checkout?/1` for one session: a provider may hold sessions that nothing
+  closes (`closable_checkout_session?/1`).
+  """
+  @spec closes_checkout?(atom() | String.t(), String.t()) :: boolean()
+  def closes_checkout?(provider, session_id) when is_binary(session_id),
+    do: closes_checkout?(provider) and not never_closes?(provider, session_id)
+
+  @doc """
   Closes a hosted checkout session at its provider, so it can no longer be paid.
 
   Returns `:ok`, `{:error, :checkout_completed}` when the customer already paid
