@@ -1109,7 +1109,7 @@ defmodule PhoenixKitBilling.ProviderRefunds do
       {:error, :already_recorded} ->
         # The money left and no row says under which request: it is kept first, and
         # the mark goes only then.
-        case keep_unrowed(invoice, payment, refund_id, amount, request, attrs) do
+        case keep_unrowed(invoice, payment, {refund_id, previous_refunds}, amount, request, attrs) do
           :ok -> {:ok, %{payment: payment, refund: refund, transaction: nil}}
           {:error, reason} -> {:error, {:refunded_not_recorded, refund, reason}}
         end
@@ -1128,7 +1128,7 @@ defmodule PhoenixKitBilling.ProviderRefunds do
 
   # A repeat answered with a refund the ledger already counts gets no row of its
   # own. Without this the next request under its key finds nothing and is sent.
-  defp keep_unrowed(invoice, payment, refund_id, amount, request, attrs) do
+  defp keep_unrowed(invoice, payment, made, amount, request, attrs) do
     entry =
       RefundHistory.dismissed_entry(%{
         "request_key" => attrs.idempotency_key,
@@ -1140,7 +1140,7 @@ defmodule PhoenixKitBilling.ProviderRefunds do
       })
 
     keep = fn locked ->
-      if on_record?(locked, attrs.idempotency_key, payment, refund_id) do
+      if on_record?(locked, attrs.idempotency_key, payment, made) do
         :ok
       else
         entries = RefundHistory.entries(locked) ++ [entry]
@@ -1153,11 +1153,19 @@ defmodule PhoenixKitBilling.ProviderRefunds do
   end
 
   # Whether this part of the request is found again: by its key, or, for a request
-  # without one, by the refund's id.
-  defp on_record?(locked, nil, _payment, refund_id),
-    do: is_binary(refund_id) and Billing.refund_id_recorded?(locked, refund_id)
+  # without one, by the refund's id or a row for the payment that was not there
+  # before it was sent (the webhook's).
+  defp on_record?(locked, nil, payment, {refund_id, previous_refunds}) do
+    known = MapSet.new(previous_refunds, & &1.uuid)
+    ids = payment_ids(payment)
 
-  defp on_record?(locked, key, payment, _refund_id) do
+    (is_binary(refund_id) and Billing.refund_id_recorded?(locked, refund_id)) or
+      Enum.any?(RefundHistory.rows(locked.uuid), fn row ->
+        row.uuid not in known and names_payment?(row.provider_data || %{}, ids, payment.uuid)
+      end)
+  end
+
+  defp on_record?(locked, key, payment, _made) do
     locked
     |> RefundHistory.records()
     |> RefundHistory.by_key(key)

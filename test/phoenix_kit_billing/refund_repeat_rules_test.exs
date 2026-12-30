@@ -1164,6 +1164,27 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
       refute stored(invoice).metadata["refunds_dismissed"]
     end
 
+    for method <- ["stripe", "everypay"], key <- [nil, "job-1"] do
+      test "#{method}: keeps nothing when the webhook booked it first, key #{inspect(key)}" do
+        method = unquote(method)
+        invoice = paid(method)
+
+        answers([
+          fn conn ->
+            dashboard(3000)
+            webhook(method, "pi_123")
+            last = List.last(Agent.get(bank(), & &1.made))
+            Req.Test.json(conn, answer(method, last, "pi_123", 3000))
+          end
+        ])
+
+        attrs = %{amount: "30.00", idempotency_key: unquote(key)}
+        assert {:ok, [%{transaction: nil}]} = refund(invoice, attrs)
+        assert mark(invoice) == nil
+        refute stored(invoice).metadata["refunds_dismissed"]
+      end
+    end
+
     test "keeps the part of a split refund, whose other part has a row" do
       invoice = paid("stripe", [{"100.00", "pi_x"}, {"30.00", "pi_old"}, {"50.00", "pi_new"}])
       by_hand(invoice, "80.00", "stripe")
