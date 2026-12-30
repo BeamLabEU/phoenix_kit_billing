@@ -1107,6 +1107,76 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
     assert %{"state" => "not_recorded"} = mark(invoice)
   end
 
+  # Neither the answer nor the settings name a currency: the invoice's is assumed.
+  test "EveryPay: without a currency anywhere a made refund is still held" do
+    invoice = paid("everypay")
+    lose(invoice, %{amount: "30.00"})
+    age(invoice, 600)
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      Req.Test.json(conn, %{
+        "payment_reference" => "pi_123",
+        "payment_state" => "refunded",
+        "initial_amount" => 100.0,
+        "standing_amount" => 70.0
+      })
+    end)
+
+    assert Billing.confirm_no_refund_made(stored(invoice), mark(invoice)["key"]) ==
+             {:error, :refund_found_at_provider}
+  end
+
+  # -- a repeat answered with the refund the ledger already counts ----------------
+
+  describe "a repeat answered with a refund that gets no row" do
+    test "keeps the request's key, so that the next one is not sent" do
+      invoice = paid()
+      # A record by hand holds the amount already: nothing of the replay is booked.
+      by_hand(invoice, "30.00", "stripe")
+      lose(invoice, %{amount: "30.00", idempotency_key: "job-1"})
+
+      assert {:ok, [%{transaction: nil}]} = job(invoice)
+      assert mark(invoice) == nil
+      assert [%{"request_key" => "job-1"}] = stored(invoice).metadata["refunds_dismissed"]
+
+      flush_posts()
+      assert {:ok, [_]} = job(invoice)
+      refute_received {:post, _, _}
+    end
+
+    test "keeps nothing when a row already carries the key" do
+      invoice = paid()
+      lose(invoice, %{amount: "30.00", idempotency_key: "job-1"})
+
+      # The webhook books it while the repeat runs.
+      answers([
+        fn conn ->
+          webhook("stripe", "pi_123")
+
+          conn
+          |> Plug.Conn.put_resp_header("idempotent-replayed", "true")
+          |> Req.Test.json(answer("stripe", List.last(Agent.get(bank(), & &1.made)), "pi_123", 0))
+        end
+      ])
+
+      assert {:ok, [%{transaction: nil}]} = job(invoice)
+      assert mark(invoice) == nil
+      refute stored(invoice).metadata["refunds_dismissed"]
+    end
+
+    test "keeps the part of a split refund, whose other part has a row" do
+      invoice = paid("stripe", [{"100.00", "pi_x"}, {"30.00", "pi_old"}, {"50.00", "pi_new"}])
+      by_hand(invoice, "80.00", "stripe")
+      attrs = %{amount: "80.00", idempotency_key: "job-1"}
+      answers([:ok, :lost])
+      assert {:error, {:partially_refunded, [_], _}} = refund(invoice, attrs)
+
+      assert {:ok, [%{transaction: nil}]} = refund(invoice, attrs)
+      assert {:ok, _both} = refund(invoice, attrs)
+      assert made() == [5000, 3000]
+    end
+  end
+
   # The fields EveryPay's published description of a payment has: no currency.
   test "EveryPay: a total it cannot give is unknown, not zero" do
     provider("everypay")
@@ -1246,6 +1316,14 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
     assert {:ok, [_]} = refund(invoice, %{idempotency_key: "job-1"})
     assert {:ok, [_]} = refund(invoice, %{idempotency_key: "job-1"})
     assert made() == [10_000]
+  end
+
+  defp flush_posts do
+    receive do
+      {:post, _, _} -> flush_posts()
+    after
+      0 -> :ok
+    end
   end
 
   defp put_state(invoice, state) do

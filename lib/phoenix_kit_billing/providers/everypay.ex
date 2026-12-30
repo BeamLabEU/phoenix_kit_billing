@@ -367,9 +367,17 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
   (`billing_everypay_account_currency`), else `{:error, :no_currency}`.
   """
   @impl true
-  def refunded_total(payment_reference) when is_binary(payment_reference) do
+  def refunded_total(payment_reference), do: refunded_total(payment_reference, nil)
+
+  @doc """
+  `refunded_total/1` for a caller that knows what the payment was made in:
+  `assumed_currency` stands in when neither the record nor the account names one.
+  """
+  @spec refunded_total(String.t(), String.t() | nil) ::
+          {:ok, %{amount_refunded_total: integer(), currency: String.t()}} | {:error, term()}
+  def refunded_total(payment_reference, assumed_currency) when is_binary(payment_reference) do
     with {:ok, payment} <- fetch_payment(payment_reference),
-         {:ok, currency} <- total_currency(payment),
+         {:ok, currency} <- total_currency(payment, assumed_currency),
          {:ok, total} <- total_refunded(payment),
          minor when is_integer(minor) <- amount_cents(total, currency) do
       {:ok, %{amount_refunded_total: minor, currency: currency}}
@@ -379,11 +387,12 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
     end
   end
 
-  defp total_currency(%{"currency" => currency}) when is_binary(currency) and currency != "",
-    do: {:ok, currency}
+  defp total_currency(%{"currency" => currency}, _assumed)
+       when is_binary(currency) and currency != "",
+       do: {:ok, currency}
 
-  defp total_currency(_payment) do
-    case account_currency() do
+  defp total_currency(_payment, assumed) do
+    case account_currency() || assumed do
       nil -> {:error, :no_currency}
       currency -> {:ok, currency}
     end

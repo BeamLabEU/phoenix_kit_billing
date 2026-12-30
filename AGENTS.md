@@ -398,8 +398,10 @@ request, and not when the provider shows a refund the ledger lacks - Stripe's ru
 total at Stripe and EveryPay, Razorpay's `refund_made?/2`, where a failed refund is not
 one; activity `billing.refund_not_made_confirmed`). EveryPay's total is the listed
 refunds or `initial_amount` less `standing_amount`, the larger, in the payment's
-currency or else `billing_everypay_account_currency`; without a currency or amounts it
-is unknown and the admin's word is taken. By a total, "shows" means both that it
+currency, else `billing_everypay_account_currency`, else (for this check) the invoice's;
+without the amounts it is unknown and the admin's word is taken. A repeat answered with
+a refund the ledger already counts gets no row: its key is kept in
+`refunds_dismissed`, so the next request under it is not sent. By a total, "shows" means both that it
 differs from what the ledger holds and that it is at least the part above the rows that
 name the payment. A caller's key stays when its request is called not made
 (an entry `"not_made"` in `metadata["refunds_dismissed"]`, which counts as a refund

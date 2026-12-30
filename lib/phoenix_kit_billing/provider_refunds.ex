@@ -1107,7 +1107,12 @@ defmodule PhoenixKitBilling.ProviderRefunds do
         {:ok, %{payment: payment, refund: refund, transaction: transaction}}
 
       {:error, :already_recorded} ->
-        {:ok, %{payment: payment, refund: refund, transaction: nil}}
+        # The money left and no row says under which request: it is kept first, and
+        # the mark goes only then.
+        case keep_unrowed(invoice, payment, refund_id, amount, request, attrs) do
+          :ok -> {:ok, %{payment: payment, refund: refund, transaction: nil}}
+          {:error, reason} -> {:error, {:refunded_not_recorded, refund, reason}}
+        end
 
       {:error, reason} ->
         Logger.error(
@@ -1119,6 +1124,44 @@ defmodule PhoenixKitBilling.ProviderRefunds do
 
         {:error, {:refunded_not_recorded, refund, reason}}
     end
+  end
+
+  # A repeat answered with a refund the ledger already counts gets no row of its
+  # own. Without this the next request under its key finds nothing and is sent.
+  defp keep_unrowed(invoice, payment, refund_id, amount, request, attrs) do
+    entry =
+      RefundHistory.dismissed_entry(%{
+        "request_key" => attrs.idempotency_key,
+        "key_source" => attrs.key_source,
+        "payment_uuid" => payment.uuid,
+        "provider" => payment.payment_method,
+        "amount" => Decimal.to_string(amount, :normal),
+        "requested" => Decimal.to_string(request.requested, :normal)
+      })
+
+    keep = fn locked ->
+      if on_record?(locked, attrs.idempotency_key, payment, refund_id) do
+        :ok
+      else
+        entries = RefundHistory.entries(locked) ++ [entry]
+        put_metadata(locked, Map.put(locked.metadata || %{}, "refunds_dismissed", entries))
+        :ok
+      end
+    end
+
+    with_locked(invoice.uuid, keep)
+  end
+
+  # Whether this part of the request is found again: by its key, or, for a request
+  # without one, by the refund's id.
+  defp on_record?(locked, nil, _payment, refund_id),
+    do: is_binary(refund_id) and Billing.refund_id_recorded?(locked, refund_id)
+
+  defp on_record?(locked, key, payment, _refund_id) do
+    locked
+    |> RefundHistory.records()
+    |> RefundHistory.by_key(key)
+    |> Enum.any?(&(&1.payment_uuid == payment.uuid))
   end
 
   defp request_of(payment, amount, request, attrs) do
@@ -1186,7 +1229,7 @@ defmodule PhoenixKitBilling.ProviderRefunds do
        when is_binary(id) and is_binary(currency) do
     with {:ok, %{amount_refunded_total: total, currency: code}}
          when is_integer(total) and is_binary(code) <-
-           Providers.refunded_total(payment.payment_method, id),
+           Providers.refunded_total(payment.payment_method, id, currency),
          true <- String.upcase(code) == String.upcase(currency),
          {:ok, amount} <- MinorUnits.from_minor_units(total, currency) do
       {:ok, amount}

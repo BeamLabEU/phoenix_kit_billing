@@ -177,6 +177,19 @@ defmodule PhoenixKitBilling.Providers.EveryPayCurrencyAmountsTest do
                {:ok, %{amount_refunded_total: 30, currency: "JPY"}}
     end
 
+    test "a currency assumed by the caller is used only when there is no other" do
+      stub_payment(published())
+      assert EveryPay.refunded_total("ref_3", "EUR") == total_of(3000)
+
+      account_currency("JPY")
+
+      assert EveryPay.refunded_total("ref_3", "EUR") ==
+               {:ok, %{amount_refunded_total: 30, currency: "JPY"}}
+
+      stub_payment(published(%{"currency" => "EUR"}))
+      assert EveryPay.refunded_total("ref_3", "JPY") == total_of(3000)
+    end
+
     test "amounts it cannot read are an error, not zero" do
       account_currency("EUR")
 

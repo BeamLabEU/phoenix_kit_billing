@@ -371,11 +371,19 @@ defmodule PhoenixKitBilling.Providers do
   `{:error, :not_supported}` for a provider without one, or another error.
   """
   @spec refunded_total(atom() | String.t(), String.t()) :: {:ok, map()} | {:error, term()}
-  def refunded_total(provider, payment_id) when is_binary(payment_id) do
+  def refunded_total(provider, payment_id, assumed_currency \\ nil)
+      when is_binary(payment_id) do
     with {:ok, module} <- get_available_provider(provider) do
-      if function_exported?(module, :refunded_total, 1),
-        do: module.refunded_total(payment_id),
-        else: {:error, :not_supported}
+      cond do
+        assumed_currency && function_exported?(module, :refunded_total, 2) ->
+          module.refunded_total(payment_id, assumed_currency)
+
+        function_exported?(module, :refunded_total, 1) ->
+          module.refunded_total(payment_id)
+
+        true ->
+          {:error, :not_supported}
+      end
     end
   end
 
