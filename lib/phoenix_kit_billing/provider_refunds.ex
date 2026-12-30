@@ -1068,29 +1068,17 @@ defmodule PhoenixKitBilling.ProviderRefunds do
     # EveryPay returns the original payment reference for each partial refund.
     reference = refund.provider_refund_id || refund.id
     refund_id = unless reference in payment_ids(payment), do: reference
-    payment_data = payment.provider_data || %{}
     # Read before the lock: a provider call never runs under the invoice lock.
     provider_total = replayed_refund_total(refund, payment, invoice.currency)
 
-    ledger_attrs = %{
-      payment_method: payment.payment_method,
-      description: request.description || "Refund via #{payment.payment_method}",
-      provider_transaction_id: refund_id,
-      provider_data:
-        %{
-          "refund_id" => refund_id,
-          "refund_status" => refund.status,
-          "refunded_transaction_uuid" => payment.uuid,
-          "charge_id" =>
-            refund.metadata["charge_id"] || payment_data["charge_id"] ||
-              charge_id_of(payment.provider_transaction_id),
-          "payment_intent_id" =>
-            refund.metadata["payment_intent_id"] || payment_data["payment_intent_id"] ||
-              intent_id_of(payment.provider_transaction_id),
-          "source" => "refund_at_provider"
-        }
-        |> Map.merge(request_of(payment, amount, request, attrs))
-    }
+    ledger_attrs =
+      ledger_attrs(
+        payment,
+        refund,
+        refund_id,
+        request.description,
+        request_of(payment, amount, request, attrs)
+      )
 
     result =
       Billing.record_provider_refund(
@@ -1109,21 +1097,52 @@ defmodule PhoenixKitBilling.ProviderRefunds do
       {:error, :already_recorded} ->
         # The money left and no row says under which request: it is kept first, and
         # the mark goes only then.
-        case keep_unrowed(invoice, payment, {refund_id, previous_refunds}, amount, request, attrs) do
+        kept =
+          keep_unrowed(invoice, payment, {refund_id, previous_refunds}, amount, request, attrs)
+
+        case kept do
           :ok -> {:ok, %{payment: payment, refund: refund, transaction: nil}}
           {:error, reason} -> {:error, {:refunded_not_recorded, refund, reason}}
         end
 
       {:error, reason} ->
-        Logger.error(
-          "[Billing] #{payment.payment_method} refund #{refund_id} of #{refunded} " <>
-            "#{invoice.currency} on invoice #{invoice.invoice_number} was made but NOT " <>
-            "recorded: #{brief(reason)}. The provider's refund webhook books it; " <>
-            "otherwise record it by hand with this refund id."
-        )
-
-        {:error, {:refunded_not_recorded, refund, reason}}
+        not_recorded(invoice, payment, {refund, refund_id, refunded}, reason)
     end
+  end
+
+  defp ledger_attrs(payment, refund, refund_id, description, asked) do
+    payment_data = payment.provider_data || %{}
+
+    %{
+      payment_method: payment.payment_method,
+      description: description || "Refund via #{payment.payment_method}",
+      provider_transaction_id: refund_id,
+      provider_data:
+        %{
+          "refund_id" => refund_id,
+          "refund_status" => refund.status,
+          "refunded_transaction_uuid" => payment.uuid,
+          "charge_id" =>
+            refund.metadata["charge_id"] || payment_data["charge_id"] ||
+              charge_id_of(payment.provider_transaction_id),
+          "payment_intent_id" =>
+            refund.metadata["payment_intent_id"] || payment_data["payment_intent_id"] ||
+              intent_id_of(payment.provider_transaction_id),
+          "source" => "refund_at_provider"
+        }
+        |> Map.merge(asked)
+    }
+  end
+
+  defp not_recorded(invoice, payment, {refund, refund_id, refunded}, reason) do
+    Logger.error(
+      "[Billing] #{payment.payment_method} refund #{refund_id} of #{refunded} " <>
+        "#{invoice.currency} on invoice #{invoice.invoice_number} was made but NOT " <>
+        "recorded: #{brief(reason)}. The provider's refund webhook books it; " <>
+        "otherwise record it by hand with this refund id."
+    )
+
+    {:error, {:refunded_not_recorded, refund, reason}}
   end
 
   # A repeat answered with a refund the ledger already counts gets no row of its
