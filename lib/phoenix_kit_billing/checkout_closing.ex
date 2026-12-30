@@ -163,7 +163,7 @@ defmodule PhoenixKitBilling.CheckoutClosing do
   # A provider name this release does not know raises in the registry: caught, like
   # any other request that cannot be made.
   defp close_at_provider(provider, session_id) do
-    case Providers.expire_checkout_session(provider, session_id) do
+    case expire(provider, session_id) do
       :ok ->
         :closed
 
@@ -184,6 +184,13 @@ defmodule PhoenixKitBilling.CheckoutClosing do
     exception -> {:error, {:raised, exception.__struct__}}
   catch
     kind, _reason -> {:error, {kind, :checkout_request_failed}}
+  end
+
+  # A provider this release no longer has is as unavailable as one switched off.
+  defp expire(provider, session_id) do
+    if Providers.provider_exists?(provider),
+      do: Providers.expire_checkout_session(provider, session_id),
+      else: {:error, :provider_not_found}
   end
 
   # `ask/1` that gives up.
@@ -392,10 +399,11 @@ defmodule PhoenixKitBilling.CheckoutClosing do
         Billing.mark_checkout_session_closed(invoice.uuid, id, "replaced")
         :closed
 
-      # Other keys, another account: the customer must still be able to pay. The old
-      # one stays on record, and a later charge asks about it.
-      {:error, :checkout_not_found} ->
-        close_failed(invoice, record["provider"], id, :checkout_not_found)
+      # Other keys or another account, a provider switched off or gone: the customer
+      # must still be able to pay. The old one stays on record, and a later charge
+      # asks about it.
+      {:error, reason} when reason in [:checkout_not_found, :provider_unavailable] ->
+        close_failed(invoice, record["provider"], id, reason)
         :unknown
 
       {:error, reason} = error ->
@@ -435,7 +443,7 @@ defmodule PhoenixKitBilling.CheckoutClosing do
   @doc """
   Before the invoice is voided: every recorded session is closed, past its expiry too.
   `{:ok, %{id => :closed | :left_open}}`, or the refusal: `:checkout_completed` when one
-  was paid through, `{:checkout_not_closed, reason}` while the provider cannot say and,
+  was paid through (the invoice flagged, so an admin sees why and can void it anyway), `{:checkout_not_closed, reason}` while the provider cannot say and,
   three days past a session's expiry, `:payment_under_review` with the invoice flagged -
   `anyway?` (`void_under_review`) voids it then.
   """
@@ -448,7 +456,8 @@ defmodule PhoenixKitBilling.CheckoutClosing do
     {open, unanswered} = Enum.split_with(silent, fn {record, _} -> awaited?(record) end)
 
     cond do
-      with_answer(asked, :completed) != [] ->
+      (completed = with_answer(asked, :completed)) != [] ->
+        _ = flag_and_tell(invoice.uuid, &flag_completed(&1, completed))
         {:error, :checkout_completed}
 
       open != [] ->
