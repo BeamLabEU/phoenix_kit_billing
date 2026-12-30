@@ -5824,6 +5824,10 @@ msgstr "Після анулювання він не завадить новом�
 msgid "I checked the payment at the provider: void the invoice anyway"
 msgstr "Я перевірив платіж у провайдера: все одно анулювати рахунок"
 
+#, elixir-autogen, elixir-format
+msgid "The checkout of this invoice may have been paid: %{provider} could not be asked in time. Check the provider before charging again."
+msgstr "Цей рахунок, можливо, уже оплачено на сторінці оплати: %{provider} не вдалося запитати вчасно. Перевірте у провайдера перед повторним списанням."
+
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:465
 #, elixir-autogen, elixir-format
 msgid "Clear"

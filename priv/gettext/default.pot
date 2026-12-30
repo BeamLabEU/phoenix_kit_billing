@@ -5811,6 +5811,10 @@ msgstr ""
 msgid "I checked the payment at the provider: void the invoice anyway"
 msgstr ""
 
+#, elixir-autogen, elixir-format
+msgid "The checkout of this invoice may have been paid: %{provider} could not be asked in time. Check the provider before charging again."
+msgstr ""
+
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:465
 #, elixir-autogen, elixir-format
 msgid "Clear"

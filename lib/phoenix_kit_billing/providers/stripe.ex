@@ -174,7 +174,7 @@ defmodule PhoenixKitBilling.Providers.Stripe do
           session_state(path, config, :unexpected_response)
 
         {:error, %{"code" => "resource_missing"}} ->
-          :ok
+          {:error, :checkout_not_found}
 
         {:error, reason} ->
           session_state(path, config, reason)
@@ -191,7 +191,7 @@ defmodule PhoenixKitBilling.Providers.Stripe do
         {:error, :checkout_completed}
 
       {:error, %{"code" => "resource_missing"}} ->
-        :ok
+        {:error, :checkout_not_found}
 
       _other ->
         Logger.error("Stripe checkout session could not be expired: #{brief(expire_error)}")
