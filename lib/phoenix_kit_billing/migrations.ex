@@ -251,8 +251,9 @@ defmodule PhoenixKitBilling.Migrations do
   (so a long run is stepped over at once), then the next number is tried, up
   to 20 times, each skipped number staying used up. That reads the rows of the
   year; from invoices written before it began the counter steps over the
-  unbroken run of numbers that starts at the one found taken, so one of them
-  mistyped does not move the year. If all 20 are taken the create returns
+  unbroken run of numbers that starts at the one found taken, or at the highest
+  of the year's rows when that is higher, so one of them mistyped does not move
+  the year. If all 20 are taken the create returns
   `{:error, changeset}` with an error on the number field and the counter left
   past them. Only numbers zero-padded to four digits or more (`ORD-2026-0007`,
   as the counter writes them) count.
