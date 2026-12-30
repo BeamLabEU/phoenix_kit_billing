@@ -336,6 +336,24 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
       refute has_element?(view, "#subscription-payment-uncertain")
     end
 
+    test "the payment method card shows the provider's name, not its key",
+         %{conn: conn, user: user} do
+      {:ok, method} =
+        Billing.create_payment_method(%{
+          provider: "everypay",
+          provider_payment_method_id: "pm_#{System.unique_integer([:positive])}",
+          user_uuid: user.uuid,
+          type: "card",
+          brand: "visa",
+          last4: "4242"
+        })
+
+      subscription = subscription!(user, %{payment_method_uuid: method.uuid})
+
+      {:ok, _view, html} = live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}")
+      assert html =~ ~r/Provider:\s+EveryPay/
+    end
+
     test "Resume on a subscription paused past its period asks, with the charge and the date",
          %{conn: conn, user: user} do
       ended =

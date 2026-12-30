@@ -327,7 +327,9 @@
                       )}
                     </div>
                     <div class="text-sm text-base-content/60">
-                      {gettext("Provider:")} {@subscription.payment_method.provider}
+                      {gettext("Provider:")} {PhoenixKitBilling.Web.InvoiceDetail.Helpers.format_payment_method_name(
+                        @subscription.payment_method.provider
+                      )}
                     </div>
                   </div>
                 </div>
