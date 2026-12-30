@@ -190,7 +190,8 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
      |> assign(:show_refund_modal, true)
      # One provider idempotency key per opening of the dialog (with the amount):
      # a submit that reaches the server twice gets the refund already made back.
-     |> assign(:refund_idempotency_key, "pkb-admin-refund:" <> Ecto.UUID.generate())
+     # A refused refund gets a new one (`Actions`).
+     |> assign(:refund_idempotency_key, Actions.new_refund_key())
      # Each refund decides afresh whether it is only recorded.
      |> assign(:refund_record_only, false)
      |> assign(:refund_provider_id, "")

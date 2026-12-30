@@ -351,6 +351,7 @@ activity `billing.unrecorded_refund_dismissed`).
 (`:in_transaction`).
 The admin refund dialog takes this path for a provider method with a payment on
 the invoice, unless "Already refunded at the provider — only record it" is ticked.
+A refused refund gives the open dialog a new idempotency key; an unresolved one keeps it.
 A refund that names no payment (recorded by hand) counts once, through
 `paid_amount`, not against each payment (the webhooks' running-total
 reconciliation still counts it against the charge). A refund the provider fails

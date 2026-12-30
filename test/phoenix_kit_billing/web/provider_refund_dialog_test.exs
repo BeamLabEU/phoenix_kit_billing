@@ -166,6 +166,53 @@ defmodule PhoenixKitBilling.Web.ProviderRefundDialogTest do
     assert other != key
   end
 
+  test "after a refusal the same dialog asks again under a new key", %{conn: conn} do
+    invoice = paid_invoice()
+    test_pid = self()
+    {:ok, refused_key} = Agent.start_link(fn -> nil end)
+
+    # Stripe keeps a refusal with its key: the same key gets it back.
+    Req.Test.stub(__MODULE__, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      params = URI.decode_query(body)
+      key = conn |> Plug.Conn.get_req_header("idempotency-key") |> List.first()
+      send(test_pid, {:stripe_refund, params, key})
+
+      if Agent.get_and_update(refused_key, &{(&1 || key) == key, &1 || key}) do
+        conn
+        |> Plug.Conn.put_status(400)
+        |> Req.Test.json(%{
+          "error" => %{"type" => "invalid_request_error", "code" => "balance_insufficient"}
+        })
+      else
+        Req.Test.json(conn, %{
+          "id" => "re_" <> Integer.to_string(:erlang.phash2(key)),
+          "object" => "refund",
+          "amount" => String.to_integer(params["amount"]),
+          "currency" => "eur",
+          "status" => "succeeded",
+          "charge" => "ch_1",
+          "payment_intent" => "pi_123"
+        })
+      end
+    end)
+
+    {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+    view |> element("button[phx-click=open_refund_modal]") |> render_click()
+
+    params = %{"amount" => "10.00", "payment_method" => "stripe", "description" => "late cancel"}
+    render_change(view, "update_refund_form", params)
+    render_hook(view, "record_refund", %{})
+    assert refund_rows(invoice) == []
+
+    render_hook(view, "record_refund", %{})
+
+    assert_received {:stripe_refund, _, first}
+    assert_received {:stripe_refund, _, second}
+    refute second == first
+    assert [_] = refund_rows(invoice)
+  end
+
   test "a refund with no answer is shown on the page and blocks another until checked",
        %{conn: conn} do
     invoice = paid_invoice()

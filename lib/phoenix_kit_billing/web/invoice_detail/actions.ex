@@ -16,6 +16,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.Activity
   alias PhoenixKitBilling.Errors
+  alias PhoenixKitBilling.Invoice
   alias PhoenixKitBilling.LockWait
   alias PhoenixKitBilling.Paths
   alias PhoenixKitBilling.Web.InvoiceDetail.Helpers
@@ -175,7 +176,21 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
     end
   end
 
-  # The provider idempotency key of the dialog: its opening's nonce and the
+  @doc "A new nonce for the refund dialog's provider idempotency keys."
+  def new_refund_key, do: "pkb-admin-refund:" <> Ecto.UUID.generate()
+
+  # A request that was refused made nothing, and its key would bring the same answer
+  # back (Stripe keeps a refusal with it): the next submit is a new request. Without
+  # a clear answer, or with a refund still unresolved, the key stays.
+  defp renew_refund_key(socket, {:outcome_unknown, _}), do: socket
+
+  defp renew_refund_key(socket, _refused) do
+    if Invoice.refund_pending(socket.assigns.invoice),
+      do: socket,
+      else: Phoenix.Component.assign(socket, :refund_idempotency_key, new_refund_key())
+  end
+
+  # The provider idempotency key of the dialog: its nonce and the
   # amount, so a corrected amount is a new request and the same one is not.
   # No dialog opened (a crafted event): the per-payment default key.
   defp refund_key(nil, _amount), do: nil
@@ -277,6 +292,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
         {:noreply,
          socket
          |> reload_invoice()
+         |> renew_refund_key(reason)
          |> put_flash(
            :error,
            gettext("Refund failed: %{reason}", reason: Errors.message(reason))
