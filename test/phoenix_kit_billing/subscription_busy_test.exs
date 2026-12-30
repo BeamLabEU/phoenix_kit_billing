@@ -15,6 +15,7 @@ defmodule PhoenixKitBilling.SubscriptionBusyTest do
   import ExUnit.CaptureLog
 
   alias Ecto.Adapters.SQL.Sandbox
+  alias PhoenixKit.Settings
   alias PhoenixKit.Users.Auth
   alias PhoenixKit.Users.Auth.User
   alias PhoenixKitBilling, as: Billing
@@ -166,6 +167,44 @@ defmodule PhoenixKitBilling.SubscriptionBusyTest do
     end)
 
     assert Repo.get!(Subscription, subscription.uuid) == subscription
+  end
+
+  # A refund at the provider waits for the invoice before anything is sent: not as
+  # long as the database would let it.
+  test "a refund at the provider answers that the invoice is busy and sends nothing", context do
+    Settings.update_setting("billing_stripe_enabled", "true")
+    Settings.update_setting("billing_stripe_secret_key", "x")
+    Application.put_env(:phoenix_kit_billing, :stripe_req_options, plug: {Req.Test, __MODULE__})
+
+    on_exit(fn ->
+      Application.delete_env(:phoenix_kit_billing, :stripe_req_options)
+      Settings.update_setting("billing_stripe_enabled", "false")
+      Settings.update_setting("billing_stripe_secret_key", "")
+    end)
+
+    test_pid = self()
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      send(test_pid, :requested)
+      Req.Test.json(conn, %{})
+    end)
+
+    invoice = invoice!(context)
+
+    {:ok, _} =
+      Billing.record_payment(
+        invoice,
+        %{amount: "5.00", payment_method: "stripe", provider_transaction_id: "pi_busy"},
+        nil
+      )
+
+    holding([invoice], fn _release ->
+      assert Billing.refund_at_provider(Repo.get!(Invoice, invoice.uuid), %{amount: "1.00"}) ==
+               {:error, :subscription_busy}
+    end)
+
+    refute_received :requested
+    assert Repo.get!(Invoice, invoice.uuid).metadata["refund_pending"] == nil
   end
 
   test "an action on the invoice answers that it is busy and writes nothing", context do

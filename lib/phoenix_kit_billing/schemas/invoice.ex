@@ -198,7 +198,8 @@ defmodule PhoenixKitBilling.Invoice do
     "refund_failures",
     "unbooked_payments",
     "payment_uncertain",
-    "refund_pending"
+    "refund_pending",
+    "refunds_dismissed"
   ]
   # An atom key is cast as it is and stored under its string: dropped as well, or
   # `%{voided_by_refund: ...}` would forge the trail on a new invoice.
@@ -599,8 +600,9 @@ defmodule PhoenixKitBilling.Invoice do
 
   @doc """
   The refund sent to the provider whose outcome is not known yet, or nil: `"amount"`,
-  `"currency"`, `"provider"`, `"at"`, `"state"` (`"sending"`, `"unknown"` or
-  `"not_recorded"`: made, not on the ledger) and `"key"`, its idempotency key.
+  `"currency"`, `"provider"`, `"requested"` (the whole asked for), `"first_sent_at"`,
+  `"last_sent_at"`, `"state"` (`"sending"`, `"unknown"` or `"not_recorded"`: made,
+  not on the ledger) and `"key"`, its idempotency key.
   """
   @spec refund_pending(t()) :: map() | nil
   def refund_pending(%__MODULE__{metadata: %{"refund_pending" => %{} = pending}}), do: pending

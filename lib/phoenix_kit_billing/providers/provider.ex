@@ -304,5 +304,17 @@ defmodule PhoenixKitBilling.Providers.Provider do
               {:ok, %{amount_refunded_total: non_neg_integer(), currency: String.t()}}
               | {:error, term()}
 
-  @optional_callbacks detach_payment_method: 1, expire_checkout_session: 1, refunded_total: 1
+  @doc """
+  Whether the refund sent under `idempotency_key` for `payment_id` was made. Asked
+  before an admin's word that it was not is taken.
+
+  Optional: for a provider without `refunded_total/1` that lists a payment's refunds.
+  """
+  @callback refund_made?(payment_id :: String.t(), idempotency_key :: String.t()) ::
+              {:ok, boolean()} | {:error, term()}
+
+  @optional_callbacks detach_payment_method: 1,
+                      expire_checkout_session: 1,
+                      refunded_total: 1,
+                      refund_made?: 2
 end

@@ -380,6 +380,20 @@ defmodule PhoenixKitBilling.Providers do
   end
 
   @doc """
+  Whether the refund sent under `idempotency_key` was made (`refund_made?/2`):
+  `{:error, :not_supported}` for a provider that cannot say.
+  """
+  @spec refund_made?(atom() | String.t(), String.t(), String.t()) ::
+          {:ok, boolean()} | {:error, term()}
+  def refund_made?(provider, payment_id, idempotency_key) do
+    with {:ok, module} <- get_available_provider(provider) do
+      if function_exported?(module, :refund_made?, 2),
+        do: module.refund_made?(payment_id, idempotency_key),
+        else: {:error, :not_supported}
+    end
+  end
+
+  @doc """
   Whether `expire_checkout_session/2` can close `provider`'s hosted checkout
   sessions now: the provider is available (enabled and configured) and
   implements the optional `expire_checkout_session/1`.

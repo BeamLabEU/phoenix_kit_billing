@@ -7593,7 +7593,7 @@ defmodule PhoenixKitBilling do
         if Decimal.positive?(amount), do: close_booked_charge(locked, transaction)
         # A refund now on the ledger may be the one whose outcome was unknown.
         if Decimal.negative?(amount),
-          do: ProviderRefunds.settle_booked(fetch_locked_invoice(locked))
+          do: ProviderRefunds.settle_booked(fetch_locked_invoice(locked), transaction)
 
         transaction_broadcast =
           if Decimal.negative?(amount),

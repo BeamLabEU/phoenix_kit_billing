@@ -122,6 +122,16 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
     end
   end
 
+  # Whether the refund sent under `idempotency_key` is among the payment's refunds:
+  # found by the receipt `post_refund/3` gives it.
+  @impl true
+  def refund_made?(payment_id, idempotency_key) do
+    receipt = receipt(key_hash(idempotency_key))
+
+    with {:ok, refunds} <- list_refunds(payment_id, 0, []),
+         do: {:ok, Enum.any?(refunds, &(&1["receipt"] == receipt))}
+  end
+
   @impl true
   def create_setup_session(_user, _opts) do
     # Razorpay doesn't have direct setup sessions like Stripe
@@ -383,9 +393,11 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
   defp refund_key(opts) do
     case Keyword.get(opts, :idempotency_key) do
       nil -> nil
-      key -> :sha256 |> :crypto.hash(key) |> Base.encode16(case: :lower)
+      key -> key_hash(key)
     end
   end
+
+  defp key_hash(key), do: :sha256 |> :crypto.hash(key) |> Base.encode16(case: :lower)
 
   # An answer that does not say whether the refund was made is `{:outcome_unknown, _}`;
   # any other error means no money moved.

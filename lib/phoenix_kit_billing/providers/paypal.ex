@@ -548,7 +548,7 @@ defmodule PhoenixKitBilling.Providers.PayPal do
 
       {:ok, %{status: status, body: body}} ->
         Logger.error("PayPal API error: #{status}, #{brief(body)}#{debug_id(body)}")
-        error_message = get_in(body, ["details", Access.at(0), "description"]) || "API error"
+        error_message = error_description(body)
         {:error, maybe_unknown(error_message, status, request_opts)}
 
       {:error, reason} ->
@@ -556,6 +556,10 @@ defmodule PhoenixKitBilling.Providers.PayPal do
         {:error, maybe_unknown(:request_failed, nil, request_opts)}
     end
   end
+
+  # An error page from in front of PayPal is not JSON.
+  defp error_description(%{"details" => [%{"description" => description} | _]}), do: description
+  defp error_description(_body), do: "API error"
 
   # For a request that moves money: only these statuses say that none moved.
   defp maybe_unknown(error, status, request_opts) do
