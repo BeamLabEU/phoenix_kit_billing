@@ -45,9 +45,9 @@ defmodule PhoenixKitBilling.Events do
   - `{:subscription_status_changed, subscription, old_status, new_status}` - every
     change of the status, a cancellation included.
   - `{:subscription_cancelled, subscription}` - cancelled now (`status` is
-    `"cancelled"`, and `:subscription_status_changed` comes with it), or set to end
-    with its period (the status stays, so this comes alone; the end itself, when the
-    period is over, sends both).
+    `"cancelled"`, and `:subscription_status_changed` comes with it unless it was
+    cancelled already), or set to end with its period (the status stays, so this comes
+    alone; the end itself, when the period is over, sends both).
   - `{:subscription_type_changed, subscription, old_type_uuid, new_type_uuid}`
 
   One change can send two of them: a paid dunning retry is a renewal and a change from

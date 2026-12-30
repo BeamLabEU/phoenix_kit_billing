@@ -675,7 +675,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       # The charge could not be noted: the money may be gone, and the caller must not
       # offer to try again (the form leaves on this shape).
       {:ok, waiting} when waiting in [:payment_uncertain, :payment_under_review] ->
-        {:ok, _past_due} = mark_past_due(subscription)
+        {:ok, _past_due} = mark_past_due(subscription, signup: true)
         {:error, {:payment_uncertain, waiting}}
 
       # The open checkout could not be closed: nothing was asked of the card.
