@@ -7854,6 +7854,52 @@ defmodule PhoenixKitBilling do
   end
 
   @doc """
+  The features a user has by subscription now: those of the plan of every subscription
+  of theirs that is in service (`PhoenixKitBilling.Subscription.in_service?/2`), each
+  named once.
+
+  A plan's features are the strings of its `features` list, read from the plan as it is
+  now. A plan no longer offered to new subscribers still counts for those who have it.
+  An unknown user, or something that is not a user's uuid, has none. Like the other
+  functions here, it does not ask whether billing is enabled.
+
+  ## Examples
+
+      Billing.user_features(user.uuid)
+      #=> ["api_access", "priority_support"]
+  """
+  @spec user_features(String.t() | nil) :: [String.t()]
+  def user_features(user_uuid) do
+    if UUIDUtils.valid?(user_uuid) do
+      from(s in Subscription,
+        join: t in assoc(s, :subscription_type),
+        where: s.user_uuid == ^user_uuid and s.status != "cancelled",
+        order_by: [asc: s.inserted_at, asc: s.uuid],
+        select: {s, t.features}
+      )
+      |> repo().all()
+      |> Enum.filter(fn {subscription, _features} -> Subscription.in_service?(subscription) end)
+      |> Enum.flat_map(fn {_subscription, features} -> features end)
+      |> Enum.uniq()
+    else
+      []
+    end
+  end
+
+  @doc """
+  Whether a user has `feature` by a subscription now: see `user_features/1`.
+
+  The name is compared as the plan has it, capital letters included. One query.
+
+  ## Examples
+
+      if Billing.user_has_feature?(user.uuid, "api_access"), do: ...
+  """
+  @spec user_has_feature?(String.t() | nil, String.t()) :: boolean()
+  def user_has_feature?(user_uuid, feature) when is_binary(feature),
+    do: feature in user_features(user_uuid)
+
+  @doc """
   Gets a subscription by ID or UUID.
 
   ## Options

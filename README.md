@@ -90,7 +90,8 @@ alias PhoenixKitBilling
   slug: "pro-monthly",
   interval: "month",
   price: Decimal.new("19.99"),
-  currency: "EUR"
+  currency: "EUR",
+  features: ["api_access"]
 })
 
 # Create a subscription for a user. This charges the card now, for the first period.
@@ -103,7 +104,12 @@ alias PhoenixKitBilling
 # A trial takes no card and no money: it is charged when it ends.
 {:ok, subscription} =
   Billing.create_subscription(user.uuid, %{subscription_type_uuid: type.uuid, trial_days: 14})
+
+# Does this user have a feature by a subscription now? (the strings of the plan's `features`)
+Billing.user_has_feature?(user.uuid, "api_access")
 ```
+
+To decide access, ask `Billing.user_has_feature?/2`, `Billing.user_features/1` or `Subscription.in_service?/2`, not `Subscription.active?/1`: that one looks at the status only, and says yes to a past-due subscription whose grace period is over.
 
 A subscription pays in advance, at the price it started on. Editing a plan changes what new subscribers pay; `Billing.apply_plan_price/1` moves the existing ones, and sends them nothing. A plan's price has the tax inside it: with tax enabled, the invoice splits it into net and tax, and the card is charged the same.
 

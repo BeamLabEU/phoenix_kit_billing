@@ -252,13 +252,63 @@ defmodule PhoenixKitBilling.Subscription do
   # ============================================
 
   @doc """
-  Returns true if the subscription is currently active (can use service).
+  Returns true if the subscription has not ended and is not paused: its status is
+  `active`, `trialing` or `past_due`, whatever its dates say.
+
+  This is not whether the customer has the service now: a `past_due` subscription stays
+  active here after its grace period, until dunning ends it. For that, ask
+  `in_service?/2`.
   """
   def active?(%__MODULE__{status: status}) when status in ["active", "trialing", "past_due"] do
     true
   end
 
   def active?(_), do: false
+
+  @doc """
+  Returns true if the customer has the service of this subscription at `now`.
+
+  - `active` and `trialing` - yes, also past the end of the period or the trial. The
+    daily run takes a trial only once it is over, so up to a day passes before it is
+    charged, and either answer covers that day: paid, the next period starts where this
+    one ended; not paid, the grace period starts. The same goes for a period of no
+    length, which a first charge still running or a pause resumed after its period
+    leaves for the run to charge. Nothing here watches the run itself: a host where it
+    does not run keeps these in service.
+  - `active`, `trialing` or `past_due`, and set to cancel at the period's end - until
+    `current_period_end`, and no longer, also when the daily run has not ended it yet.
+  - `past_due` - until `grace_period_end`, and never less than the period already paid
+    for: a renewal is charged up to a day before the period ends. With no
+    `grace_period_end`, until the period's end.
+  - `paused` and `cancelled` - no, whatever is left of the period.
+
+  An end is not part of the time it ends: at that very moment the answer is no.
+
+  `active?/1` looks at the status only.
+
+  ## Examples
+
+      Subscription.in_service?(subscription)
+      Subscription.in_service?(subscription, ~U[2026-01-31 12:00:00Z])
+  """
+  @spec in_service?(t(), DateTime.t()) :: boolean()
+  def in_service?(subscription, now \\ UtilsDate.utc_now())
+
+  def in_service?(%__MODULE__{status: status, cancel_at_period_end: true} = subscription, now)
+      when status in ["active", "trialing", "past_due"],
+      do: before?(now, subscription.current_period_end)
+
+  def in_service?(%__MODULE__{status: status}, _now) when status in ["active", "trialing"],
+    do: true
+
+  def in_service?(%__MODULE__{status: "past_due"} = subscription, now) do
+    before?(now, subscription.grace_period_end) or before?(now, subscription.current_period_end)
+  end
+
+  def in_service?(%__MODULE__{}, _now), do: false
+
+  defp before?(_now, nil), do: false
+  defp before?(now, ends), do: DateTime.compare(now, ends) == :lt
 
   @doc """
   Returns true if the subscription is in trial period.

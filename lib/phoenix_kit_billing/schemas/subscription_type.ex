@@ -17,7 +17,9 @@ defmodule PhoenixKitBilling.SubscriptionType do
   - `interval` - Billing interval: "day", "week", "month", "year"
   - `interval_count` - Number of intervals (e.g., 3 months)
   - `trial_days` - Free trial period in days (default: 0)
-  - `features` - JSON map of features included in this type
+  - `features` - List of the features included in this type, as strings (the admin form
+    takes one per line). `PhoenixKitBilling.user_has_feature?/2` compares them as
+    written
   - `active` - Whether this type is available for new subscriptions
   - `sort_order` - Display order in type listings
 
@@ -31,7 +33,7 @@ defmodule PhoenixKitBilling.SubscriptionType do
         interval: "month",
         interval_count: 1,
         trial_days: 14,
-        features: %{"api_calls" => 10000, "storage_gb" => 50},
+        features: ["api_access", "priority_support"],
         active: true
       }
   """
