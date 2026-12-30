@@ -119,6 +119,12 @@ defmodule PhoenixKitBilling.Errors do
           | :receipt_not_generated
           | :receipt_not_sendable
           | :refund_unresolved
+          | :refund_key_reused
+          | :refund_failed_use_new_key
+          | :refund_found_at_provider
+          | {:refund_already_recorded, map()}
+          | {:refund_repeat_unconfirmed, [String.t()]}
+          | {:remaining, Decimal.t()}
           | :request_failed
           | :requires_action
           | :signature_mismatch
@@ -327,6 +333,34 @@ defmodule PhoenixKitBilling.Errors do
 
   def message(:receipt_not_sendable),
     do: gettext("This receipt cannot be sent in its current state.")
+
+  def message({:refund_already_recorded, %{amount: amount}}),
+    do:
+      gettext(
+        "A refund of %{amount} is already recorded on this invoice. Nothing was sent: confirm that this is one more refund.",
+        amount: Decimal.to_string(amount, :normal)
+      )
+
+  def message({:refund_repeat_unconfirmed, _seen}),
+    do:
+      gettext(
+        "Another refund was recorded after this request was sent. Nothing was sent: confirm before sending it again."
+      )
+
+  def message(:refund_key_reused),
+    do: gettext("This idempotency key belongs to a refund of another amount.")
+
+  def message(:refund_failed_use_new_key),
+    do: gettext("The refund under this key failed at the payment provider: use a new key.")
+
+  def message(:refund_found_at_provider),
+    do:
+      gettext(
+        "The payment provider shows a refund that is not recorded here: record it on the invoice."
+      )
+
+  def message({:remaining, amount}),
+    do: gettext("%{amount} remain to be refunded.", amount: Decimal.to_string(amount, :normal))
 
   def message(:refund_unresolved),
     do:

@@ -251,7 +251,7 @@ lib/phoenix_kit_billing/
 ├── compat/                              # Legacy PhoenixKit.Modules.Billing delegates
 ├── mix_tasks/                           # phoenix_kit_billing.install
 ├── plugs/cache_body_reader.ex           # Raw-body cache for webhook signatures
-├── providers/                           # Provider behaviour (12 callbacks; `detach_payment_method/1`, `expire_checkout_session/1` and `refunded_total/1` optional), registry, 4 impls, types
+├── providers/                           # Provider behaviour (14 callbacks; `detach_payment_method/1`, `expire_checkout_session/1`, `closable_checkout_session?/1`, `refunded_total/1` and `refund_made?/2` optional), registry, 4 impls, types
 ├── schemas/                             # 11 Ecto schemas
 ├── utils/                               # IBAN data, webhook_processor.ex
 ├── workers/                             # Oban: subscription renewal, dunning, invoice and order events; subscription_charge.ex is what signup and the two subscription workers share
@@ -368,17 +368,33 @@ the receipt is used while it is not in the list. An answer that does not say whe
 `{:error, {:outcome_unknown, _}}`, from every provider: only an answer that says
 no money moved is a plain error.
 
+**Has this been refunded already** (`RefundHistory`, decided in `ProviderRefunds`
+under the invoice lock, before anything is sent). The ledger rows are the answer:
+each keeps the request's key and whose it is (`"request_key"`, `"key_source"`), the
+part sent and the whole asked for; a row booked by the webhook or by hand that
+settles an unresolved refund is stamped with them. A caller's own key found there
+sends nothing (the recorded refund, `{:partially_refunded, [], {:remaining, _}}`,
+`:refund_key_reused`, `:refund_failed_use_new_key`). Without one, or from the admin
+dialog, an amount equal to a recorded refund's row, part or whole, however old,
+sends nothing until `confirmed_another:` names the rows seen; a refund of
+everything left is not held. Rows put back (`reversed_by_uuid`) count nowhere.
+
 **A refund of unknown outcome** is marked on the invoice before the provider is
 asked (`metadata["refund_pending"]`, `Invoice.refund_pending/1`; billing's own).
 While the mark is there no other refund is sent (`:refund_unresolved`); the same
-amount is the same request again, under the key already sent (not at EveryPay, nor
-at PayPal past 44 days; Stripe past 23 hours only when the charge's running total
-has nothing unbooked).
-It goes when the refund is on the ledger, a first attempt is refused, or an admin
-confirms on the invoice page that it did not go through
-(`confirm_no_refund_made/2`, activity `billing.refund_not_made_confirmed`; for a
-refund that was made and would not go on the ledger, `dismiss_unrecorded_refund/2`,
-activity `billing.unrecorded_refund_dismissed`).
+amount, part or whole, is the same request again, with the description and reason
+and under the key already sent, and a caller's own key must be the stored one. It is
+not sent: at EveryPay; at PayPal past 44 days; at Stripe past 23 hours unless the
+charge's running total shows nothing the ledger does not name; for more than is still
+paid, or on a void invoice; after another refund was recorded, until
+`confirmed_repeat:` names the rows seen. It goes when the refund is on the ledger,
+when a request sent once is refused, or an admin confirms on the invoice page that it
+did not go through (`confirm_no_refund_made/2`: not within five minutes of the last
+request, and not when the provider shows a refund the ledger lacks - Stripe's running
+total, Razorpay's `refund_made?/2`; activity `billing.refund_not_made_confirmed`).
+A refund that was made and would not go on the ledger is dismissed
+(`dismiss_unrecorded_refund/2`, activity `billing.unrecorded_refund_dismissed`) and
+kept in `metadata["refunds_dismissed"]`, read like a ledger row.
 `refund_at_provider/3` sends nothing inside a caller's transaction
 (`:in_transaction`).
 The admin refund dialog takes this path for a provider method with a payment on
@@ -400,7 +416,7 @@ A currency with more than two decimal places is refused for provider refunds and
 new invoices (`:currency_too_precise`): the ledger columns are `numeric(15,2)`.
 `metadata["void"]`, `["pay_link_generation"]`, `["voided_by_refund"]`,
 `["refund_failures"]`, `["unbooked_payments"]`, `["payment_uncertain"]` and
-`["refund_pending"]` are billing's own: `Invoice.changeset/2` keeps them.
+`["refund_pending"]` and `["refunds_dismissed"]` are billing's own: `Invoice.changeset/2` keeps them.
 
 **Payments not booked, and charges that may have gone through.** A provider
 payment in another currency than the invoice's, a second payment on a paid

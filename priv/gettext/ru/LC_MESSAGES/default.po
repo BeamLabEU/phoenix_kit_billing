@@ -5993,10 +5993,6 @@ msgid "The provider made it, but it could not be recorded on the invoice."
 msgstr "Провайдер его выполнил, но записать на счёт не удалось."
 
 #, elixir-autogen, elixir-format
-msgid "The request was sent and no answer has been noted."
-msgstr "Запрос отправлен, ответ не зафиксирован."
-
-#, elixir-autogen, elixir-format
 msgid "The provider did not say whether the refund was made."
 msgstr "Провайдер не сообщил, сделан ли возврат."
 
@@ -6439,3 +6435,59 @@ msgstr "Валюта процессингового счёта EveryPay, как 
 #, elixir-autogen, elixir-format
 msgid "Unknown"
 msgstr "Неизвестна"
+
+#, elixir-autogen, elixir-format
+msgid "%{done} of %{requested} %{currency} refunded, %{left} remain."
+msgstr "Возвращено %{done} из %{requested} %{currency}, осталось %{left}."
+
+#, elixir-autogen, elixir-format
+msgid "The request was sent at %{time} and no answer has been noted."
+msgstr "Запрос отправлен %{time}, ответ не получен."
+
+#, elixir-autogen, elixir-format
+msgid "The refund of %{amount} %{currency} is recorded."
+msgstr "Возврат %{amount} %{currency} записан."
+
+#, elixir-autogen, elixir-format
+msgid "A refund of %{amount} %{currency} was recorded at %{time}."
+msgstr "Возврат %{amount} %{currency} записан %{time}."
+
+#, elixir-autogen, elixir-format
+msgid "Another refund was recorded on this invoice after the request was sent."
+msgstr "После отправки запроса на счёте записан другой возврат."
+
+#, elixir-autogen, elixir-format
+msgid "This is one more refund"
+msgstr "Это ещё один возврат"
+
+#, elixir-autogen, elixir-format
+msgid "Send it again anyway"
+msgstr "Всё равно повторить"
+
+#, elixir-autogen, elixir-format
+msgid "A refund of %{amount} is already recorded on this invoice. Nothing was sent: confirm that this is one more refund."
+msgstr "Возврат %{amount} на этом счёте уже записан. Ничего не отправлено: подтвердите, что это ещё один возврат."
+
+#, elixir-autogen, elixir-format
+msgid "Another refund was recorded after this request was sent. Nothing was sent: confirm before sending it again."
+msgstr "После отправки этого запроса записан другой возврат. Ничего не отправлено: подтвердите перед повторной отправкой."
+
+#, elixir-autogen, elixir-format
+msgid "This idempotency key belongs to a refund of another amount."
+msgstr "Этот ключ идемпотентности относится к возврату на другую сумму."
+
+#, elixir-autogen, elixir-format
+msgid "The refund under this key failed at the payment provider: use a new key."
+msgstr "Возврат с этим ключом не прошёл у платёжного провайдера: нужен новый ключ."
+
+#, elixir-autogen, elixir-format
+msgid "The payment provider shows a refund that is not recorded here: record it on the invoice."
+msgstr "У платёжного провайдера есть возврат, не записанный здесь: запишите его на счёте."
+
+#, elixir-autogen, elixir-format
+msgid "%{amount} remain to be refunded."
+msgstr "Осталось вернуть %{amount}."
+
+#, elixir-autogen, elixir-format
+msgid "Reload the page after %{time} to say that it did not go through."
+msgstr "Чтобы отметить, что возврат не прошёл, обновите страницу после %{time}."

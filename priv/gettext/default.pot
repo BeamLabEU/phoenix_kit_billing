@@ -5837,10 +5837,6 @@ msgid "The provider made it, but it could not be recorded on the invoice."
 msgstr ""
 
 #, elixir-autogen, elixir-format
-msgid "The request was sent and no answer has been noted."
-msgstr ""
-
-#, elixir-autogen, elixir-format
 msgid "The provider did not say whether the refund was made."
 msgstr ""
 
@@ -6282,4 +6278,60 @@ msgstr ""
 #: lib/phoenix_kit_billing/web/provider_settings.html.heex:529
 #, elixir-autogen, elixir-format
 msgid "Unknown"
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "%{done} of %{requested} %{currency} refunded, %{left} remain."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "The request was sent at %{time} and no answer has been noted."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "The refund of %{amount} %{currency} is recorded."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "A refund of %{amount} %{currency} was recorded at %{time}."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Another refund was recorded on this invoice after the request was sent."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "This is one more refund"
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Send it again anyway"
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "A refund of %{amount} is already recorded on this invoice. Nothing was sent: confirm that this is one more refund."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Another refund was recorded after this request was sent. Nothing was sent: confirm before sending it again."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "This idempotency key belongs to a refund of another amount."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "The refund under this key failed at the payment provider: use a new key."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "The payment provider shows a refund that is not recorded here: record it on the invoice."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "%{amount} remain to be refunded."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Reload the page after %{time} to say that it did not go through."
 msgstr ""

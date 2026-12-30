@@ -9,7 +9,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
 
   use Gettext, backend: PhoenixKitBilling.Gettext
 
-  import Phoenix.LiveView, only: [put_flash: 3, redirect: 2]
+  import Phoenix.LiveView, only: [clear_flash: 2, put_flash: 3, redirect: 2]
   import PhoenixKitBilling.Web.Components.TrashMark, only: [trashed_by_email: 1]
 
   alias PhoenixKit.Utils.Routes
@@ -134,7 +134,18 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
     end
   end
 
-  def record_refund(socket) do
+  # `params` of the submit carry the tick of what the dialog showed (`refund_held`).
+  def record_refund(socket, params \\ %{})
+
+  # A submit from a dialog no longer open is the same press arriving again.
+  def record_refund(%{assigns: %{show_refund_modal: false}} = socket, _params),
+    do: {:noreply, socket}
+
+  def record_refund(socket, params) do
+    # What was shown is answered once: the box is asked for again if it still applies.
+    held = socket.assigns[:refund_held]
+    socket = Phoenix.Component.assign(socket, :refund_held, nil)
+
     %{
       invoice: invoice,
       refund_amount: amount,
@@ -166,6 +177,8 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
             :idempotency_key,
             refund_key(socket.assigns[:refund_idempotency_key], amount)
           )
+          |> Map.put(:key_source, :dialog)
+          |> confirmed(held, params)
 
         refund_at_provider(socket, invoice, attrs)
       else
@@ -175,6 +188,16 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
       end
     end
   end
+
+  # The confirmation names what the admin saw, so that it does not cover a refund
+  # recorded since (`ProviderRefunds`).
+  defp confirmed(attrs, %{kind: :recorded, seen: seen}, %{"refund_confirmed" => "true"}),
+    do: Map.put(attrs, :confirmed_another, seen)
+
+  defp confirmed(attrs, %{kind: :repeat, seen: seen}, %{"refund_confirmed" => "true"}),
+    do: Map.put(attrs, :confirmed_repeat, seen)
+
+  defp confirmed(attrs, _held, _params), do: attrs
 
   @doc "A new nonce for the refund dialog's provider idempotency keys."
   def new_refund_key, do: "pkb-admin-refund:" <> Ecto.UUID.generate()
@@ -231,27 +254,11 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
   defp refund_at_provider(socket, invoice, attrs) do
     current_scope = socket.assigns[:phoenix_kit_current_scope]
 
+    socket = socket |> clear_flash(:error) |> clear_flash(:info)
+
     case Billing.refund_at_provider(invoice, attrs, current_scope) do
       {:ok, results} ->
-        # A refund already in the ledger (the webhook booked it first, or a retry
-        # got the same refund back) was logged when it was booked.
-        results
-        |> Enum.filter(&match?(%{transaction: %{}}, &1))
-        |> Enum.each(fn %{refund: refund, transaction: transaction} ->
-          Activity.log("billing.refund_recorded",
-            actor_uuid: actor_uuid(socket),
-            actor_role: actor_role(socket),
-            resource_type: "transaction",
-            resource_uuid: transaction.uuid,
-            metadata: %{
-              "invoice_number" => invoice.invoice_number,
-              "amount" => to_string(refund.amount),
-              "currency" => invoice.currency,
-              "provider" => attrs.provider,
-              "provider_refund_id" => refund.id
-            }
-          )
-        end)
+        log_refunds(socket, invoice, attrs, results)
 
         {:noreply,
          socket
@@ -264,7 +271,27 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
            )
          )}
 
-      {:error, {:partially_refunded, _results, reason}} ->
+      {:error, {:partially_refunded, results, {:remaining, left}}} ->
+        log_refunds(socket, invoice, attrs, results)
+        {:ok, requested} = Decimal.cast(String.trim(to_string(attrs.amount)))
+
+        {:noreply,
+         socket
+         |> reload_invoice()
+         |> Phoenix.Component.assign(:show_refund_modal, false)
+         |> put_flash(
+           :error,
+           gettext("%{done} of %{requested} %{currency} refunded, %{left} remain.",
+             done: requested |> Decimal.sub(left) |> Decimal.to_string(:normal),
+             requested: Decimal.to_string(requested, :normal),
+             currency: invoice.currency,
+             left: Decimal.to_string(left, :normal)
+           )
+         )}
+
+      {:error, {:partially_refunded, results, reason}} ->
+        log_refunds(socket, invoice, attrs, results)
+
         {:noreply,
          socket
          |> reload_invoice()
@@ -286,6 +313,13 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
            )
          )}
 
+      # Nothing was sent: the dialog shows what is recorded and asks.
+      {:error, {:refund_already_recorded, held} = reason} ->
+        ask_again(socket, Map.put(held, :kind, :recorded), reason)
+
+      {:error, {:refund_repeat_unconfirmed, seen} = reason} ->
+        ask_again(socket, %{kind: :repeat, seen: seen}, reason)
+
       {:error, reason} ->
         # Reloaded: a refund with no clear answer is now shown on the page, and is
         # what holds the retry to the key already sent (`ProviderRefunds`).
@@ -298,6 +332,37 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
            gettext("Refund failed: %{reason}", reason: Errors.message(reason))
          )}
     end
+  end
+
+  defp ask_again(socket, held, reason) do
+    {:noreply,
+     socket
+     |> reload_invoice()
+     |> renew_refund_key(reason)
+     |> Phoenix.Component.assign(:refund_held, held)
+     |> put_flash(:error, Errors.message(reason))}
+  end
+
+  # A refund already in the ledger (the webhook booked it first, or a retry got the
+  # same refund back) was logged when it was booked.
+  defp log_refunds(socket, invoice, attrs, results) do
+    results
+    |> Enum.filter(&match?(%{transaction: %{}}, &1))
+    |> Enum.each(fn %{refund: refund, transaction: transaction} ->
+      Activity.log("billing.refund_recorded",
+        actor_uuid: actor_uuid(socket),
+        actor_role: actor_role(socket),
+        resource_type: "transaction",
+        resource_uuid: transaction.uuid,
+        metadata: %{
+          "invoice_number" => invoice.invoice_number,
+          "amount" => to_string(refund.amount),
+          "currency" => invoice.currency,
+          "provider" => attrs.provider,
+          "provider_refund_id" => refund.id
+        }
+      )
+    end)
   end
 
   defp record_refund_only(socket, invoice, attrs, current_scope) do

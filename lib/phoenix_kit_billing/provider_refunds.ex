@@ -186,7 +186,11 @@ defmodule PhoenixKitBilling.ProviderRefunds do
 
   defp decide_new(locked, attrs) do
     records = RefundHistory.records(locked)
-    found = if attrs.idempotency_key, do: RefundHistory.by_key(records, attrs.idempotency_key)
+    # A dialog's key is not looked up: the request it names is one more press of the
+    # button, which the equal refund on the invoice holds back (`held_back/2`).
+    found =
+      if attrs.key_source == "caller",
+        do: RefundHistory.by_key(records, attrs.idempotency_key)
 
     cond do
       found not in [nil, []] -> answer_recorded(found, attrs)
@@ -491,6 +495,15 @@ defmodule PhoenixKitBilling.ProviderRefunds do
   # Whether the last request may still be running: an admin is not asked yet.
   def in_flight?(%{"state" => "not_recorded"}), do: false
   def in_flight?(pending), do: age_seconds(pending["last_sent_at"]) < @in_flight_seconds
+
+  @doc false
+  # When `in_flight?/1` turns false.
+  def in_flight_until(pending) do
+    case DateTime.from_iso8601(to_string(pending["last_sent_at"])) do
+      {:ok, time, _offset} -> DateTime.add(time, @in_flight_seconds)
+      _ -> nil
+    end
+  end
 
   @doc false
   # Under the invoice lock, after a refund row went on the ledger: the unresolved one

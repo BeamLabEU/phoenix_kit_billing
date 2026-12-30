@@ -8,6 +8,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
 
   use Gettext, backend: PhoenixKitBilling.Gettext
 
+  alias PhoenixKit.Utils.Date, as: UtilsDate
   alias PhoenixKitBilling.Web.InvoiceDetail.TimelineEvent
 
   @doc """
@@ -298,11 +299,26 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
   def refund_pending_reason(%{"state" => "not_recorded"}),
     do: gettext("The provider made it, but it could not be recorded on the invoice.")
 
-  def refund_pending_reason(%{"state" => "sending"}),
-    do: gettext("The request was sent and no answer has been noted.")
+  def refund_pending_reason(%{"state" => "sending"} = pending),
+    do:
+      gettext("The request was sent at %{time} and no answer has been noted.",
+        time: shown_time(pending["last_sent_at"])
+      )
 
   def refund_pending_reason(_pending),
     do: gettext("The provider did not say whether the refund was made.")
+
+  @doc "A stored ISO 8601 time or a `DateTime`, in the site's format."
+  def shown_time(%DateTime{} = at), do: UtilsDate.format_datetime_full_with_user_format(at)
+
+  def shown_time(at) when is_binary(at) do
+    case DateTime.from_iso8601(at) do
+      {:ok, time, _offset} -> shown_time(time)
+      _ -> at
+    end
+  end
+
+  def shown_time(_at), do: "-"
 
   @doc """
   Formats payment method name for display.

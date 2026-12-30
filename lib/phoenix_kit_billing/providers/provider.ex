@@ -223,7 +223,9 @@ defmodule PhoenixKitBilling.Providers.Provider do
 
   - `{:ok, refund_result}` - Refund created
   - `{:error, :already_refunded}` - Transaction already refunded
-  - `{:error, reason}` - Refund failed
+  - `{:error, {:outcome_unknown, reason}}` - no telling whether the refund was made
+    (no answer, a server error): the request is not repeated blindly
+  - `{:error, reason}` - refused: no money moved
   """
   @callback create_refund(
               provider_transaction_id :: String.t(),
@@ -313,7 +315,17 @@ defmodule PhoenixKitBilling.Providers.Provider do
   @callback refund_made?(payment_id :: String.t(), idempotency_key :: String.t()) ::
               {:ok, boolean()} | {:error, term()}
 
+  @doc """
+  Whether `expire_checkout_session/1` could ever close this session. Answered without
+  the provider's keys, so a session that cannot be closed reads the same with the
+  provider switched off.
+
+  Optional: without it every session of a provider that closes them is closable.
+  """
+  @callback closable_checkout_session?(session_id :: String.t()) :: boolean()
+
   @optional_callbacks detach_payment_method: 1,
+                      closable_checkout_session?: 1,
                       expire_checkout_session: 1,
                       refunded_total: 1,
                       refund_made?: 2

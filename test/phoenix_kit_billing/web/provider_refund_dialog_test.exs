@@ -86,6 +86,14 @@ defmodule PhoenixKitBilling.Web.ProviderRefundDialogTest do
     Repo.all(from(t in Transaction, where: t.invoice_uuid == ^invoice.uuid and t.amount < 0))
   end
 
+  defp age_pending(invoice) do
+    invoice = Repo.get!(Invoice, invoice.uuid)
+    at = DateTime.utc_now() |> DateTime.add(-600, :second) |> DateTime.to_iso8601()
+    metadata = put_in(invoice.metadata, ["refund_pending", "last_sent_at"], at)
+
+    invoice |> Ecto.Changeset.change(metadata: metadata) |> Repo.update!()
+  end
+
   test "a refund submitted twice from one dialog is made at Stripe once", %{conn: conn} do
     invoice = paid_invoice()
     {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
@@ -101,17 +109,26 @@ defmodule PhoenixKitBilling.Web.ProviderRefundDialogTest do
     render_hook(view, "record_refund", %{})
 
     assert_received {:stripe_refund, %{"amount" => "1000"}, key}
-    assert_received {:stripe_refund, %{"amount" => "1000"}, ^key}
+    refute_received {:stripe_refund, _, _}
     assert key =~ "pkb-admin-refund:"
+    assert has_element?(view, "#flash-info")
+    refute has_element?(view, "#flash-error")
 
     assert [row] = refund_rows(invoice)
     assert Decimal.equal?(row.amount, Decimal.new("-10.00"))
     assert Decimal.equal?(Repo.get!(Invoice, invoice.uuid).paid_amount, Decimal.new("20.00"))
 
-    # A new opening of the dialog is a new refund.
+    # A new opening of the dialog is a new refund: of an equal amount, once confirmed.
     view |> element("button[phx-click=open_refund_modal]") |> render_click()
     render_change(view, "update_refund_form", params)
-    render_hook(view, "record_refund", %{})
+
+    assert render_hook(view, "record_refund", %{}) =~
+             "A refund of 10.00 is already recorded on this invoice."
+
+    refute_received {:stripe_refund, _, _}
+    assert render(view) =~ "This is one more refund"
+
+    view |> form("#invoice-refund-form", %{"refund_confirmed" => "true"}) |> render_submit()
 
     assert_received {:stripe_refund, %{"amount" => "1000"}, other_key}
     assert other_key != key
@@ -159,7 +176,9 @@ defmodule PhoenixKitBilling.Web.ProviderRefundDialogTest do
 
     assert_received {:stripe_refund, _, key}
     assert_received {:stripe_refund, _, ^key}
+    refute has_element?(view, "#flash-error")
 
+    view |> element("button[phx-click=open_refund_modal]") |> render_click()
     render_change(view, "update_refund_form", %{params | "amount" => "5.00"})
     render_hook(view, "record_refund", %{})
     assert_received {:stripe_refund, %{"amount" => "500"}, other}
@@ -232,6 +251,11 @@ defmodule PhoenixKitBilling.Web.ProviderRefundDialogTest do
     render_change(view, "update_refund_form", %{params | "amount" => "5.00"})
     assert render_hook(view, "record_refund", %{}) =~ "An earlier refund on this invoice"
 
+    # Five minutes on, the request is no longer taken to be running.
+    assert has_element?(view, "#invoice-refund-wait")
+    refute has_element?(view, "#invoice-confirm-no-refund")
+    age_pending(invoice)
+    {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
     %{"key" => key} = Invoice.refund_pending(Repo.get!(Invoice, invoice.uuid))
 
     # Without the tick nothing is cleared.
@@ -330,7 +354,10 @@ defmodule PhoenixKitBilling.Web.ProviderRefundDialogTest do
     assert has_element?(view, "#refund-record-only")
     refute has_element?(view, "#refund-record-only[checked]")
     render_change(view, "update_refund_form", Map.delete(params, "record_only"))
+    # The equal refund just recorded is shown first, and nothing is sent.
     render_hook(view, "record_refund", %{})
+    refute_received {:stripe_refund, _, _}
+    view |> form("#invoice-refund-form", %{"refund_confirmed" => "true"}) |> render_submit()
     assert_received {:stripe_refund, %{"amount" => "1000"}, _}
   end
 
@@ -366,5 +393,110 @@ defmodule PhoenixKitBilling.Web.ProviderRefundDialogTest do
 
     assert html =~ "This refund id is already recorded on this invoice."
     assert length(refund_rows(invoice)) == 1
+  end
+
+  defp lost_refund(view, amount) do
+    view |> element("button[phx-click=open_refund_modal]") |> render_click()
+    params = %{"amount" => amount, "payment_method" => "stripe", "description" => "late cancel"}
+    render_change(view, "update_refund_form", params)
+    render_hook(view, "record_refund", %{})
+  end
+
+  test "a refund recorded while the page says nobody knows replaces that message", %{conn: conn} do
+    invoice = paid_invoice()
+    Req.Test.stub(__MODULE__, &Req.Test.transport_error(&1, :timeout))
+    {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+    lost_refund(view, "10.00")
+    assert has_element?(view, "#flash-error")
+
+    {:ok, _} =
+      Billing.record_refund(
+        Repo.get!(Invoice, invoice.uuid),
+        %{amount: "10.00", payment_method: "stripe", description: "from the dashboard"},
+        nil
+      )
+
+    assert render(view) =~ "The refund of 10.00 EUR is recorded."
+    refute has_element?(view, "#flash-error")
+    refute has_element?(view, "#invoice-refund-pending")
+  end
+
+  test "what the dialog asked about is dropped when the amount changes", %{conn: conn} do
+    invoice = paid_invoice()
+    {:ok, _} = Billing.refund_at_provider(invoice, %{amount: "10.00"})
+    {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+    lost_refund(view, "10.00")
+    assert has_element?(view, "#refund-held")
+
+    render_change(view, "update_refund_form", %{"amount" => "5.00"})
+    refute has_element?(view, "#refund-held")
+  end
+
+  test "a repeat that returns only one part of the refund says what remains", %{conn: conn} do
+    {:ok, invoice} =
+      Billing.create_invoice(fixture_user(), %{total: Decimal.new("15.00"), currency: "EUR"})
+
+    {:ok, invoice, _} = Billing.send_invoice(invoice, send_email: false)
+
+    for {amount, intent} <- [{"5.00", "pi_old"}, {"10.00", "pi_123"}] do
+      {:ok, _} =
+        Billing.record_payment(
+          Repo.get!(Invoice, invoice.uuid),
+          %{
+            amount: amount,
+            payment_method: "stripe",
+            provider_transaction_id: intent,
+            provider_data: %{"payment_intent_id" => intent}
+          },
+          nil
+        )
+    end
+
+    Req.Test.stub(__MODULE__, &Req.Test.transport_error(&1, :timeout))
+    {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+    lost_refund(view, "15.00")
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      Req.Test.json(conn, %{
+        "id" => "re_part",
+        "object" => "refund",
+        "amount" => 1000,
+        "currency" => "eur",
+        "status" => "succeeded",
+        "payment_intent" => "pi_123"
+      })
+    end)
+
+    assert render_hook(view, "record_refund", %{}) =~
+             "10.00 of 15.00 EUR refunded, 5.00 remain."
+  end
+
+  for event <- ["confirm_no_refund", "dismiss_unrecorded_refund"] do
+    test "#{event} is refused once the right to manage invoices is gone", %{conn: conn} do
+      invoice = paid_invoice()
+      Req.Test.stub(__MODULE__, &Req.Test.transport_error(&1, :timeout))
+      {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+      lost_refund(view, "10.00")
+      %{"key" => key} = Invoice.refund_pending(Repo.get!(Invoice, invoice.uuid))
+      age_pending(invoice)
+
+      # A refund made and not recorded is what the other button is for.
+      if unquote(event) == "dismiss_unrecorded_refund" do
+        current = Repo.get!(Invoice, invoice.uuid)
+        metadata = put_in(current.metadata, ["refund_pending", "state"], "not_recorded")
+        current |> Ecto.Changeset.change(metadata: metadata) |> Repo.update!()
+      end
+
+      revoked = fake_scope(roles: ["Employee"], permissions: ["billing"])
+
+      :sys.replace_state(view.pid, fn state ->
+        update_in(state.socket.assigns, &Map.put(&1, :phoenix_kit_current_scope, revoked))
+      end)
+
+      render_hook(view, unquote(event), %{"key" => key, "checked" => "true"})
+
+      assert has_element?(view, "#flash-error", "permission")
+      assert Invoice.refund_pending(Repo.get!(Invoice, invoice.uuid))
+    end
   end
 end

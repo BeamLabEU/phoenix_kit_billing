@@ -148,8 +148,13 @@ defmodule PhoenixKitBilling.RefundPendingTest do
     invoice = stored(invoice)
     at = DateTime.utc_now() |> DateTime.add(-seconds, :second) |> DateTime.to_iso8601()
 
+    metadata =
+      Map.update!(invoice.metadata, "refund_pending", fn pending ->
+        Map.merge(pending, %{"first_sent_at" => at, "last_sent_at" => at})
+      end)
+
     invoice
-    |> Ecto.Changeset.change(metadata: put_in(invoice.metadata, ["refund_pending", "at"], at))
+    |> Ecto.Changeset.change(metadata: metadata)
     |> Repo.update!()
   end
 
@@ -251,8 +256,12 @@ defmodule PhoenixKitBilling.RefundPendingTest do
       {invoice, key} = unresolved()
       stripe(made())
 
-      # A new key from the caller: the one already sent is what protects the money.
-      assert {:ok, [_]} = refund(invoice, %{amount: "10.00", idempotency_key: "another"})
+      # A caller's key that is not the one stored names another request.
+      assert {:error, :refund_unresolved} =
+               refund(invoice, %{amount: "10.00", idempotency_key: "another"})
+
+      refute_received {:stripe, _, _, _, _}
+      assert {:ok, [_]} = refund(invoice, %{amount: "10.00"})
 
       assert_received {:stripe, "POST", _, _, ^key}
       assert [%{amount: amount}] = refunds(invoice)
@@ -466,6 +475,10 @@ defmodule PhoenixKitBilling.RefundPendingTest do
     test "an admin who checked at the provider clears the mark they saw" do
       {invoice, key} = unresolved()
 
+      # Not while the request may still be running.
+      assert {:error, :refund_unresolved} = Billing.confirm_no_refund_made(invoice, key)
+      age(invoice, 600)
+
       assert {:error, :refund_unresolved} = Billing.confirm_no_refund_made(invoice, "older")
 
       assert {:ok, cleared, %{"key" => ^key}} = Billing.confirm_no_refund_made(invoice, key)
@@ -488,7 +501,11 @@ defmodule PhoenixKitBilling.RefundPendingTest do
       assert {:error, :refund_unresolved} = Billing.confirm_no_refund_made(invoice, key)
 
       age(invoice, 3600)
-      assert {:ok, _, %{"key" => ^key}} = Billing.confirm_no_refund_made(invoice, key)
+      stripe(lost())
+
+      capture_log(fn ->
+        assert {:ok, _, %{"key" => ^key}} = Billing.confirm_no_refund_made(invoice, key)
+      end)
     end
   end
 
@@ -527,17 +544,16 @@ defmodule PhoenixKitBilling.RefundPendingTest do
       {invoice, key} = not_recorded()
       stripe(made())
 
-      capture_log(fn ->
-        assert {:error, {:refunded_not_recorded, _, _}} = refund(invoice, %{amount: "10.00"})
-      end)
-
-      assert_received {:stripe, "POST", _, _, ^key}
+      # No more goes out than the invoice still holds as paid.
+      assert {:error, :exceeds_paid_amount} = refund(invoice, %{amount: "10.00"})
+      refute_received {:stripe, _, _, _, _}
 
       Repo.update_all(from(i in Invoice, where: i.uuid == ^invoice.uuid),
         set: [paid_amount: Decimal.new("30.00")]
       )
 
       assert {:ok, [_]} = refund(invoice, %{amount: "10.00"})
+      assert_received {:stripe, "POST", _, _, ^key}
       assert [_one] = refunds(invoice)
       assert pending(invoice) == nil
     end

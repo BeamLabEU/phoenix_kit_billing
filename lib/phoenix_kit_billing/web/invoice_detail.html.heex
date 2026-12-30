@@ -221,6 +221,15 @@
           >
             {gettext("Refunding the same amount again repeats this request without paying twice.")}
           </p>
+          <p
+            :if={PhoenixKitBilling.ProviderRefunds.in_flight?(pending)}
+            id="invoice-refund-wait"
+            class="text-sm"
+          >
+            {gettext("Reload the page after %{time} to say that it did not go through.",
+              time: shown_time(PhoenixKitBilling.ProviderRefunds.in_flight_until(pending))
+            )}
+          </p>
           <form
             :if={
               pending["state"] != "not_recorded" and
@@ -228,7 +237,7 @@
             }
             id="invoice-confirm-no-refund"
             phx-submit="confirm_no_refund"
-            class="mt-2 flex flex-wrap items-center gap-3"
+            class="mt-2 flex flex-wrap items-center gap-3 rounded-box bg-base-100 text-base-content p-3"
           >
             <input type="hidden" name="key" value={pending["key"]} />
             <.checkbox
@@ -247,7 +256,7 @@
             :if={pending["state"] == "not_recorded" and @can_manage_invoices}
             id="invoice-dismiss-unrecorded-refund"
             phx-submit="dismiss_unrecorded_refund"
-            class="mt-2 flex flex-wrap items-center gap-3"
+            class="mt-2 flex flex-wrap items-center gap-3 rounded-box bg-base-100 text-base-content p-3"
           >
             <input type="hidden" name="key" value={pending["key"]} />
             <.checkbox
@@ -1104,7 +1113,11 @@
 
         <%!-- Read once per render: the "Max:" and the provider note both use it. --%>
         <% refundable = provider_refundable(@invoice, @selected_refund_payment_method) %>
-        <form phx-change="update_refund_form" phx-submit="record_refund">
+        <form
+          id="invoice-refund-form"
+          phx-change="update_refund_form"
+          phx-submit="record_refund"
+        >
           <div class="fieldset mt-4">
             <label class="label">
               <span class="fieldset-legend">{gettext("Refund Amount")} ({@invoice.currency})</span>
@@ -1202,6 +1215,32 @@
                 {gettext("The refund is only recorded here: return the money yourself.")}
               </p>
             <% end %>
+          </div>
+
+          <%!-- Nothing was sent: a refund like this is on the invoice already. --%>
+          <div :if={@refund_held && not @refund_record_only} id="refund-held" class="mt-4">
+            <p class="text-sm mb-2">
+              <%= if @refund_held.kind == :recorded do %>
+                {gettext("A refund of %{amount} %{currency} was recorded at %{time}.",
+                  amount: Decimal.to_string(@refund_held.amount, :normal),
+                  currency: @invoice.currency,
+                  time: shown_time(@refund_held.at)
+                )}
+              <% else %>
+                {gettext("Another refund was recorded on this invoice after the request was sent.")}
+              <% end %>
+            </p>
+            <.checkbox
+              id="refund-confirmed"
+              name="refund_confirmed"
+              unchecked_value={nil}
+              required
+              label={
+                if @refund_held.kind == :recorded,
+                  do: gettext("This is one more refund"),
+                  else: gettext("Send it again anyway")
+              }
+            />
           </div>
 
           <div class="modal-action">

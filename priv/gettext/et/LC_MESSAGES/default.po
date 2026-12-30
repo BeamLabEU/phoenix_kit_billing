@@ -5979,10 +5979,6 @@ msgid "The provider made it, but it could not be recorded on the invoice."
 msgstr "Teenusepakkuja tegi selle, kuid seda ei õnnestunud arvele kanda."
 
 #, elixir-autogen, elixir-format
-msgid "The request was sent and no answer has been noted."
-msgstr "Päring saadeti, vastust pole kirja pandud."
-
-#, elixir-autogen, elixir-format
 msgid "The provider did not say whether the refund was made."
 msgstr "Teenusepakkuja ei teatanud, kas tagasimakse tehti."
 
@@ -6425,3 +6421,59 @@ msgstr "EveryPay töötluskonto valuuta, nagu kaupmehe portaal seda näitab. Kui
 #, elixir-autogen, elixir-format
 msgid "Unknown"
 msgstr "Teadmata"
+
+#, elixir-autogen, elixir-format
+msgid "%{done} of %{requested} %{currency} refunded, %{left} remain."
+msgstr "Tagastatud %{done} %{currency} summast %{requested}, veel tagastada %{left}."
+
+#, elixir-autogen, elixir-format
+msgid "The request was sent at %{time} and no answer has been noted."
+msgstr "Päring saadeti %{time} ja vastust pole märgitud."
+
+#, elixir-autogen, elixir-format
+msgid "The refund of %{amount} %{currency} is recorded."
+msgstr "Tagasimakse %{amount} %{currency} on kirjendatud."
+
+#, elixir-autogen, elixir-format
+msgid "A refund of %{amount} %{currency} was recorded at %{time}."
+msgstr "Tagasimakse %{amount} %{currency} kirjendati %{time}."
+
+#, elixir-autogen, elixir-format
+msgid "Another refund was recorded on this invoice after the request was sent."
+msgstr "Pärast päringu saatmist kirjendati arvele veel üks tagasimakse."
+
+#, elixir-autogen, elixir-format
+msgid "This is one more refund"
+msgstr "See on veel üks tagasimakse"
+
+#, elixir-autogen, elixir-format
+msgid "Send it again anyway"
+msgstr "Saada ikkagi uuesti"
+
+#, elixir-autogen, elixir-format
+msgid "A refund of %{amount} is already recorded on this invoice. Nothing was sent: confirm that this is one more refund."
+msgstr "Tagasimakse %{amount} on sellel arvel juba kirjendatud. Midagi ei saadetud: kinnitage, et see on veel üks tagasimakse."
+
+#, elixir-autogen, elixir-format
+msgid "Another refund was recorded after this request was sent. Nothing was sent: confirm before sending it again."
+msgstr "Pärast selle päringu saatmist kirjendati veel üks tagasimakse. Midagi ei saadetud: kinnitage enne uuesti saatmist."
+
+#, elixir-autogen, elixir-format
+msgid "This idempotency key belongs to a refund of another amount."
+msgstr "See idempotentsusvõti kuulub teise summaga tagasimaksele."
+
+#, elixir-autogen, elixir-format
+msgid "The refund under this key failed at the payment provider: use a new key."
+msgstr "Selle võtmega tagasimakse ebaõnnestus makseteenuse pakkuja juures: kasutage uut võtit."
+
+#, elixir-autogen, elixir-format
+msgid "The payment provider shows a refund that is not recorded here: record it on the invoice."
+msgstr "Makseteenuse pakkuja juures on tagasimakse, mida siin pole kirjendatud: kirjendage see arvele."
+
+#, elixir-autogen, elixir-format
+msgid "%{amount} remain to be refunded."
+msgstr "Veel tagastada: %{amount}."
+
+#, elixir-autogen, elixir-format
+msgid "Reload the page after %{time} to say that it did not go through."
+msgstr "Et märkida, et see ei läinud läbi, laadige leht uuesti pärast %{time}."

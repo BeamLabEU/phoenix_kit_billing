@@ -421,7 +421,7 @@ defmodule PhoenixKitBilling.Providers do
   """
   @spec expire_checkout_session(atom() | String.t(), String.t()) :: :ok | {:error, term()}
   def expire_checkout_session(provider, session_id) when is_binary(session_id) do
-    if never_closes?(provider) do
+    if never_closes?(provider, session_id) do
       {:error, :not_supported}
     else
       with {:ok, module} <- get_available_provider(provider),
@@ -429,14 +429,17 @@ defmodule PhoenixKitBilling.Providers do
     end
   end
 
-  # A known provider without the optional callback: there is nothing to ask it.
-  defp never_closes?(provider) do
+  # A known provider without the optional callback, or a session of one that nothing
+  # closes: there is nothing to ask it.
+  defp never_closes?(provider, session_id) do
     provider_exists?(provider) and
-      not function_exported?(
-        Code.ensure_loaded!(get_provider(provider)),
-        :expire_checkout_session,
-        1
-      )
+      not closable?(Code.ensure_loaded!(get_provider(provider)), session_id)
+  end
+
+  defp closable?(module, session_id) do
+    function_exported?(module, :expire_checkout_session, 1) and
+      (not function_exported?(module, :closable_checkout_session?, 1) or
+         module.closable_checkout_session?(session_id))
   end
 
   @doc """

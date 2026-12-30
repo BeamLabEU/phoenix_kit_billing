@@ -109,13 +109,22 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
 
   def expire_checkout_session(_session_id), do: {:error, :not_supported}
 
+  # An order recorded before billing kept the link's id: nothing closes it, whatever
+  # the settings say.
+  @impl true
+  def closable_checkout_session?(session_id), do: String.starts_with?(session_id, "plink_")
+
   defp read_link(path, cancel_error) do
-    case request(:get, path, nil) do
+    case raw_request(:get, path, nil) do
       {:ok, %{"status" => status}} when status in ["paid", "partially_paid"] ->
         {:error, :checkout_completed}
 
       {:ok, %{"status" => status}} when status in ["expired", "cancelled"] ->
         :ok
+
+      # Another account's keys, or no such link: that says nothing about a payment.
+      {:error, {:api_error, 400, _error, "The id provided does not exist"}} ->
+        {:error, :checkout_not_found}
 
       _open_or_unread ->
         {:error, cancel_error}

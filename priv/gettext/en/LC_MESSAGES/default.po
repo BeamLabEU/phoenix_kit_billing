@@ -5978,10 +5978,6 @@ msgid "The provider made it, but it could not be recorded on the invoice."
 msgstr "The provider made it, but it could not be recorded on the invoice."
 
 #, elixir-autogen, elixir-format
-msgid "The request was sent and no answer has been noted."
-msgstr "The request was sent and no answer has been noted."
-
-#, elixir-autogen, elixir-format
 msgid "The provider did not say whether the refund was made."
 msgstr "The provider did not say whether the refund was made."
 
@@ -6424,3 +6420,59 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Unknown"
 msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "%{done} of %{requested} %{currency} refunded, %{left} remain."
+msgstr "%{done} of %{requested} %{currency} refunded, %{left} remain."
+
+#, elixir-autogen, elixir-format
+msgid "The request was sent at %{time} and no answer has been noted."
+msgstr "The request was sent at %{time} and no answer has been noted."
+
+#, elixir-autogen, elixir-format
+msgid "The refund of %{amount} %{currency} is recorded."
+msgstr "The refund of %{amount} %{currency} is recorded."
+
+#, elixir-autogen, elixir-format
+msgid "A refund of %{amount} %{currency} was recorded at %{time}."
+msgstr "A refund of %{amount} %{currency} was recorded at %{time}."
+
+#, elixir-autogen, elixir-format
+msgid "Another refund was recorded on this invoice after the request was sent."
+msgstr "Another refund was recorded on this invoice after the request was sent."
+
+#, elixir-autogen, elixir-format
+msgid "This is one more refund"
+msgstr "This is one more refund"
+
+#, elixir-autogen, elixir-format
+msgid "Send it again anyway"
+msgstr "Send it again anyway"
+
+#, elixir-autogen, elixir-format
+msgid "A refund of %{amount} is already recorded on this invoice. Nothing was sent: confirm that this is one more refund."
+msgstr "A refund of %{amount} is already recorded on this invoice. Nothing was sent: confirm that this is one more refund."
+
+#, elixir-autogen, elixir-format
+msgid "Another refund was recorded after this request was sent. Nothing was sent: confirm before sending it again."
+msgstr "Another refund was recorded after this request was sent. Nothing was sent: confirm before sending it again."
+
+#, elixir-autogen, elixir-format
+msgid "This idempotency key belongs to a refund of another amount."
+msgstr "This idempotency key belongs to a refund of another amount."
+
+#, elixir-autogen, elixir-format
+msgid "The refund under this key failed at the payment provider: use a new key."
+msgstr "The refund under this key failed at the payment provider: use a new key."
+
+#, elixir-autogen, elixir-format
+msgid "The payment provider shows a refund that is not recorded here: record it on the invoice."
+msgstr "The payment provider shows a refund that is not recorded here: record it on the invoice."
+
+#, elixir-autogen, elixir-format
+msgid "%{amount} remain to be refunded."
+msgstr "%{amount} remain to be refunded."
+
+#, elixir-autogen, elixir-format
+msgid "Reload the page after %{time} to say that it did not go through."
+msgstr "Reload the page after %{time} to say that it did not go through."

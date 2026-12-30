@@ -148,49 +148,50 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
       end)
 
     case step do
-      fun when is_function(fun, 1) ->
-        fun.(conn)
+      fun when is_function(fun, 1) -> fun.(conn)
+      :unsent -> Req.Test.transport_error(conn, :timeout)
+      step -> answer_request(conn, bank, method, {key, amount, pay}, step)
+    end
+  end
 
-      :unsent ->
+  # The provider makes the refund (or finds the one made under this key) and
+  # answers, loses the answer, or refuses a receipt it has seen.
+  defp answer_request(conn, bank, method, {key, amount, pay}, step) do
+    {old, new} =
+      Agent.get_and_update(bank, fn s ->
+        case key && Enum.find(s.made, &(&1.key == key)) do
+          nil ->
+            r = %{id: "re_#{s.seq + 1}_#{pay}", key: key, amount: amount, pay: pay}
+            {{nil, r}, %{s | made: s.made ++ [r], seq: s.seq + 1}}
+
+          old ->
+            {{old, nil}, s}
+        end
+      end)
+
+    cond do
+      step == :lost ->
         Req.Test.transport_error(conn, :timeout)
 
-      step ->
-        {old, new} =
-          Agent.get_and_update(bank, fn s ->
-            case key && Enum.find(s.made, &(&1.key == key)) do
-              nil ->
-                r = %{id: "re_#{s.seq + 1}_#{pay}", key: key, amount: amount, pay: pay}
-                {{nil, r}, %{s | made: s.made ++ [r], seq: s.seq + 1}}
+      method == "razorpay" and old != nil ->
+        conn
+        |> Plug.Conn.put_status(400)
+        |> Req.Test.json(%{
+          "error" => %{
+            "code" => "BAD_REQUEST_ERROR",
+            "description" => "Duplicate receipt found for this refund request."
+          }
+        })
 
-              old ->
-                {{old, nil}, s}
-            end
-          end)
+      true ->
+        r = old || new
 
-        cond do
-          step == :lost ->
-            Req.Test.transport_error(conn, :timeout)
+        conn =
+          if old && method == "stripe",
+            do: Plug.Conn.put_resp_header(conn, "idempotent-replayed", "true"),
+            else: conn
 
-          method == "razorpay" and old != nil ->
-            conn
-            |> Plug.Conn.put_status(400)
-            |> Req.Test.json(%{
-              "error" => %{
-                "code" => "BAD_REQUEST_ERROR",
-                "description" => "Duplicate receipt found for this refund request."
-              }
-            })
-
-          true ->
-            r = old || new
-
-            conn =
-              if old && method == "stripe",
-                do: Plug.Conn.put_resp_header(conn, "idempotent-replayed", "true"),
-                else: conn
-
-            Req.Test.json(conn, answer(method, r, pay, total(bank)))
-        end
+        Req.Test.json(conn, answer(method, r, pay, total(bank)))
     end
   end
 
@@ -790,7 +791,7 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
         age(invoice, 600)
         unless readable, do: total_unreadable()
 
-        assert {:ok, _} = Billing.confirm_no_refund_made(stored(invoice), mark(invoice)["key"])
+        assert {:ok, _, _} = Billing.confirm_no_refund_made(stored(invoice), mark(invoice)["key"])
         assert mark(invoice) == nil
       end
     end
@@ -803,7 +804,7 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
       invoice = paid()
       lose(invoice, %{amount: "30.00", idempotency_key: "job-1"})
       stored(invoice) |> put_state("not_recorded")
-      {:ok, _} = Billing.dismiss_unrecorded_refund(stored(invoice), mark(invoice)["key"])
+      {:ok, _, _} = Billing.dismiss_unrecorded_refund(stored(invoice), mark(invoice)["key"])
       %{invoice: invoice}
     end
 
@@ -890,5 +891,62 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
       Settings.update_setting("billing_razorpay_enabled", on)
       assert Providers.expire_checkout_session(:razorpay, "order_1") == {:error, :not_supported}
     end
+  end
+
+  test "the mark leaves the rest of the invoice's metadata alone" do
+    invoice = paid()
+    kept = %{"note" => "x", "checkout" => %{"provider_session_id" => "cs_1"}}
+
+    invoice
+    |> Ecto.Changeset.change(metadata: Map.merge(invoice.metadata, kept))
+    |> Repo.update!()
+
+    lose(invoice, %{amount: "30.00"}, :unsent)
+
+    assert Map.take(stored(invoice).metadata, ["note", "checkout"]) == kept
+  end
+
+  test "a further payment is not marked over a refund another request left unresolved" do
+    invoice = paid("stripe", [{"50.00", "pi_old"}, {"50.00", "pi_123"}])
+    test_pid = self()
+
+    old =
+      Repo.get_by!(Transaction, invoice_uuid: invoice.uuid, provider_transaction_id: "pi_old")
+
+    # While the first payment's refund is being answered, the invoice gets a mark
+    # that is not this request's.
+    Req.Test.stub(__MODULE__, fn conn ->
+      current = stored(invoice)
+
+      # Another request's: of the other payment, so this refund does not settle it.
+      foreign =
+        Map.merge(current.metadata["refund_pending"], %{
+          "key" => "theirs",
+          "payment_uuid" => old.uuid,
+          "amount" => "1.00"
+        })
+
+      send(test_pid, {:sent, foreign})
+
+      current
+      |> Ecto.Changeset.change(metadata: Map.put(current.metadata, "refund_pending", foreign))
+      |> Repo.update!()
+
+      Req.Test.json(conn, %{
+        "id" => "re_first",
+        "object" => "refund",
+        "amount" => 5000,
+        "currency" => "eur",
+        "status" => "succeeded",
+        "payment_intent" => "pi_123"
+      })
+    end)
+
+    assert {:error, {:partially_refunded, [_], :refund_unresolved}} =
+             refund(invoice, %{amount: "80.00"})
+
+    assert_received {:sent, foreign}
+    assert mark(invoice) == foreign
+    refute_received {:sent, _}
   end
 end

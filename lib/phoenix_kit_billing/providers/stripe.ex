@@ -519,10 +519,13 @@ defmodule PhoenixKitBilling.Providers.Stripe do
   end
 
   # Stripe made the refund; only its amount cannot be read.
-  defp from_refund_units(amount_cents, currency) do
+  defp from_refund_units(amount_cents, currency) when is_integer(amount_cents) do
     with {:error, reason} <- MinorUnits.from_minor_units(amount_cents, currency),
          do: {:error, {:outcome_unknown, reason}}
   end
+
+  defp from_refund_units(_amount, _currency),
+    do: {:error, {:outcome_unknown, :unexpected_response}}
 
   # The statuses that say no refund was made. Anything else (a server error, a key
   # still in use, no answer) leaves that open, and so does a key already used with
