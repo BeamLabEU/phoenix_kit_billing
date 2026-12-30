@@ -112,6 +112,16 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
   end
 
   describe "the admin invoice page" do
+    test "says when a checkout could not be asked about in time", %{conn: conn, user: user} do
+      invoice = sent_invoice!(user)
+      {:ok, _} = Billing.put_payment_uncertain(invoice, "stripe", :checkout_unanswered)
+
+      {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+
+      assert view |> element("#invoice-payment-uncertain") |> render() =~
+               "could not be asked in time"
+    end
+
     test "lists a held payment, hides the pay buttons, and marks it dealt with",
          %{conn: conn, user: user} do
       invoice = user |> sent_invoice!() |> hold!()

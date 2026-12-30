@@ -87,7 +87,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   The invoice's open hosted checkout takes money too, so it is closed before a charge
   (`PhoenixKitBilling.CheckoutClosing`), outside the two transactions. When the
   provider cannot say whether it closed, nothing is charged this time and the result
-  is `{:ok, :checkout_open}`; the session's `expires_at` bounds that. When the
+  is `{:ok, :checkout_open}`, for up to three days past the session's expiry; then the
+  invoice is flagged for an admin (reason `:checkout_unanswered`). When the
   customer has paid through it already, the invoice is flagged
   `metadata["payment_uncertain"]` (reason `:checkout_completed`, on Stripe too) and
   waits for the webhook or an admin, like a charge that may have gone through.

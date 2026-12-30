@@ -268,7 +268,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
         wait_for_review(subscription)
 
       # The open checkout could not be closed: nothing was charged, so no attempt is
-      # counted. Asked again tomorrow, when the session has expired at the latest.
+      # counted. Asked again tomorrow (`CheckoutClosing.before_charge/1` bounds it).
       {:ok, :checkout_open} ->
         schedule_next_retry(subscription)
         {:ok, :checkout_open}

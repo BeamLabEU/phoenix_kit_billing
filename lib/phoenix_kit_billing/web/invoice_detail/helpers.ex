@@ -252,10 +252,15 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
   nil.
   """
   def unclosed_checkout_provider(invoice) do
-    case PhoenixKitBilling.open_checkout(invoice.metadata || %{}) do
-      %{"close_failed_at" => _, "provider" => provider} -> provider
-      _ -> nil
-    end
+    invoice.metadata
+    |> PhoenixKitBilling.CheckoutClosing.unclosed()
+    |> Enum.find_value(fn record ->
+      # One past its expiry takes no more money.
+      case PhoenixKitBilling.open_checkout(%{"checkout" => record}) do
+        %{"close_failed_at" => _, "provider" => provider} -> provider
+        _ -> nil
+      end
+    end)
   end
 
   @doc """
