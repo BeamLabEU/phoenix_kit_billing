@@ -6,9 +6,11 @@ defmodule PhoenixKitBilling.StripeRefundRaceTest do
   import Ecto.Query
 
   alias Ecto.Adapters.SQL.Sandbox
+  alias PhoenixKit.Settings
   alias PhoenixKit.Users.Auth.User
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.{Invoice, Transaction, WebhookEvent, WebhookProcessor}
+  alias PhoenixKitBilling.Test.LockWait
   alias PhoenixKitBilling.Test.Repo
 
   setup do
@@ -76,6 +78,62 @@ defmodule PhoenixKitBilling.StripeRefundRaceTest do
     assert Decimal.equal?(Repo.get!(Invoice, invoice.uuid).paid_amount, Decimal.new("20.00"))
     assert is_nil(second_result)
     assert {:ok, :already_refunded} = Task.await(second, 5_000)
+  end
+
+  test "the mark is decided on a locked row: another request's mark is seen, not written over",
+       %{invoice: invoice} do
+    Settings.update_setting("billing_stripe_enabled", "true")
+    Settings.update_setting("billing_stripe_secret_key", "sk_test_123")
+    Application.put_env(:phoenix_kit_billing, :stripe_req_options, plug: {Req.Test, __MODULE__})
+
+    on_exit(fn ->
+      Application.delete_env(:phoenix_kit_billing, :stripe_req_options)
+      Settings.update_setting("billing_stripe_enabled", "false")
+      Settings.update_setting("billing_stripe_secret_key", "")
+    end)
+
+    parent = self()
+    foreign = %{"key" => "theirs", "amount" => "10.00", "requested" => "10.00"}
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      send(parent, :asked_stripe)
+      Req.Test.transport_error(conn, :timeout)
+    end)
+
+    # The other request, on its own connection: the row locked, its mark written
+    # and not yet committed.
+    other =
+      Task.async(fn ->
+        Repo.transaction(fn ->
+          locked =
+            Repo.one!(from(i in Invoice, where: i.uuid == ^invoice.uuid, lock: "FOR UPDATE"))
+
+          metadata = Map.put(locked.metadata || %{}, "refund_pending", foreign)
+          locked |> Ecto.Changeset.change(metadata: metadata) |> Repo.update!()
+          send(parent, :marked)
+
+          receive do
+            :commit -> :ok
+          after
+            5_000 -> raise "the mark was not released"
+          end
+        end)
+      end)
+
+    assert_receive :marked, 5_000
+
+    ours =
+      Task.async(fn ->
+        Billing.refund_at_provider(Repo.get!(Invoice, invoice.uuid), %{amount: "5.00"})
+      end)
+
+    LockWait.wait_until_a_backend_waits_on_a_lock()
+    send(other.pid, :commit)
+    Task.await(other, 5_000)
+
+    assert Task.await(ours, 10_000) == {:error, :refund_unresolved}
+    refute_received :asked_stripe
+    assert Invoice.refund_pending(Repo.get!(Invoice, invoice.uuid)) == foreign
   end
 
   def hold_refund_read(_event, _measurements, metadata, parent) do
