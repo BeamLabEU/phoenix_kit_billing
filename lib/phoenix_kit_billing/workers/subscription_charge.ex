@@ -187,12 +187,22 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   `:declined` returns, or `{:error, {:charged_not_recorded, reason}}` when
   the money was taken and the ledger refused it. **That last one must not be retried:**
   an operator has to reconcile it, and has been told to.
+
+  `{:error, :in_transaction}` inside the caller's own transaction: the period's
+  invoice and the mark of a charge under way have to be committed before the provider
+  is asked, or a rollback would lose both and the period would be charged again.
   """
   @spec run(Subscription.t(), opts()) :: term()
   def run(%Subscription{} = subscription, opts) do
     due? = Keyword.fetch!(opts, :due?)
     declined = Keyword.fetch!(opts, :declined)
 
+    if RepoHelper.repo().in_transaction?(),
+      do: {:error, :in_transaction},
+      else: claim_and_charge(subscription, due?, declined, opts)
+  end
+
+  defp claim_and_charge(subscription, due?, declined, opts) do
     result =
       under_lock(subscription, fn locked ->
         if due?.(locked), do: locked |> period_invoice() |> claim(locked), else: :skipped
@@ -602,7 +612,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
   Returns `{:ok, subscription}` or `{:error, reason}`. Like `run/2`, that can be
   `{:error, {:charged_not_recorded, reason}}`: the subscription is left past due, with
-  no retry, for an operator.
+  no retry, for an operator. And `{:error, :in_transaction}`, with nothing done.
   """
   @spec first_charge(Subscription.t()) :: {:ok, Subscription.t()} | {:error, term()}
   def first_charge(%Subscription{current_period_end: period_end} = subscription) do
@@ -616,6 +626,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     case result do
       {:ok, %Subscription{}} = paid ->
         paid
+
+      {:error, :in_transaction} = refused ->
+        refused
 
       # Another run has it: whatever that does stands.
       {:ok, waiting} when waiting in [:skipped, :charge_in_progress] ->
