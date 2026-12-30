@@ -325,7 +325,96 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
     notes = Keyword.get(opts, :notes, %{})
 
     with {:ok, body} <- build_refund_body(amount, opts, notes) do
-      request(:post, "/v1/payments/#{payment_id}/refund", body)
+      post_refund(payment_id, body, refund_key(opts))
+    end
+  end
+
+  # The caller's idempotency key, as Razorpay takes it: a header where it honours one,
+  # and everywhere the refund's `receipt`, which it takes once per payment. Hashed: the
+  # key holds characters the header does not allow. Every other field of the body is the
+  # same for a retry, as a key sent with a different body is refused.
+  defp refund_key(opts) do
+    case Keyword.get(opts, :idempotency_key) do
+      nil -> nil
+      key -> :sha256 |> :crypto.hash(key) |> Base.encode16(case: :lower)
+    end
+  end
+
+  # An answer that does not say whether the refund was made is `{:outcome_unknown, _}`;
+  # any other error means no money moved.
+  defp post_refund(payment_id, body, hash) do
+    path = "/v1/payments/#{payment_id}/refund"
+
+    {body, headers} =
+      if hash,
+        do: {Map.put(body, :receipt, receipt(hash)), [{"X-Refund-Idempotency", hash}]},
+        else: {body, []}
+
+    case raw_request(:post, path, body, headers) do
+      {:ok, %{"id" => _} = refund} ->
+        {:ok, refund}
+
+      {:error, {:api_error, 400, _error, message}} ->
+        read_refund_back(payment_id, hash, message)
+
+      {:error, {:api_error, status, _error, message}} when status in [401, 403, 404, 429] ->
+        {:error, message}
+
+      {:error, :not_configured} = not_sent ->
+        not_sent
+
+      {:error, {:api_error, _status, _error, message}} ->
+        {:error, {:outcome_unknown, message}}
+
+      {:error, reason} ->
+        {:error, {:outcome_unknown, reason}}
+
+      {:ok, _not_a_refund} ->
+        {:error, {:outcome_unknown, :invalid_response}}
+    end
+  end
+
+  defp receipt(hash), do: binary_part(hash, 0, 40)
+
+  # A 400 is also what a retry of a refund already made gets, without the refund in it:
+  # it is read back by our receipt. A refusal only when the payment's refunds are there,
+  # ours is not among them, and Razorpay does not say the receipt is taken.
+  defp read_refund_back(_payment_id, nil, message), do: {:error, message}
+
+  defp read_refund_back(payment_id, hash, message) do
+    receipt = receipt(hash)
+
+    case list_refunds(payment_id, 0, []) do
+      {:ok, [_ | _] = refunds} ->
+        cond do
+          refund = Enum.find(refunds, &(&1["receipt"] == receipt)) -> {:ok, refund}
+          message =~ "receipt" -> {:error, {:outcome_unknown, message}}
+          true -> {:error, message}
+        end
+
+      _empty_or_unread ->
+        {:error, {:outcome_unknown, message}}
+    end
+  end
+
+  @refunds_page 100
+
+  defp list_refunds(payment_id, skip, read) do
+    path = "/v1/payments/#{payment_id}/refunds?count=#{@refunds_page}&skip=#{skip}"
+
+    case raw_request(:get, path, nil) do
+      {:ok, %{"items" => items}} when is_list(items) ->
+        read = read ++ items
+
+        if length(items) < @refunds_page,
+          do: {:ok, read},
+          else: list_refunds(payment_id, skip + @refunds_page, read)
+
+      {:ok, _other} ->
+        {:error, :invalid_response}
+
+      error ->
+        error
     end
   end
 
@@ -486,9 +575,9 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
   defp flatten_error({:error, {:api_error, _status, _error, message}}), do: {:error, message}
   defp flatten_error(result), do: result
 
-  defp raw_request(method, path, body) do
+  defp raw_request(method, path, body, extra_headers \\ []) do
     with {:ok, credentials} <- get_credentials() do
-      execute_request(method, path, body, credentials)
+      execute_request(method, path, body, credentials, extra_headers)
     end
   end
 
@@ -503,13 +592,14 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
     end
   end
 
-  defp execute_request(method, path, body, {key_id, key_secret}) do
+  defp execute_request(method, path, body, {key_id, key_secret}, extra_headers) do
     url = "#{@base_url}#{path}"
     auth = Base.encode64("#{key_id}:#{key_secret}")
 
     headers = [
       {"Authorization", "Basic #{auth}"},
       {"Content-Type", "application/json"}
+      | extra_headers
     ]
 
     # Same test transport seam as Stripe and PayPal; unset in production.
@@ -522,8 +612,11 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
     |> handle_response()
   end
 
+  # A read is not retried here: the caller takes "could not be read" as unknown.
+  defp build_request_opts(:get, headers, _body), do: [headers: headers, retry: false]
   defp build_request_opts(_method, headers, body), do: [headers: headers, json: body]
 
+  defp do_http_request(:get, url, opts), do: Req.get(url, opts)
   defp do_http_request(:post, url, opts), do: Req.post(url, opts)
 
   defp handle_response({:ok, %{status: status, body: body}}) when status in 200..299 do

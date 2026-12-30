@@ -133,6 +133,7 @@ defmodule PhoenixKitBilling.Errors do
           | {:first_charge_retrying, term()}
           | {:payment_uncertain, term()}
           | {:not_charged, term()}
+          | {:outcome_unknown, term()}
           | {:charge_not_attempted, term()}
           | :currency_not_supported
           | :payment_uncertain
@@ -321,6 +322,12 @@ defmodule PhoenixKitBilling.Errors do
 
   def message(:receipt_not_sendable),
     do: gettext("This receipt cannot be sent in its current state.")
+
+  def message({:outcome_unknown, _detail}),
+    do:
+      gettext(
+        "The payment provider did not say whether the refund was made. Check there before refunding again."
+      )
 
   def message(:request_failed), do: gettext("The request to the payment provider failed.")
 

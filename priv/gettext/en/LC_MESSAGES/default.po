@@ -5952,6 +5952,10 @@ msgstr "Voided, it is out of the way of a new invoice, and the same money may be
 msgid "I checked the payment at the provider: void the invoice anyway"
 msgstr "I checked the payment at the provider: void the invoice anyway"
 
+#, elixir-autogen, elixir-format
+msgid "The payment provider did not say whether the refund was made. Check there before refunding again."
+msgstr "The payment provider did not say whether the refund was made. Check there before refunding again."
+
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:465
 #, elixir-autogen, elixir-format
 msgid "Clear"

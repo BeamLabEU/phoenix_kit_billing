@@ -323,7 +323,11 @@ it) with an idempotency key, then books the refund under its own id with
 the webhook's running total already booked is not booked again, and vice versa; a
 refund Stripe answers a retried key with (`Idempotent-Replayed`) is booked up to the
 charge's running total (`refunded_total/1`), since the webhook may have booked it
-between the attempts. PayPal gets the key as `PayPal-Request-Id`; EveryPay takes none.
+between the attempts. PayPal gets the key as `PayPal-Request-Id`; EveryPay takes none. Razorpay gets its
+SHA-256 as `X-Refund-Idempotency` and, the first 40 characters, as the refund's
+`receipt`; a 400 there reads the payment's refunds back for that receipt before it
+counts as a refusal. An answer that does not say whether the refund was made is
+`{:error, {:outcome_unknown, _}}`.
 The admin refund dialog takes this path for a provider method with a payment on
 the invoice, unless "Already refunded at the provider — only record it" is ticked.
 A refund that names no payment (recorded by hand) counts once, through

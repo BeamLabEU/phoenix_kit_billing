@@ -5967,6 +5967,10 @@ msgstr "После аннулирования он не помешает нов�
 msgid "I checked the payment at the provider: void the invoice anyway"
 msgstr "Я проверил платёж у провайдера: всё равно аннулировать счёт"
 
+#, elixir-autogen, elixir-format
+msgid "The payment provider did not say whether the refund was made. Check there before refunding again."
+msgstr "Платёжный провайдер не сообщил, сделан ли возврат. Проверьте у провайдера, прежде чем возвращать снова."
+
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:465
 #, elixir-autogen, elixir-format
 msgid "Clear"

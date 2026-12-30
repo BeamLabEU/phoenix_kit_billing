@@ -31,8 +31,9 @@ defmodule PhoenixKitBilling.ProviderRefunds do
   ## Idempotency
 
   - Every provider call carries an idempotency key (Stripe's `Idempotency-Key`,
-    PayPal's `PayPal-Request-Id`; EveryPay's API takes none, so a retry there after
-    a lost answer is a second refund, which its report then books):
+    PayPal's `PayPal-Request-Id`, Razorpay's `X-Refund-Idempotency` and the refund's
+    `receipt`; EveryPay's API takes none, so a retry there after a lost answer is a
+    second refund, which its report then books):
     `:idempotency_key` with the payment's uuid appended, or by default one made of
     the payment, the refunds already recorded against it and the amount. A retry
     made before the first is in the ledger - two concurrent clicks, a crash

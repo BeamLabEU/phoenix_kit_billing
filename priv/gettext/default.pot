@@ -5811,6 +5811,10 @@ msgstr ""
 msgid "I checked the payment at the provider: void the invoice anyway"
 msgstr ""
 
+#, elixir-autogen, elixir-format
+msgid "The payment provider did not say whether the refund was made. Check there before refunding again."
+msgstr ""
+
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:465
 #, elixir-autogen, elixir-format
 msgid "Clear"
