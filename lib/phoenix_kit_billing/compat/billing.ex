@@ -78,7 +78,7 @@ defmodule PhoenixKit.Modules.Billing do
   defdelegate get_order_by_uuid(uuid, opts \\ []), to: PhoenixKitBilling
   defdelegate change_order(order, attrs \\ %{}), to: PhoenixKitBilling
   defdelegate create_order(user_or_uuid, attrs), to: PhoenixKitBilling
-  defdelegate update_order(order, attrs), to: PhoenixKitBilling
+  defdelegate update_order(order, attrs, opts \\ []), to: PhoenixKitBilling
   defdelegate delete_order(order), to: PhoenixKitBilling
   defdelegate confirm_order(order), to: PhoenixKitBilling
   defdelegate cancel_order(order, reason \\ nil, opts \\ []), to: PhoenixKitBilling

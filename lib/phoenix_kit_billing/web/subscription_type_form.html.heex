@@ -87,7 +87,9 @@
                   <.select
                     field={@form[:currency]}
                     label={gettext("Currency")}
-                    options={[{"EUR", "EUR"}, {"USD", "USD"}, {"GBP", "GBP"}, {"INR", "INR"}]}
+                    options={@currency_options}
+                    prompt={CurrencySelect.prompt(@currency_options, @form[:currency].value)}
+                    required={CurrencySelect.unlisted?(@currency_options, @form[:currency].value)}
                   />
                 </div>
 

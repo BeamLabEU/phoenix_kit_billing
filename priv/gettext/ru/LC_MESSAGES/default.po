@@ -2630,6 +2630,9 @@ msgstr "Выберите новый тип подписки"
 msgid "Select User *"
 msgstr "Выберите пользователя *"
 
+msgid "Select a currency..."
+msgstr "Выберите валюту..."
+
 #: lib/phoenix_kit_billing/web/order_form.html.heex:31
 #, elixir-autogen, elixir-format
 msgid "Select a customer..."
@@ -5387,6 +5390,10 @@ msgstr "Ваши заказы появятся здесь, когда вы оф�
 #, elixir-autogen, elixir-format
 msgid "This invoice has payments on it. Refund them before voiding it."
 msgstr "По этому счёту есть платежи. Сначала верните их, а затем аннулируйте счёт."
+
+#: lib/phoenix_kit_billing/errors.ex
+msgid "The currency of this order was changed. Check the amounts and save again."
+msgstr "Валюта этого заказа изменилась. Проверьте суммы и сохраните ещё раз."
 
 #: lib/phoenix_kit_billing/errors.ex:267
 #, elixir-autogen, elixir-format
