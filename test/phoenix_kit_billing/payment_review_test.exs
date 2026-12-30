@@ -777,7 +777,9 @@ defmodule PhoenixKitBilling.PaymentReviewTest do
 
       assert [_job] = dunning_jobs()
       assert Invoice.payment_uncertain(period_invoice(subscription)) == nil
-      assert Enum.any?(texts(admin), &(&1 =~ "Your payment was declined by the bank"))
+      # The admins are told, without the provider's own words.
+      assert Enum.any?(texts(admin), &(&1 =~ "see the payment provider for the reason"))
+      refute Enum.any?(texts(admin), &(&1 =~ "declined by the bank"))
     end
 
     for {status, code, reason} <- [
@@ -924,6 +926,31 @@ defmodule PhoenixKitBilling.PaymentReviewTest do
       assert SubscriptionCharge.refusal?(:card_declined)
       refute SubscriptionCharge.refusal?({:charge_not_attempted, :request_failed})
       refute SubscriptionCharge.refusal?(:request_failed)
+    end
+  end
+
+  describe "the failed payment notification" do
+    alias PhoenixKitBilling.Notifications, as: BillingNotifications
+
+    test "names a reply's codes and none of its text", %{admin: admin} do
+      invoice = sent_invoice!()
+
+      reply = %{
+        "code" => "processing_error",
+        "message" => "Card of Jané Doe, jane@example.com, was refused"
+      }
+
+      for reason <- [reply, {:not_charged, reply}, reply["message"], :card_declined] do
+        assert :ok = BillingNotifications.payment_failed(invoice, reason)
+      end
+
+      sent = Enum.filter(texts(admin), &(&1 =~ "Payment failed for #{invoice.invoice_number}"))
+
+      assert length(sent) == 4
+      refute Enum.any?(sent, &(&1 =~ ~r/Doe|jane@|refused/))
+      assert Enum.count(sent, &(&1 =~ "code processing_error")) == 2
+      assert Enum.count(sent, &(&1 =~ "see the payment provider for the reason")) == 1
+      assert Enum.count(sent, &String.ends_with?(&1, ": card_declined")) == 1
     end
   end
 end

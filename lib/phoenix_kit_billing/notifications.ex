@@ -41,6 +41,7 @@ defmodule PhoenixKitBilling.Notifications do
   alias PhoenixKit.Users.Permissions
   alias PhoenixKit.Users.Roles
   alias PhoenixKit.Utils.Routes
+  alias PhoenixKitBilling.LogBrief
   alias PhoenixKitBilling.Paths
 
   @invoice_issued_action "billing.invoice_issued"
@@ -178,13 +179,14 @@ defmodule PhoenixKitBilling.Notifications do
   defp payment_failed_text(invoice, {:charge_not_attempted, reason}),
     do: payment_failed_text(invoice, reason)
 
-  defp payment_failed_text(invoice, reason) when not is_atom(reason) and not is_binary(reason) do
-    "Payment failed for #{number(invoice)}: #{truncate(inspect(reason), 100)}"
-  end
+  defp payment_failed_text(invoice, reason),
+    do: "Payment failed for #{number(invoice)}: #{truncate(failure(reason), 100)}"
 
-  defp payment_failed_text(invoice, reason) do
-    "Payment failed for #{number(invoice)}: #{truncate(to_string(reason), 100)}"
-  end
+  # A provider's reply can hold what the buyer typed, so only its codes are named,
+  # as in the log.
+  defp failure(reason) when is_atom(reason), do: Atom.to_string(reason)
+  defp failure(text) when is_binary(text), do: "see the payment provider for the reason"
+  defp failure(reason), do: LogBrief.brief(reason)
 
   defp notify_admins(permission_key, action, text, icon, link) do
     Notifications.create_many(admin_recipients(permission_key), %{
@@ -266,9 +268,8 @@ defmodule PhoenixKitBilling.Notifications do
 
   defp paid_amount(invoice, _paid), do: amount(invoice)
 
-  # String.slice/2, not binary_part/3: a provider's decline reason can carry
-  # non-ASCII, and cutting on a byte boundary yields an invalid UTF-8 string
-  # that Postgres and the JSON encoder both reject.
+  # String.slice/2, not binary_part/3: cutting on a byte boundary can yield an
+  # invalid UTF-8 string, which Postgres and the JSON encoder both reject.
   defp truncate(text, max) do
     if String.length(text) > max, do: String.slice(text, 0, max) <> "…", else: text
   end
