@@ -276,8 +276,8 @@ defmodule PhoenixKitBilling.Providers.Provider do
   - `{:error, :checkout_completed}` - The customer already paid through it; the
     payment is on its way and the invoice must not be voided
   - `{:error, :checkout_not_found}` - The provider does not know the session (its
-    keys or account may have changed). A void goes ahead; a charge waits while a
-    payment through it may still be reported
+    keys or account may have changed). That does not say it was not paid: a void is
+    refused and a charge waits while a payment through it may still be reported
   - `{:error, reason}` - The session could not be closed
 
   Optional: a provider without it is treated as one whose sessions cannot be

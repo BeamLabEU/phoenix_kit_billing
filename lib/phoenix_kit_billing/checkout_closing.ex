@@ -340,6 +340,9 @@ defmodule PhoenixKitBilling.CheckoutClosing do
   just before, `before_new_session/2`). Where one was paid through meanwhile
   (`{:error, :payment_under_review}`) or cannot be asked about
   (`{:error, :payment_service_unanswered}`), the new one is not handed out.
+
+  When another session was recorded since, that one's own call closes this one and the
+  rest: closing it from here as well would leave the customer two dead links.
   """
   @spec after_new_session(Invoice.t(), String.t(), %{String.t() => term()}) ::
           :ok | {:error, :payment_under_review | :payment_service_unanswered}
@@ -347,7 +350,8 @@ defmodule PhoenixKitBilling.CheckoutClosing do
     repo = RepoHelper.repo()
 
     with false <- repo.in_transaction?(),
-         %Invoice{} = invoice <- repo.get(Invoice, uuid) do
+         %Invoice{metadata: %{"checkout" => %{"provider_session_id" => ^new_id}}} = invoice <-
+           repo.get(Invoice, uuid) do
       {new, replaced} =
         invoice.metadata
         |> unclosed()
@@ -519,7 +523,10 @@ defmodule PhoenixKitBilling.CheckoutClosing do
   three days past its expiry, is marked on the invoice for an admin.
   """
   @spec after_refund_void(Invoice.t()) :: :ok
-  def after_refund_void(%Invoice{} = invoice) do
+  def after_refund_void(%Invoice{uuid: uuid}),
+    do: outside_transaction(uuid, &close_after_refund_void/1)
+
+  defp close_after_refund_void(%Invoice{} = invoice) do
     asked = Enum.map(unclosed(invoice.metadata), &{&1, ask(&1)})
 
     Enum.each(asked, fn
@@ -547,8 +554,6 @@ defmodule PhoenixKitBilling.CheckoutClosing do
 
     if completed != [] or unanswered != [],
       do: flag_and_tell(invoice.uuid, &mark_void(&1, completed, unanswered))
-
-    :ok
   end
 
   defp warn_open_after_void(invoice, record, reason) do
