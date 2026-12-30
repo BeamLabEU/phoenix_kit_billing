@@ -469,33 +469,31 @@ defmodule PhoenixKitBilling.ProviderRefunds do
 
   defp askable?(_pending, _key), do: false
 
-  # Whether the provider shows a refund the ledger lacks.
+  # Whether the provider shows a refund the ledger lacks: by its running total where
+  # it gives one (Stripe, EveryPay), else by looking for the refund itself.
   defp made_at_provider?(invoice, pending) do
     case repo().get(Transaction, pending["payment_uuid"]) do
       nil ->
         false
 
       payment ->
-        case pending["provider"] do
-          "stripe" ->
-            case provider_refunded_total(payment, invoice.currency) do
-              {:ok, total} ->
-                unbooked_ours?(payment, total, pending, RefundHistory.rows(invoice.uuid))
+        case provider_refunded_total(payment, invoice.currency) do
+          {:ok, total} ->
+            unbooked_ours?(payment, total, pending, RefundHistory.rows(invoice.uuid))
 
-              :unknown ->
-                false
-            end
-
-          provider ->
-            Providers.refund_made?(provider, payment.provider_transaction_id, pending["key"]) ==
-              {:ok, true}
+          :unknown ->
+            Providers.refund_made?(
+              pending["provider"],
+              payment.provider_transaction_id,
+              pending["key"]
+            ) == {:ok, true}
         end
     end
   end
 
-  # Stripe shows more than the ledger holds, and enough beyond the rows that name
-  # the payment to be ours. A record by hand names none and may be a refund Stripe
-  # never had, so only the first test counts it.
+  # The provider's total shows more than the ledger holds, and enough beyond the rows
+  # that name the payment to be ours. A record by hand names none and may be a refund
+  # the provider never had, so only the first test counts it.
   defp unbooked_ours?(payment, total, pending, refunds) do
     beyond_named = Decimal.sub(total, recorded_against(payment, refunds))
 

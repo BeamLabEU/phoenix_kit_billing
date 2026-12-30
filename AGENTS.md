@@ -395,8 +395,9 @@ paid, or on a void invoice; after another refund was recorded, until
 when a request sent once is refused, or an admin confirms on the invoice page that it
 did not go through (`confirm_no_refund_made/2`: not within five minutes of the last
 request, and not when the provider shows a refund the ledger lacks - Stripe's running
-total, Razorpay's `refund_made?/2`, where a failed refund is not one; activity
-`billing.refund_not_made_confirmed`). At Stripe "shows" means both that the total
+total at Stripe and EveryPay, Razorpay's `refund_made?/2`, where a failed refund is not
+one; activity
+`billing.refund_not_made_confirmed`). By a total, "shows" means both that it
 is above what the ledger holds and that it is at least the part above the rows that
 name the payment. A caller's key stays when its request is called not made
 (an entry `"not_made"` in `metadata["refunds_dismissed"]`, which counts as a refund

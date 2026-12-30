@@ -258,6 +258,14 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
           }
         })
 
+      {"everypay", _} ->
+        Req.Test.json(conn, %{
+          "payment_reference" => pay,
+          "payment_state" => "refunded",
+          "currency" => "EUR",
+          "refunds" => [%{"amount" => total(bank) / 100}]
+        })
+
       {"razorpay", _} ->
         items = Enum.map(made, &razorpay_refund(&1, &1.pay))
 
@@ -776,7 +784,7 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
                {:error, :refund_unresolved}
     end
 
-    for method <- ~w(stripe razorpay) do
+    for method <- ~w(stripe razorpay everypay) do
       test "is not believed when #{method} shows a refund the ledger lacks" do
         method = unquote(method)
         invoice = paid(method)
@@ -1021,26 +1029,51 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
     assert made() == [5000, 3000]
   end
 
-  # -- "not made" against Stripe's total -------------------------------------------
+  # -- "not made" against the provider's total -------------------------------------------
 
-  describe "calling a refund not made at Stripe" do
-    test "is accepted when what is unbooked there is less than ours" do
-      invoice = paid()
-      lose(invoice, %{amount: "30.00"}, :unsent)
-      dashboard(1000)
+  for method <- ~w(stripe everypay) do
+    describe "calling a refund not made at #{method}, by its total" do
+      test "is accepted when what is unbooked there is less than ours" do
+        invoice = paid(unquote(method))
+        lose(invoice, %{amount: "30.00"}, :unsent)
+        dashboard(1000)
 
-      clear(invoice)
+        clear(invoice)
+      end
+
+      test "is refused when ours is there beside a record the provider does not have" do
+        method = unquote(method)
+        invoice = paid(method)
+        lose(invoice, %{amount: "30.00"})
+        by_hand(invoice, "20.00", method)
+        age(invoice, 600)
+
+        assert Billing.confirm_no_refund_made(stored(invoice), mark(invoice)["key"]) ==
+                 {:error, :refund_found_at_provider}
+      end
     end
+  end
 
-    test "is refused when ours is there beside a record Stripe does not have" do
-      invoice = paid()
-      lose(invoice, %{amount: "30.00"})
-      by_hand(invoice, "20.00", "stripe")
-      age(invoice, 600)
+  # The fields EveryPay's published description of a payment has: no currency.
+  test "EveryPay: a total it cannot give is unknown, not zero" do
+    provider("everypay")
 
-      assert Billing.confirm_no_refund_made(stored(invoice), mark(invoice)["key"]) ==
-               {:error, :refund_found_at_provider}
-    end
+    Req.Test.stub(__MODULE__, fn conn ->
+      Req.Test.json(conn, %{
+        "payment_reference" => "pi_123",
+        "payment_state" => "refunded",
+        "initial_amount" => 100.0,
+        "standing_amount" => 70.0
+      })
+    end)
+
+    assert {:error, :no_currency} = Providers.refunded_total(:everypay, "pi_123")
+
+    Req.Test.stub(__MODULE__, &Req.Test.transport_error(&1, :timeout))
+
+    capture_log(fn ->
+      assert {:error, _} = Providers.refunded_total(:everypay, "pi_123")
+    end)
   end
 
   # -- a refund that failed at Razorpay --------------------------------------------
