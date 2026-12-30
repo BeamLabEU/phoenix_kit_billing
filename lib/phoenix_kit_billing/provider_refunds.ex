@@ -1148,27 +1148,32 @@ defmodule PhoenixKitBilling.ProviderRefunds do
   # A repeat answered with a refund the ledger already counts gets no row of its
   # own. Without this the next request under its key finds nothing and is sent.
   defp keep_unrowed(invoice, payment, made, amount, request, attrs) do
-    entry =
-      RefundHistory.dismissed_entry(%{
-        "request_key" => attrs.idempotency_key,
-        "key_source" => attrs.key_source,
-        "payment_uuid" => payment.uuid,
-        "provider" => payment.payment_method,
-        "amount" => Decimal.to_string(amount, :normal),
-        "requested" => Decimal.to_string(request.requested, :normal)
-      })
-
     keep = fn locked ->
-      if on_record?(locked, attrs.idempotency_key, payment, made) do
-        :ok
-      else
+      if not on_record?(locked, attrs.idempotency_key, payment, made) do
+        entry = unrowed_entry(locked, payment, elem(made, 0), amount, request, attrs)
         entries = RefundHistory.entries(locked) ++ [entry]
         put_metadata(locked, Map.put(locked.metadata || %{}, "refunds_dismissed", entries))
-        :ok
       end
+
+      :ok
     end
 
     with_locked(invoice.uuid, keep)
+  end
+
+  # A refund a row already names by its id is counted by that row: the entry says
+  # nothing of its provider, or the default key would count it a second time.
+  defp unrowed_entry(locked, payment, refund_id, amount, request, attrs) do
+    counted? = is_binary(refund_id) and Billing.refund_id_recorded?(locked, refund_id)
+
+    RefundHistory.dismissed_entry(%{
+      "request_key" => attrs.idempotency_key,
+      "key_source" => attrs.key_source,
+      "payment_uuid" => payment.uuid,
+      "provider" => unless(counted?, do: payment.payment_method),
+      "amount" => Decimal.to_string(amount, :normal),
+      "requested" => Decimal.to_string(request.requested, :normal)
+    })
   end
 
   # Whether this part of the request is found again: by its key, or, for a request
