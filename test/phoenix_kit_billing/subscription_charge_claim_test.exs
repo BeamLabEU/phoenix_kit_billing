@@ -329,13 +329,14 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
                Invoice.unbooked_payments(invoice(subscription))
     end
 
-    test "carries no mark at Stripe, which answers a repeat with the same payment" do
+    test "is marked at Stripe too, with the request to repeat" do
       subscription = due!("stripe")
       provider(subscription, stripe_succeeded())
 
       renew(subscription)
 
-      assert asked() == [nil]
+      assert [%{"reason" => ":charge_started", "request" => %{"amount" => "5.00"}}] = asked()
+      assert mark(subscription) == nil
       assert invoice(subscription).status == "paid"
     end
   end

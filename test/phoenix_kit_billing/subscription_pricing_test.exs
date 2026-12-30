@@ -183,6 +183,14 @@ defmodule PhoenixKitBilling.SubscriptionPricingTest do
     Repo.all(from(i in Invoice, where: i.user_uuid == ^user.uuid, order_by: [asc: i.uuid]))
   end
 
+  # The charge's mark is older than a live charge could be.
+  defp age_charge(invoice) do
+    stored = Repo.get!(Invoice, invoice.uuid)
+    hour_ago = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.to_iso8601()
+    metadata = put_in(stored.metadata, ["payment_uncertain", "at"], hour_ago)
+    stored |> Ecto.Changeset.change(metadata: metadata) |> Repo.update!()
+  end
+
   defp latest_invoice(user), do: user |> invoices() |> List.last()
 
   defp ledger(invoice) do
@@ -327,12 +335,16 @@ defmodule PhoenixKitBilling.SubscriptionPricingTest do
       assert_raise RuntimeError, fn -> signup(user, method, plan()) end
 
       assert [%Subscription{status: "active"} = subscription] = subscriptions(user)
-      assert [%Invoice{status: "sent", uuid: uuid}] = invoices(user)
+      assert [%Invoice{status: "sent", uuid: uuid} = started] = invoices(user)
 
       assert :ok = fan_out()
       assert queued?(subscription)
 
+      # Not while the charge may still be running.
       approve()
+      assert {:snooze, _} = renew(subscription)
+
+      age_charge(started)
       assert {:ok, _} = renew(subscription)
 
       assert [%Invoice{status: "paid", uuid: ^uuid}] = invoices(user)

@@ -6477,3 +6477,13 @@ msgstr "Veel tagastada: %{amount}."
 #, elixir-autogen, elixir-format
 msgid "Reload the page after %{time} to say that it did not go through."
 msgstr "Et märkida, et see ei läinud läbi, laadige leht uuesti pärast %{time}."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider did not answer. The subscription is past due and the same payment is asked again every hour; it will not be taken twice."
+msgstr "Makseteenuse pakkuja ei vastanud. Tellimus on tähtaja ületanud ja sama makset küsitakse uuesti iga tunni järel; raha ei võeta kaks korda."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
+msgstr "Makseteenuse pakkuja ei vastanud viimasele maksele. Sama päringut korratakse iga tunni järel kuni %{time} ja see ei saa raha kaks korda võtta. Praegu pole midagi teha."

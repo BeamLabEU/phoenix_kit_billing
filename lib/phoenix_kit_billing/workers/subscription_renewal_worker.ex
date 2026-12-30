@@ -185,11 +185,27 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
   # The job may have been queued before the flag was set, with the period still
   # running: the customer has paid for it.
   defp end_cancelled_subscription(%Subscription{} = subscription) do
-    if Subscription.renewal_due?(subscription) do
-      Logger.info("Subscription #{subscription.uuid} marked for cancellation, cancelling now")
-      SubscriptionCharge.end_subscription(subscription, "Cancelled at the end of its period")
-    else
-      {:ok, :period_not_over}
+    cond do
+      not Subscription.renewal_due?(subscription) ->
+        {:ok, :period_not_over}
+
+      # A charge Stripe has not answered for is asked about first: it may have paid
+      # for a period that is owed then.
+      true ->
+        case SubscriptionCharge.ask_again_before_ending(subscription) do
+          :end ->
+            Logger.info(
+              "Subscription #{subscription.uuid} marked for cancellation, cancelling now"
+            )
+
+            SubscriptionCharge.end_subscription(
+              subscription,
+              "Cancelled at the end of its period"
+            )
+
+          waiting ->
+            waiting
+        end
     end
   end
 

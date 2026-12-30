@@ -385,7 +385,15 @@
     <%= if @invoice.status != "paid" && PhoenixKitBilling.Workers.SubscriptionCharge.charge_in_progress?(PhoenixKitBilling.Invoice.payment_uncertain(@invoice)) do %>
       <div id="invoice-charge-in-progress" role="status" class="alert alert-info mb-6">
         <.icon name="hero-arrow-path" class="w-6 h-6" />
-        <span>{gettext("A charge is in progress at the provider. Reload the page in a minute.")}</span>
+        <%= if until = PhoenixKitBilling.Workers.SubscriptionCharge.resend_until(PhoenixKitBilling.Invoice.payment_uncertain(@invoice)) do %>
+          <span>
+            {gettext("The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet.",
+              time: PhoenixKitBilling.Web.InvoiceDetail.Helpers.shown_time(until)
+            )}
+          </span>
+        <% else %>
+          <span>{gettext("A charge is in progress at the provider. Reload the page in a minute.")}</span>
+        <% end %>
       </div>
     <% end %>
     <%= if (uncertain = PhoenixKitBilling.Invoice.payment_uncertain(@invoice)) && @invoice.status != "paid" &&

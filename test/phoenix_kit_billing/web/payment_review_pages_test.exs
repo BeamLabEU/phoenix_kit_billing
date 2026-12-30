@@ -378,6 +378,41 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
     end
   end
 
+  describe "a Stripe charge being asked about again" do
+    test "says when it stops, and offers no clearing",
+         %{conn: conn, user: user} do
+      ends = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second)
+      subscription = subscription!(user, %{status: "past_due", current_period_end: ends})
+
+      {:ok, invoice} =
+        Billing.create_invoice(user.uuid, %{
+          subscription_uuid: subscription.uuid,
+          total: Decimal.new("5.00"),
+          currency: "EUR",
+          status: "sent",
+          metadata: %{"period_end" => DateTime.to_iso8601(ends)}
+        })
+
+      {:ok, flagged} = Billing.put_payment_uncertain(invoice, "stripe", :charge_unanswered)
+
+      request = %{"first_sent_at" => DateTime.to_iso8601(DateTime.utc_now())}
+      metadata = put_in(flagged.metadata, ["payment_uncertain", "request"], request)
+      flagged |> Ecto.Changeset.change(metadata: metadata) |> Repo.update!()
+
+      for {path, page} <- [
+            {"/en/admin/billing/invoices/#{invoice.uuid}", "invoice"},
+            {"/en/admin/billing/subscriptions/#{subscription.uuid}", "subscription"}
+          ] do
+        {:ok, view, _html} = live(conn, path)
+        waiting = view |> element("##{page}-charge-in-progress") |> render()
+
+        assert waiting =~ "repeated every hour until"
+        refute has_element?(view, "##{page}-payment-uncertain")
+        refute has_element?(view, "##{page}-confirm-no-payment")
+      end
+    end
+  end
+
   describe "the EveryPay account currency setting" do
     @path "/en/admin/settings/billing/providers"
 

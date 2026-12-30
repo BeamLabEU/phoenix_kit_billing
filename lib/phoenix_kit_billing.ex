@@ -6034,12 +6034,19 @@ defmodule PhoenixKitBilling do
   end
 
   defp flag_cleared(metadata, flag) do
-    metadata = Map.delete(metadata, "payment_uncertain")
+    metadata = metadata |> Map.delete("payment_uncertain") |> spend_charge_key(flag)
 
     if CheckoutClosing.waits_for_checkout?(flag),
       do: CheckoutClosing.settled(metadata),
       else: metadata
   end
+
+  # The request of this mark was sent to Stripe, which may still hold its answer under
+  # that key: the next charge of the invoice gets a key of its own.
+  defp spend_charge_key(metadata, %{"request" => %{}}),
+    do: Map.update(metadata, "charge_keys_spent", 1, &(&1 + 1))
+
+  defp spend_charge_key(metadata, _flag), do: metadata
 
   @doc """
   What an admin does after checking at the provider that a charge flagged

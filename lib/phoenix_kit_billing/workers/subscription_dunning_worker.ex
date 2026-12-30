@@ -179,12 +179,22 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
       :charge_in_progress ->
         {:snooze, 600}
 
+      # Stripe is asked again with the request on the invoice, before the attempts cap
+      # and the grace period are looked at: the money may already be there.
+      :resend ->
+        retry_charge(subscription)
+
       :interrupted ->
         {:ok, :payment_uncertain}
 
+      # Paid while this waited for the charge: the period moves now.
       :none ->
-        schedule_next_retry(subscription)
-        {:ok, :charge_ended}
+        if SubscriptionCharge.period_paid?(subscription) do
+          settle_paid_period(subscription)
+        else
+          schedule_next_retry(subscription)
+          {:ok, :charge_ended}
+        end
     end
   end
 

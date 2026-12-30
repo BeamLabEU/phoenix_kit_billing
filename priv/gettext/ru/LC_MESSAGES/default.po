@@ -6491,3 +6491,13 @@ msgstr "Осталось вернуть %{amount}."
 #, elixir-autogen, elixir-format
 msgid "Reload the page after %{time} to say that it did not go through."
 msgstr "Чтобы отметить, что возврат не прошёл, обновите страницу после %{time}."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider did not answer. The subscription is past due and the same payment is asked again every hour; it will not be taken twice."
+msgstr "Платёжный провайдер не ответил. Подписка просрочена, и тот же платёж повторяется каждый час; дважды деньги списаны не будут."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
+msgstr "Платёжный провайдер не ответил на последнее списание. Тот же запрос повторяется каждый час до %{time} и не может списать деньги дважды. Пока ничего делать не нужно."

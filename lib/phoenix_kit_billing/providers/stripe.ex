@@ -329,8 +329,16 @@ defmodule PhoenixKitBilling.Providers.Stripe do
           |> maybe_merge_invoice_metadata(opts)
       }
 
-      case stripe_request(:post, "/payment_intents", params, config, idempotency_headers(opts)) do
-        {:ok, %{"id" => id, "status" => "succeeded", "latest_charge" => charge_id}} ->
+      case stripe_response(
+             :post,
+             "/payment_intents",
+             params,
+             config,
+             idempotency_headers(opts),
+             [],
+             &money_failure/2
+           ) do
+        {:ok, %{"id" => id, "status" => "succeeded", "latest_charge" => charge_id}, _response} ->
           {:ok,
            %ChargeResult{
              id: id,
@@ -341,11 +349,17 @@ defmodule PhoenixKitBilling.Providers.Stripe do
              metadata: %{payment_intent_id: id}
            }}
 
-        {:ok, %{"status" => "requires_action"}} ->
+        {:ok, %{"status" => "requires_action"}, _response} ->
           {:error, :requires_action}
 
-        {:ok, %{"status" => "requires_payment_method"}} ->
+        {:ok, %{"status" => "requires_payment_method"}, _response} ->
           {:error, :card_declined}
+
+        # A payment still processing, or an answer this does not know: the money may move.
+        {:ok, unexpected, _response} ->
+          status = if is_map(unexpected), do: unexpected["status"]
+          Logger.error("Stripe charge has no final answer (status #{provider_id(status)})")
+          {:error, {:outcome_unknown, :unexpected_response}}
 
         {:error, %{"code" => "card_declined"}} ->
           {:error, :card_declined}
@@ -472,7 +486,7 @@ defmodule PhoenixKitBilling.Providers.Stripe do
              config,
              idempotency_headers(opts),
              [],
-             &refund_failure/2
+             &money_failure/2
            ) do
         {:ok,
          %{"id" => id, "amount" => amount_cents, "currency" => currency, "status" => status} =
@@ -527,14 +541,14 @@ defmodule PhoenixKitBilling.Providers.Stripe do
   defp from_refund_units(_amount, _currency),
     do: {:error, {:outcome_unknown, :unexpected_response}}
 
-  # The statuses that say no refund was made. Anything else (a server error, a key
-  # still in use, no answer) leaves that open, and so does a key already used with
-  # other parameters: a request under it got through before.
-  defp refund_failure(%{"type" => "idempotency_error"} = error, _status),
+  # The statuses that say no money moved. Anything else (a server error, a key still
+  # in use, no answer) leaves that open, and so does a key already used with other
+  # parameters: a request under it got through before.
+  defp money_failure(%{"type" => "idempotency_error"} = error, _status),
     do: {:outcome_unknown, error}
 
-  defp refund_failure(error, status) when status in [400, 401, 402, 403, 404, 429], do: error
-  defp refund_failure(error, _status), do: {:outcome_unknown, error}
+  defp money_failure(error, status) when status in [400, 401, 402, 403, 404, 429], do: error
+  defp money_failure(error, _status), do: {:outcome_unknown, error}
 
   defp replayed?(response),
     do: Req.Response.get_header(response, "idempotent-replayed") == ["true"]

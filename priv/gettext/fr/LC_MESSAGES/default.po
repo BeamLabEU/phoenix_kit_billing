@@ -6335,3 +6335,13 @@ msgstr "Il reste %{amount} à rembourser."
 #, elixir-autogen, elixir-format
 msgid "Reload the page after %{time} to say that it did not go through."
 msgstr "Rechargez la page après %{time} pour indiquer qu'il n'a pas abouti."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider did not answer. The subscription is past due and the same payment is asked again every hour; it will not be taken twice."
+msgstr "Le prestataire de paiement n'a pas répondu. L'abonnement est en retard de paiement et le même paiement est redemandé toutes les heures ; il ne sera pas prélevé deux fois."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
+msgstr "Le prestataire de paiement n'a pas répondu au dernier prélèvement. La même demande est répétée toutes les heures jusqu'au %{time} et ne peut pas prélever l'argent deux fois. Il n'y a rien à faire pour l'instant."

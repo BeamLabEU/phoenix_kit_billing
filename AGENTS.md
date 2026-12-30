@@ -418,8 +418,8 @@ books what the ledger lacks; a failed read-back fails the event for a redelivery
 A currency with more than two decimal places is refused for provider refunds and
 new invoices (`:currency_too_precise`): the ledger columns are `numeric(15,2)`.
 `metadata["void"]`, `["pay_link_generation"]`, `["voided_by_refund"]`,
-`["refund_failures"]`, `["unbooked_payments"]`, `["payment_uncertain"]` and
-`["refund_pending"]` and `["refunds_dismissed"]` are billing's own: `Invoice.changeset/2` keeps them.
+`["refund_failures"]`, `["unbooked_payments"]`, `["payment_uncertain"]`,
+`["charge_keys_spent"]`, `["refund_pending"]` and `["refunds_dismissed"]` are billing's own: `Invoice.changeset/2` keeps them.
 
 **Payments not booked, and charges that may have gone through.** A provider
 payment in another currency than the invoice's, a second payment on a paid
@@ -442,6 +442,23 @@ one) or a held payment (looked at again the next day). While a payment is held o
 charge is uncertain (`Invoice.payment_under_review?/1`, second payments excepted),
 `create_checkout_session/3` refuses `:payment_under_review` and the pay pages show no
 pay button.
+
+**A Stripe charge with no clear answer** (`SubscriptionCharge`). Stripe saved-card
+charges are marked before the request too, and the mark keeps the request
+(`metadata["payment_uncertain"]["request"]`: key, amount, currency, card,
+description, first send). The provider returns `{:error, {:outcome_unknown, _}}` for
+a lost connection, a 5xx, a 409, `idempotency_error` and a payment with no final
+status. That request is then repeated word for word under the same key, every hour
+(a dunning job) for 23 hours from the first send, by the daily run too when the job
+was lost or the process died; no attempt is counted, the attempts cap, the grace
+period and `cancel_at_period_end` wait, and no alert goes out. A repeat is settled
+only by an answer about the payment (success, `requires_action`, a declined or
+expired card); Stripe switched off or a rejected request leaves it waiting. An admin
+gets it (`:charge_interrupted`) after 23 hours, or when the request no longer fits
+(card changed or unusable, another amount due, subscription cancelled or paused);
+`confirm_no_payment_taken/1` then moves the next key on
+(`metadata["charge_keys_spent"]`). While it waits the admin pages say so and the flag
+cannot be cleared.
 
 **Guest invoices.** `create_guest_invoice/2` (no `user_uuid`, details in
 `billing_details`); `InvoiceLinks` signs `Phoenix.Token`s over the invoice uuid with

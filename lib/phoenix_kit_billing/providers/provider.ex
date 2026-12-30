@@ -158,6 +158,9 @@ defmodule PhoenixKitBilling.Providers.Provider do
   - `{:ok, charge_result}` - Charge successful
   - `{:error, :card_declined}` - Card was declined
   - `{:error, :payment_method_expired}` - Payment method expired
+  - `{:error, {:outcome_unknown, reason}}` - from a provider that honours
+    `:idempotency_key`: no telling whether the money moved (no answer, a server error,
+    no final status). The same request under the same key may be sent again
   - `{:error, reason}` - Other error
   """
   @callback charge_payment_method(
