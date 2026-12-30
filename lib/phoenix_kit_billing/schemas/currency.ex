@@ -78,7 +78,8 @@ defmodule PhoenixKitBilling.Currency do
       :rounding_rule
     ])
     |> validate_required([:code, :name, :symbol])
-    |> validate_length(:code, is: 3)
+    # On a change only: orders take no other code, and a stored one stays editable.
+    |> validate_format(:code, ~r/\A[A-Za-z]{3}\z/)
     |> validate_length(:symbol, min: 1, max: 5)
     |> validate_number(:decimal_places, greater_than_or_equal_to: 0, less_than_or_equal_to: 4)
     |> validate_number(:exchange_rate, greater_than: 0)

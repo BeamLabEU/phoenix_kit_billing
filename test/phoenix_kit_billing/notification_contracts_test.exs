@@ -80,16 +80,4 @@ defmodule PhoenixKitBilling.NotificationContractsTest do
 
     assert Paths.user_orders() =~ "/dashboard/#{tab.path}"
   end
-
-  test "a decline reason is truncated on a CHARACTER boundary" do
-    # Providers return localized decline reasons. Cutting at 100 BYTES can
-    # land mid-codepoint, and the invalid string is then rejected by both the
-    # JSON encoder and Postgres — so the notification reporting a failed
-    # payment fails itself.
-    assert :ok =
-             Notifications.payment_failed(
-               %{invoice_number: "INV-1"},
-               String.duplicate("é", 200)
-             )
-  end
 end

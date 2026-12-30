@@ -129,7 +129,7 @@ defmodule PhoenixKitBilling.SubscriptionType do
       less_than_or_equal_to: @max_trial_days
     )
     |> validate_length(:slug, min: 1, max: 50)
-    |> validate_length(:currency, is: 3)
+    |> validate_format(:currency, ~r/\A[A-Za-z]{3}\z/)
     |> unique_constraint(:slug, name: :phoenix_kit_subscription_types_slug_uidx)
   end
 

@@ -22,6 +22,9 @@ defmodule PhoenixKitBilling.Order do
   - `base_total`: `total` expressed in `base_currency`, frozen at order
     creation
 
+  `PhoenixKitBilling.update_order/2` moves the last two with a change of the
+  total or the currency, so they keep describing the order.
+
   ### Line Items
   - `line_items`: JSONB array of items purchased
 
@@ -263,7 +266,8 @@ defmodule PhoenixKitBilling.Order do
     |> validate_guest_order_billing()
     |> validate_inclusion(:status, @valid_statuses)
     |> validate_payment_method()
-    |> validate_length(:currency, is: 3)
+    # The format only: a code need not be one this shop has, or has enabled.
+    |> validate_format(:currency, ~r/\A[A-Za-z]{3}\z/)
     |> validate_length(:base_currency, is: 3)
     |> validate_number(:total, greater_than_or_equal_to: 0)
     |> validate_number(:subtotal, greater_than_or_equal_to: 0)

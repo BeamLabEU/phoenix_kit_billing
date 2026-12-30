@@ -9,7 +9,9 @@ defmodule PhoenixKitBilling.Web.BillingProfileForm do
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitBilling.Web.Authz
   import PhoenixKitWeb.Components.Core.Icon
-  import PhoenixKitBilling.Web.Components.BillingProfileFields, only: [billing_profile_fields: 1]
+
+  import PhoenixKitBilling.Web.Components.BillingProfileFields,
+    only: [billing_profile_fields: 1, blank_country_as_none: 1]
 
   alias PhoenixKit.Settings
   alias PhoenixKit.Users.Auth
@@ -149,7 +151,7 @@ defmodule PhoenixKitBilling.Web.BillingProfileForm do
   def handle_event("validate", %{"billing_profile" => params}, socket) do
     changeset =
       (socket.assigns.profile || %BillingProfile{})
-      |> Billing.change_billing_profile(params)
+      |> Billing.change_billing_profile(blank_country_as_none(params))
       |> Map.put(:action, :validate)
 
     # Update subdivision label when country changes
@@ -166,6 +168,7 @@ defmodule PhoenixKitBilling.Web.BillingProfileForm do
     Authz.authorize(socket, :manage_orders, fn ->
       params =
         params
+        |> blank_country_as_none()
         |> Map.put("user_uuid", socket.assigns.selected_user_uuid)
         |> Map.put("type", socket.assigns.profile_type)
 
