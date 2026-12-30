@@ -1185,6 +1185,41 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
       end
     end
 
+    # The webhook's row carries the refund's id: the entry must not count it again.
+    test "leaves the default key alone when a row already has the refund's id" do
+      invoice = paid("paypal")
+      lost_before_update(invoice, %{amount: "30.00", idempotency_key: "job-1"})
+      webhook("paypal", "pi_123")
+      unstamp(invoice)
+
+      assert {:ok, [%{transaction: nil}]} = job(invoice)
+      assert [%{"request_key" => "job-1"} = entry] = stored(invoice).metadata["refunds_dismissed"]
+      refute entry["provider"]
+
+      assert {:ok, [_]} = refund(invoice, %{amount: "20.00"})
+      refute List.last(Agent.get(bank(), & &1.made)).key =~ ":n"
+    end
+
+    for method <- ["stripe", "paypal", "razorpay"], first <- [:keyed, :keyless] do
+      test "#{method}: requests lost before the update are made once each, #{first} first" do
+        method = unquote(method)
+        invoice = paid(method)
+        keyed = %{amount: "30.00", idempotency_key: "job-1"}
+        keyless = %{amount: "20.00"}
+        lost_before_update(invoice, keyed)
+        webhook(method, "pi_123")
+        unstamp(invoice)
+        lost_before_update(invoice, keyless)
+
+        order =
+          if unquote(first) == :keyed, do: [keyed, keyless], else: [keyless, keyed]
+
+        Enum.each(order, &refund(invoice, &1))
+
+        assert Enum.sort(made()) == [2000, 3000]
+      end
+    end
+
     test "keeps the part of a split refund, whose other part has a row" do
       invoice = paid("stripe", [{"100.00", "pi_x"}, {"30.00", "pi_old"}, {"50.00", "pi_new"}])
       by_hand(invoice, "80.00", "stripe")
@@ -1337,6 +1372,31 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
     assert {:ok, [_]} = refund(invoice, %{idempotency_key: "job-1"})
     assert {:ok, [_]} = refund(invoice, %{idempotency_key: "job-1"})
     assert made() == [10_000]
+  end
+
+  # A request whose answer was lost under the release that kept no mark of it.
+  defp lost_before_update(invoice, attrs) do
+    lose(invoice, attrs)
+    stored = stored(invoice)
+
+    stored
+    |> Ecto.Changeset.change(metadata: Map.delete(stored.metadata, "refund_pending"))
+    |> Repo.update!()
+  end
+
+  # The webhook's row as that release wrote it: nothing of the request on it.
+  defp unstamp(invoice) do
+    from(t in Transaction, where: t.invoice_uuid == ^invoice.uuid and t.amount < 0)
+    |> Repo.all()
+    |> Enum.each(fn row ->
+      data =
+        Map.drop(
+          row.provider_data,
+          ~w(request_key key_source requested_amount part_amount part_payment_uuid)
+        )
+
+      row |> Ecto.Changeset.change(provider_data: data) |> Repo.update!()
+    end)
   end
 
   defp flush_posts do
