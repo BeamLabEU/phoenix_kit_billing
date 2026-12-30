@@ -41,6 +41,7 @@ defmodule PhoenixKitBilling.Notifications do
   alias PhoenixKit.Users.Permissions
   alias PhoenixKit.Users.Roles
   alias PhoenixKit.Utils.Routes
+  alias PhoenixKitBilling.CheckoutClosing
   alias PhoenixKitBilling.Paths
 
   @invoice_issued_action "billing.invoice_issued"
@@ -176,8 +177,13 @@ defmodule PhoenixKitBilling.Notifications do
   end
 
   defp payment_failed_text(invoice, :payment_uncertain) do
-    "The last charge for #{number(invoice)} may have gone through at the payment " <>
-      "provider: check the provider before charging again"
+    if CheckoutClosing.unanswered?(invoice.metadata["payment_uncertain"]) do
+      "The checkout of #{number(invoice)} may have been paid: the payment provider " <>
+        "could not be asked in time. Check the provider before charging again"
+    else
+      "The last charge for #{number(invoice)} may have gone through at the payment " <>
+        "provider: check the provider before charging again"
+    end
   end
 
   defp payment_failed_text(invoice, {:not_charged, reason}),

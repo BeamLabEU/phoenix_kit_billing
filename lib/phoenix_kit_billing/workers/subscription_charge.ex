@@ -87,7 +87,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   The invoice's open hosted checkout takes money too, so it is closed before a charge
   (`PhoenixKitBilling.CheckoutClosing`), outside the two transactions. When the
   provider cannot say whether it closed, nothing is charged this time and the result
-  is `{:ok, :checkout_open}`; the session's `expires_at` bounds that. When the
+  is `{:ok, :checkout_open}`, for up to three days past the session's expiry; then the
+  invoice is flagged for an admin (reason `:checkout_unanswered`). When the
   customer has paid through it already, the invoice is flagged
   `metadata["payment_uncertain"]` (reason `:checkout_completed`, on Stripe too) and
   waits for the webhook or an admin, like a charge that may have gone through.
@@ -246,8 +247,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
             outcome
         end
 
-      {:completed, checkout} ->
-        paid_through_checkout(subscription, invoice, mark, checkout)
+      {:completed, records} ->
+        left_to_admin(subscription, invoice, mark, &CheckoutClosing.flag_completed(&1, records))
+
+      {:unanswered, records} ->
+        left_to_admin(subscription, invoice, mark, &CheckoutClosing.flag_unanswered(&1, records))
 
       {:error, :checkout_open} ->
         put_off(invoice, mark)
@@ -269,7 +273,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
     if stored && current && opts[:due?].(stored) && charge_follows?(stored, current, mark),
       do: CheckoutClosing.before_charge(current),
-      else: {:ok, nil}
+      else: {:ok, []}
   end
 
   # What `pay/4` will find, before the lock.
@@ -284,33 +288,33 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   # A session recorded after the one closed above was read.
   defp reopened?(%Subscription{} = locked, %Invoice{} = invoice, mark, handled) do
     case Billing.open_checkout(invoice.metadata || %{}) do
-      %{"provider_session_id" => id} when id != handled ->
-        charge_follows?(locked, invoice, mark)
+      %{"provider_session_id" => id} ->
+        id not in handled and charge_follows?(locked, invoice, mark)
 
       _ ->
         false
     end
   end
 
-  # Nothing is charged this time: the session may still be paid. It expires by itself
-  # (Stripe within a day), and the next run charges then at the latest.
+  # Nothing is charged this time: a session may still be paid, or have been. The next
+  # run asks again, for up to three days past its expiry, and then leaves it to an
+  # admin (`CheckoutClosing.before_charge/1`).
   defp put_off(%Invoice{} = invoice, mark) do
     _ = if mark, do: release(invoice, mark)
     {:ok, :checkout_open}
   end
 
-  # The customer paid through the session, and the webhook has not said so: the money
-  # is taken to be in. Flagged, so nothing charges or ends the subscription until the
-  # webhook books it, or an admin finds at the provider that there is none. Past due,
-  # like a charge interrupted: the period is not paid yet.
-  defp paid_through_checkout(subscription, invoice, mark, checkout) do
+  # A session the customer paid through, or one nobody could ask about in time: the
+  # money is taken to be in. Flagged (`flag`), so nothing charges or ends the
+  # subscription until the webhook books it, or an admin finds at the provider that
+  # there is none. Past due, like a charge interrupted: the period is not paid yet.
+  defp left_to_admin(subscription, invoice, mark, flag) do
     result =
       under_lock(subscription, fn locked ->
         repo = RepoHelper.repo()
 
         with %Invoice{} = current <- lock_invoice(invoice, repo),
-             {:flagged, flagged} <-
-               current |> take_off(mark) |> CheckoutClosing.flag_completed(checkout) do
+             {:flagged, flagged} <- current |> take_off(mark) |> flag.() do
           if locked.status in ["active", "trialing"] and
                flagged.metadata["period_end"] == period_key(locked) do
             {:ok, _past_due} = write_past_due(locked, locked, ["active", "trialing"])
@@ -323,8 +327,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     case result do
       {:flagged, flagged} ->
         Logger.warning(
-          "Invoice #{flagged.invoice_number} of subscription #{subscription.uuid} was paid " <>
-            "through its checkout session, which the webhook has not reported: not charged."
+          "Invoice #{flagged.invoice_number} of subscription #{subscription.uuid} may have " <>
+            "been paid through a checkout session nothing has reported: not charged."
         )
 
         _ = Notifications.payment_failed(flagged, :payment_uncertain)

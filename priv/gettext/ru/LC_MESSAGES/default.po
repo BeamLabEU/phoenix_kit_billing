@@ -6023,6 +6023,10 @@ msgstr "Возврат сделан: я записал его вручную, и
 msgid "Tick the box once you have dealt with it."
 msgstr "Отметьте, когда разберётесь с ним."
 
+#, elixir-autogen, elixir-format
+msgid "The checkout of this invoice may have been paid: %{provider} could not be asked in time. Check the provider before charging again."
+msgstr "Этот счёт, возможно, уже оплачен на странице оплаты: %{provider} не удалось спросить вовремя. Проверьте у провайдера перед повторным списанием."
+
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:465
 #, elixir-autogen, elixir-format
 msgid "Clear"

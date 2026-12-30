@@ -112,6 +112,16 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
   end
 
   describe "the admin invoice page" do
+    test "says when a checkout could not be asked about in time", %{conn: conn, user: user} do
+      invoice = sent_invoice!(user)
+      {:ok, _} = Billing.put_payment_uncertain(invoice, "stripe", :checkout_unanswered)
+
+      {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+
+      assert view |> element("#invoice-payment-uncertain") |> render() =~
+               "could not be asked in time"
+    end
+
     test "lists a held payment, hides the pay buttons, and marks it dealt with",
          %{conn: conn, user: user} do
       invoice = user |> sent_invoice!() |> hold!()
@@ -195,6 +205,28 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
         Billing.create_subscription(user.uuid, %{subscription_type_uuid: type.uuid, trial_days: 3})
 
       subscription |> Ecto.Changeset.change(attrs) |> Repo.update!()
+    end
+
+    test "says when a checkout could not be asked about in time", %{conn: conn, user: user} do
+      ends = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second)
+      subscription = subscription!(user, %{status: "past_due", current_period_end: ends})
+
+      {:ok, invoice} =
+        Billing.create_invoice(user.uuid, %{
+          subscription_uuid: subscription.uuid,
+          total: Decimal.new("5.00"),
+          currency: "EUR",
+          status: "sent",
+          metadata: %{"period_end" => DateTime.to_iso8601(ends)}
+        })
+
+      {:ok, _} = Billing.put_payment_uncertain(invoice, "stripe", :checkout_unanswered)
+
+      {:ok, view, _html} = live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}")
+      warning = view |> element("#subscription-payment-uncertain") |> render()
+
+      assert warning =~ "could not be asked in time"
+      refute warning =~ "The last charge attempt may have gone through"
     end
 
     test "a charge that may have gone through: dunning restarts once the admin checked",

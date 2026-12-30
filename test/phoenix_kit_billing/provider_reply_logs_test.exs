@@ -596,9 +596,7 @@ defmodule PhoenixKitBilling.ProviderReplyLogsTest do
           end)
         )
 
-      assert log =~
-               "Checkout session cs_1 replaced by a newer one could not be closed at stripe: " <>
-                 @stripe_kind
+      assert log =~ "its stripe checkout session cs_1 could not be closed: " <> @stripe_kind
     end
 
     test "when it could not be recorded" do

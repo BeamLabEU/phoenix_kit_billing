@@ -382,9 +382,15 @@
         <.icon name="hero-exclamation-triangle" class="w-6 h-6" />
         <div class="flex-1">
           <h3 class="font-bold">
-            {gettext("The last charge attempt may have gone through at %{provider}. Check the provider before charging again.",
-              provider: format_payment_method_name(uncertain["provider"])
-            )}
+            <%= if PhoenixKitBilling.CheckoutClosing.unanswered?(uncertain) do %>
+              {gettext("The checkout of this invoice may have been paid: %{provider} could not be asked in time. Check the provider before charging again.",
+                provider: format_payment_method_name(uncertain["provider"])
+              )}
+            <% else %>
+              {gettext("The last charge attempt may have gone through at %{provider}. Check the provider before charging again.",
+                provider: format_payment_method_name(uncertain["provider"])
+              )}
+            <% end %>
           </h3>
           <p class="text-sm">
             {gettext("Nothing charges this invoice, and its payment page takes no payment, until this is cleared. If the money was taken, record the payment instead.")}
