@@ -8,7 +8,9 @@ defmodule PhoenixKitBilling.Web.UserBillingProfileForm do
   alias PhoenixKit.Utils.Routes
   import PhoenixKitWeb.LayoutHelpers, only: [dashboard_assigns: 1]
   import PhoenixKitWeb.Components.Core.Icon
-  import PhoenixKitBilling.Web.Components.BillingProfileFields, only: [billing_profile_fields: 1]
+
+  import PhoenixKitBilling.Web.Components.BillingProfileFields,
+    only: [billing_profile_fields: 1, blank_country_as_none: 1]
 
   alias PhoenixKit.Utils.CountryData
   alias PhoenixKitBilling, as: Billing
@@ -101,7 +103,7 @@ defmodule PhoenixKitBilling.Web.UserBillingProfileForm do
   def handle_event("validate", %{"billing_profile" => params}, socket) do
     changeset =
       (socket.assigns.profile || %BillingProfile{})
-      |> Billing.change_billing_profile(params)
+      |> Billing.change_billing_profile(blank_country_as_none(params))
       |> Map.put(:action, :validate)
 
     # Update subdivision label when country changes
@@ -117,6 +119,7 @@ defmodule PhoenixKitBilling.Web.UserBillingProfileForm do
   def handle_event("save", %{"billing_profile" => params}, socket) do
     params =
       params
+      |> blank_country_as_none()
       |> Map.put("user_uuid", socket.assigns.user.uuid)
       |> Map.put("type", socket.assigns.profile_type)
 
@@ -140,12 +143,30 @@ defmodule PhoenixKitBilling.Web.UserBillingProfileForm do
      |> push_navigate(to: Routes.path("/dashboard/billing-profiles"))}
   end
 
+  # A shop may charge no tax to a buyer with no country, so a customer cannot leave
+  # it out or take it off. A profile that has none keeps none through other edits.
+  # Asked of the changeset, not of what was sent; for a new profile over no country,
+  # or the schema's default, which nobody picked, would fill it in.
+  defp country_refusal(%BillingProfile{country: stored}, _params) when stored in [nil, ""],
+    do: nil
+
+  defp country_refusal(profile, params) do
+    changeset = Billing.change_billing_profile(profile || %BillingProfile{country: nil}, params)
+
+    if Ecto.Changeset.get_field(changeset, :country) in [nil, ""] do
+      changeset |> Ecto.Changeset.validate_required([:country]) |> Map.put(:action, :validate)
+    end
+  end
+
   defp write_profile(socket, params) do
+    profile = socket.assigns.profile
+    refusal = country_refusal(profile, params)
+
     result =
-      if socket.assigns.profile do
-        Billing.update_billing_profile(socket.assigns.profile, params)
-      else
-        Billing.create_billing_profile(socket.assigns.user.uuid, params)
+      cond do
+        refusal -> {:error, refusal}
+        profile -> Billing.update_billing_profile(profile, params)
+        true -> Billing.create_billing_profile(socket.assigns.user.uuid, params)
       end
 
     case result do

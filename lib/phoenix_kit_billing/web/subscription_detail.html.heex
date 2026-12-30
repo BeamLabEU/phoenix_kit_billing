@@ -107,7 +107,7 @@
           </h3>
           <h3 :if={!PhoenixKitBilling.CheckoutClosing.waits_for_checkout?(uncertain)} class="font-bold">
             {gettext("The last charge attempt may have gone through at %{provider}. Check the provider before charging again.",
-              provider: uncertain["provider"]
+              provider: PhoenixKitBilling.Web.InvoiceDetail.Helpers.format_payment_method_name(uncertain["provider"])
             )}
           </h3>
           <p class="text-sm">
