@@ -94,10 +94,7 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
     |> assign(:everypay_api_secret, Settings.get_setting("billing_everypay_api_secret", ""))
     |> assign(:everypay_account_name, Settings.get_setting("billing_everypay_account_name", ""))
     |> assign(:everypay_mode, Settings.get_setting("billing_everypay_mode", "test"))
-    |> assign(
-      :everypay_account_currency,
-      Settings.get_setting("billing_everypay_account_currency", "")
-    )
+    |> assign_everypay_currency(Settings.get_setting("billing_everypay_account_currency", ""))
     |> assign(:everypay_webhook_url, Routes.url("/webhooks/billing/everypay"))
     # Provider availability
     |> assign(:available_providers, Providers.list_available_providers())
@@ -284,13 +281,23 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
       {"billing_everypay_mode", params["mode"] || "test"}
     ]
 
-    case account_currency(params["account_currency"]) do
+    case account_currency(params["account_currency"], socket.assigns.everypay_account_currency) do
       :invalid ->
         {:noreply,
          put_flash(
            socket,
            :error,
            gettext("The account currency is a three-letter code (EUR), or blank when unknown.")
+         )}
+
+      :not_a_site_currency ->
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           gettext(
+             "The account currency must be one of the site's currencies (Billing → Currencies), or Unknown."
+           )
          )}
 
       currency ->
@@ -366,13 +373,30 @@ defmodule PhoenixKitBilling.Web.ProviderSettings do
     end
   end
 
-  defp account_currency(value) do
+  # A code no site currency has would refuse EveryPay for every invoice, so only the
+  # site's currencies (and the one already stored) are taken.
+  defp account_currency(value, stored) do
     code = (value || "") |> String.trim() |> String.upcase()
 
     cond do
       code == "" -> nil
-      Regex.match?(~r/^[A-Z]{3}$/, code) -> code
-      true -> :invalid
+      not Regex.match?(~r/^[A-Z]{3}$/, code) -> :invalid
+      code == stored or code in site_currency_codes() -> code
+      true -> :not_a_site_currency
     end
+  end
+
+  # The menu offers the site's currencies; a stored code that is not one of them
+  # stays listed so the form does not change it behind the admin's back.
+  defp assign_everypay_currency(socket, stored) do
+    options = Enum.uniq(site_currency_codes() ++ if(stored in [nil, ""], do: [], else: [stored]))
+
+    socket
+    |> assign(:everypay_account_currency, stored || "")
+    |> assign(:everypay_currency_options, options)
+  end
+
+  defp site_currency_codes do
+    Billing.list_currencies() |> Enum.map(& &1.code)
   end
 end
