@@ -257,17 +257,18 @@ defmodule PhoenixKitBilling.VoidCheckoutTest do
     assert DateTime.compare(stored_at, expires_at) == :eq
   end
 
-  test "a provider that is not configured any more does not block the void" do
+  # What became of its session is not known while the provider cannot be asked.
+  test "a provider that is not configured any more refuses the void, unless told not to close" do
     invoice = sent_invoice() |> with_session("cs_unconfigured")
     Settings.update_setting("billing_stripe_enabled", "false")
 
-    log =
-      capture_log(fn ->
-        assert {:ok, %Invoice{status: "void"} = voided} = Billing.void_invoice(invoice)
-        refute voided.metadata["checkout"]["closed_at"]
-      end)
+    capture_log(fn ->
+      assert {:error, {:checkout_not_closed, :provider_unavailable}} =
+               Billing.void_invoice(invoice)
+    end)
 
-    assert log =~ "left open"
+    assert {:ok, %Invoice{status: "void"}} =
+             Billing.void_invoice(invoice, nil, close_checkout: false)
   end
 
   test "a provider without expire_checkout_session/1 answers :not_supported" do

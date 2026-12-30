@@ -316,14 +316,20 @@
         <.icon name="hero-exclamation-triangle" class="w-6 h-6" />
         <div class="flex-1">
           <h3 class="font-bold">
-            <%= if PhoenixKitBilling.CheckoutClosing.unanswered?(uncertain) do %>
-              {gettext("The checkout of this invoice may have been paid: %{provider} could not be asked in time. Check the provider before charging again.",
-                provider: format_payment_method_name(uncertain["provider"])
-              )}
-            <% else %>
-              {gettext("The last charge attempt may have gone through at %{provider}. Check the provider before charging again.",
-                provider: format_payment_method_name(uncertain["provider"])
-              )}
+            <%= cond do %>
+              <% PhoenixKitBilling.CheckoutClosing.unanswered?(uncertain) -> %>
+                {gettext("The checkout of this invoice may have been paid: %{provider} could not be asked in time. Check the provider before charging again.",
+                  provider: format_payment_method_name(uncertain["provider"])
+                )}
+              <% PhoenixKitBilling.CheckoutClosing.completed?(uncertain) -> %>
+                {gettext("The customer paid through the payment page of %{provider}, and the payment has not arrived yet: look up checkout session %{session} there. It is not a card charge.",
+                  provider: format_payment_method_name(uncertain["provider"]),
+                  session: paid_sessions(@invoice)
+                )}
+              <% true -> %>
+                {gettext("The last charge attempt may have gone through at %{provider}. Check the provider before charging again.",
+                  provider: format_payment_method_name(uncertain["provider"])
+                )}
             <% end %>
           </h3>
           <p class="text-sm">
@@ -1197,7 +1203,15 @@
             class="alert alert-warning mt-4 text-sm"
           >
             <div class="space-y-2">
-              <p :if={PhoenixKitBilling.Invoice.payment_uncertain(@invoice)}>
+              <p :if={PhoenixKitBilling.CheckoutClosing.completed?(PhoenixKitBilling.Invoice.payment_uncertain(@invoice))}>
+                {gettext("The customer paid through the payment page, and the payment has not arrived yet: checkout session %{session}.",
+                  session: paid_sessions(@invoice)
+                )}
+              </p>
+              <p :if={PhoenixKitBilling.CheckoutClosing.unanswered?(PhoenixKitBilling.Invoice.payment_uncertain(@invoice))}>
+                {gettext("The checkout of this invoice may have been paid, and the payment provider could not be asked.")}
+              </p>
+              <p :if={(flag = PhoenixKitBilling.Invoice.payment_uncertain(@invoice)) && !PhoenixKitBilling.CheckoutClosing.waits_for_checkout?(flag)}>
                 {gettext("The last charge for this invoice may have gone through at the payment provider.")}
               </p>
               <p :if={Enum.any?(PhoenixKitBilling.Invoice.open_unbooked_payments(@invoice), &(&1["reason"] != "second_payment"))}>
@@ -1206,14 +1220,17 @@
               <p>
                 {gettext("Voided, it is out of the way of a new invoice, and the same money may be taken again.")}
               </p>
-              <.checkbox
-                id="void-reviewed"
-                name="void_reviewed"
-                unchecked_value={nil}
-                required
-                label={gettext("I checked the payment at the provider: void the invoice anyway")}
-              />
             </div>
+          </div>
+          <%!-- Outside the alert: a checkbox edged in the primary colour does not show on it. --%>
+          <div :if={void_needs_review?(@invoice)} class="mt-3">
+            <.checkbox
+              id="void-reviewed"
+              name="void_reviewed"
+              unchecked_value={nil}
+              required
+              label={gettext("I checked the payment at the provider: void the invoice anyway")}
+            />
           </div>
 
           <div class="modal-action">

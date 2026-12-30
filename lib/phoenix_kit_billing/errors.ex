@@ -29,6 +29,8 @@ defmodule PhoenixKitBilling.Errors do
 
   use Gettext, backend: PhoenixKitBilling.Gettext
 
+  alias PhoenixKit.Utils.Date, as: UtilsDate
+
   @type error ::
           :already_assigned
           | :already_paid
@@ -41,6 +43,7 @@ defmodule PhoenixKitBilling.Errors do
           | :checkout_reopened
           | {:checkout_not_closed, term()}
           | :payment_service_unanswered
+          | {:checkout_still_open, DateTime.t()}
           | :currency_in_use
           | :currency_too_precise
           | :invalid_base_rate
@@ -396,6 +399,13 @@ defmodule PhoenixKitBilling.Errors do
 
   def message(:payment_service_unanswered),
     do: gettext("The payment could not be started. Please try again later.")
+
+  def message({:checkout_still_open, until}),
+    do:
+      gettext(
+        "The payment page is still open until %{time}, and the payment provider did not answer: try again later.",
+        time: UtilsDate.format_datetime_full_with_user_format(until)
+      )
 
   def message(:payment_under_review),
     do: gettext("A payment for this invoice is being reviewed.")

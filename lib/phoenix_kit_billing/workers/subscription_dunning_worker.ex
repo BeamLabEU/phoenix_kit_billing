@@ -292,6 +292,12 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
         schedule_next_retry(subscription)
         {:ok, :checkout_open}
 
+      # Nothing charged: paid or gone meanwhile, or a webhook overtook what the
+      # provider had just answered. The next run sees what it became.
+      {:ok, :skipped} ->
+        schedule_next_retry(subscription)
+        {:ok, :skipped}
+
       other ->
         other
     end

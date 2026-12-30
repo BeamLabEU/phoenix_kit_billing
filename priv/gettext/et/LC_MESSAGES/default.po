@@ -5957,6 +5957,22 @@ msgstr "Kontrollisin makset teenusepakkuja juures: tühista arve ikkagi"
 msgid "The checkout of this invoice may have been paid: %{provider} could not be asked in time. Check the provider before charging again."
 msgstr "Selle arve makseleht võidi ära maksta: %{provider} käest ei saanud õigeks ajaks küsida. Enne uut debiteerimist kontrollige teenusepakkuja juures."
 
+#, elixir-autogen, elixir-format
+msgid "The customer paid through the payment page of %{provider}, and the payment has not arrived yet: look up checkout session %{session} there. It is not a card charge."
+msgstr "Klient maksis teenusepakkuja %{provider} makselehe kaudu ja makse pole veel kohale jõudnud: otsige sealt üles makseseanss %{session}. See ei ole kaardi debiteerimine."
+
+#, elixir-autogen, elixir-format
+msgid "The customer paid through the payment page, and the payment has not arrived yet: checkout session %{session}."
+msgstr "Klient maksis makselehe kaudu ja makse pole veel kohale jõudnud: makseseanss %{session}."
+
+#, elixir-autogen, elixir-format
+msgid "The checkout of this invoice may have been paid, and the payment provider could not be asked."
+msgstr "Selle arve makseleht võidi ära maksta ja makseteenuse pakkuja käest ei saanud küsida."
+
+#, elixir-autogen, elixir-format
+msgid "The payment page is still open until %{time}, and the payment provider did not answer: try again later."
+msgstr "Makseleht on avatud kuni %{time} ja makseteenuse pakkuja ei vastanud: proovige hiljem uuesti."
+
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:465
 #, elixir-autogen, elixir-format
 msgid "Clear"

@@ -15,6 +15,7 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
   alias PhoenixKit.Notifications
   alias PhoenixKit.Settings
   alias PhoenixKitBilling, as: Billing
+  alias PhoenixKitBilling.Errors
   alias PhoenixKitBilling.{Invoice, PaymentMethod, Subscription, WebhookProcessor}
   alias PhoenixKitBilling.Providers.Types.CheckoutSession
   alias PhoenixKitBilling.Web.InvoiceDetail.Helpers
@@ -117,6 +118,17 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
   end
 
   defp answer(%{request_path: "/v1/checkout/sessions/" <> _} = conn, :down) do
+    Req.Test.transport_error(conn, :timeout)
+  end
+
+  defp answer(%{request_path: "/v1/checkout/sessions/" <> _}, :raises), do: raise("zebra")
+
+  defp answer(%{request_path: "/v1/checkout/sessions/" <> _} = conn, :error500) do
+    conn |> Plug.Conn.put_status(500) |> Req.Test.json(%{"error" => %{"type" => "api_error"}})
+  end
+
+  defp answer(%{request_path: "/v1/checkout/sessions/" <> _} = conn, {:slow, milliseconds}) do
+    Process.sleep(milliseconds)
     Req.Test.transport_error(conn, :timeout)
   end
 
@@ -583,17 +595,18 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
       assert Invoice.payment_uncertain(stored(invoice)) == nil
     end
 
-    test "that the provider does not know is waited for, then taken for closed" do
+    # Other keys or another account: waiting proves nothing about the old session.
+    test "that the provider does not know is waited for, then left to an admin" do
       {subscription, invoice} = billed_past_session(60)
       stripe(expire: :gone)
 
       capture_log(fn -> assert {:ok, :checkout_open} = renew(subscription) end)
-      refute charged?(paths())
 
       set_checkout(invoice, "cs_past", %{"expires_at" => ago(4 * @day)})
 
-      assert {:ok, %Subscription{status: "active"}} = renew(subscription)
-      assert charged?(paths())
+      capture_log(fn -> assert {:ok, :payment_uncertain} = renew(subscription) end)
+      refute charged?(paths())
+      assert %{"reason" => ":checkout_unanswered"} = Invoice.payment_uncertain(stored(invoice))
     end
 
     test "with no expiry counts a day from when it was recorded" do
@@ -858,7 +871,7 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
       end
 
       # "No payment was taken" says nothing about a link that can still be paid.
-      test "#{which}: a session that did not answer is asked about again after the admin" do
+      test "#{which}: a link that can still be paid is closed when the admin answers" do
         {subscription, invoice} = at_the_end(unquote(which))
         stripe(expire: :down)
         capture_log(fn -> dun(subscription) end)
@@ -866,12 +879,68 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
         refute checkout(invoice)["closed_at"]
 
         stripe(expire: :closed)
-        assert {:ok, _} = Billing.confirm_no_payment_taken(stored(invoice))
         paths()
-        capture_log(fn -> dun(subscription) end)
+        assert {:ok, _} = Billing.confirm_no_payment_taken(stored(invoice))
 
         assert "POST /v1/checkout/sessions/cs_end/expire" in paths()
+        assert checkout(invoice)["closed_at"]
+
+        capture_log(fn -> dun(subscription) end)
         assert stored(subscription).status == "cancelled"
+      end
+
+      # The card would be charged while the customer can still pay through the page.
+      test "#{which}: the admin is not believed while the live link cannot be closed" do
+        {subscription, invoice} = at_the_end(unquote(which))
+        stripe(expire: :down)
+        capture_log(fn -> dun(subscription) end)
+        {:ok, until, _} = DateTime.from_iso8601(checkout(invoice)["expires_at"])
+
+        capture_log(fn ->
+          assert {:error, {:checkout_still_open, ^until}} =
+                   Billing.confirm_no_payment_taken(stored(invoice))
+        end)
+
+        assert Invoice.payment_uncertain(stored(invoice))
+        refute checkout(invoice)["closed_at"]
+        assert Errors.message({:checkout_still_open, until}) =~ "still open until"
+
+        # Past its expiry it takes no more money: believed without the provider.
+        set_checkout(invoice, "cs_end", %{"expires_at" => ago(10)})
+        paths()
+
+        assert {:ok, _} = Billing.confirm_no_payment_taken(stored(invoice))
+        assert paths() == []
+        assert checkout(invoice)["closed_reason"] == "checked"
+        assert Invoice.payment_uncertain(stored(invoice)) == nil
+      end
+
+      test "#{which}: a link with no expiry is taken to live a day from when it was recorded" do
+        {subscription, invoice} = at_the_end(unquote(which))
+        set_checkout(invoice, "cs_end", %{"expires_at" => nil, "created_at" => ago(@day - 3600)})
+        stripe(expire: :down)
+        capture_log(fn -> dun(subscription) end)
+
+        capture_log(fn ->
+          assert {:error, {:checkout_still_open, _}} =
+                   Billing.confirm_no_payment_taken(stored(invoice))
+        end)
+
+        set_checkout(invoice, "cs_end", %{"created_at" => ago(@day + 60)})
+
+        assert {:ok, _} = Billing.confirm_no_payment_taken(stored(invoice))
+        assert Invoice.payment_uncertain(stored(invoice)) == nil
+      end
+
+      test "#{which}: completed after all when the admin answers, it is flagged again" do
+        {subscription, invoice} = at_the_end(unquote(which))
+        stripe(expire: :down)
+        capture_log(fn -> dun(subscription) end)
+
+        stripe(expire: :completed)
+        capture_log(fn -> Billing.confirm_no_payment_taken(stored(invoice)) end)
+
+        assert %{"reason" => ":checkout_completed"} = Invoice.payment_uncertain(stored(invoice))
       end
     end
   end
@@ -945,8 +1014,7 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
       assert stored(invoice).status == "void"
       assert %{"reason" => ":checkout_completed"} = Invoice.payment_uncertain(stored(invoice))
       assert checkout(invoice)["closed_reason"] == "completed"
-      {rows, _} = Notifications.list_for_user(admin.uuid)
-      assert Enum.any?(rows, &(&1.metadata["notification_text"] =~ "may have gone through"))
+      assert told?(admin, "was paid through")
     end
   end
 
@@ -1360,5 +1428,260 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
         payment_intent_id: nil
       }
     }
+  end
+
+  # -- what stays unknown -----------------------------------------------------------
+
+  defp told?(admin, text) do
+    {rows, _} = Notifications.list_for_user(admin.uuid)
+    Enum.any?(rows, &(&1.metadata["notification_text"] =~ text))
+  end
+
+  defp switch_stripe_off, do: Settings.update_setting("billing_stripe_enabled", "false")
+
+  describe "a provider that is switched off, or whose request crashes" do
+    test "a card at another provider waits too, then an admin is asked" do
+      subscription = due!("everypay")
+      invoice = subscription |> period_invoice!() |> with_session("cs_off")
+      stripe(expire: :closed)
+      switch_stripe_off()
+
+      capture_log(fn -> assert {:ok, :checkout_open} = renew(subscription) end)
+
+      assert paths() == []
+      assert checkout(invoice)["close_failed_at"]
+      assert Helpers.unclosed_checkout_provider(stored(invoice)) == "stripe"
+      # Nothing was asked of the card: no charge is in doubt.
+      assert Invoice.payment_uncertain(stored(invoice)) == nil
+
+      set_checkout(invoice, "cs_off", %{"expires_at" => ago(4 * @day)})
+
+      capture_log(fn -> assert {:ok, :payment_uncertain} = renew(subscription) end)
+      assert %{"reason" => ":checkout_unanswered"} = Invoice.payment_uncertain(stored(invoice))
+    end
+
+    test "money recorded meanwhile: admins hear the session is not closed", %{admin: admin} do
+      invoice = sent_invoice!() |> with_session("cs_off")
+      switch_stripe_off()
+
+      capture_log(fn -> assert {:ok, _} = Billing.mark_invoice_paid(stored(invoice)) end)
+
+      assert checkout(invoice)["close_failed_at"]
+      assert told?(admin, "could not be closed")
+    end
+
+    test "a request that raises puts the charge off, and admins hear after money", %{
+      admin: admin
+    } do
+      subscription = due!()
+      invoice = subscription |> period_invoice!() |> with_session("cs_boom")
+      stripe(expire: :raises)
+
+      log = capture_log(fn -> assert {:ok, :checkout_open} = renew(subscription) end)
+
+      assert checkout(invoice)["close_failed_at"]
+      refute log =~ "zebra"
+
+      capture_log(fn -> assert {:ok, _} = Billing.mark_invoice_paid(stored(invoice)) end)
+      assert told?(admin, "could not be closed")
+    end
+
+    test "a provider name this release does not know does not break the renewal" do
+      subscription = due!()
+      invoice = subscription |> period_invoice!() |> with_session("cs_old")
+      set_checkout(invoice, "cs_old", %{"provider" => "gone_provider_xyz"})
+
+      capture_log(fn -> assert {:ok, :checkout_open} = renew(subscription) end)
+
+      set_checkout(invoice, "cs_old", %{"expires_at" => ago(4 * @day)})
+      capture_log(fn -> assert {:ok, :payment_uncertain} = renew(subscription) end)
+    end
+  end
+
+  describe "a new link when the old session is unknown to the keys" do
+    test "is given, and the old one stays on record" do
+      invoice = sent_invoice!() |> with_session("cs_a")
+      stripe(expire: :gone)
+
+      capture_log(fn ->
+        assert {:ok, "https://checkout.stripe.test/cs_new"} =
+                 Billing.create_checkout_session(stored(invoice), :stripe, success_url: "/s")
+      end)
+
+      assert [%{"provider_session_id" => "cs_a"} = old] = checkout(invoice)["earlier"]
+      refute old["closed_at"]
+    end
+  end
+
+  describe "money recorded while the session was already paid through" do
+    test "tells the admins when nothing is left due", %{admin: admin} do
+      invoice = sent_invoice!() |> with_session("cs_paid")
+      stripe(expire: :completed)
+
+      capture_log(fn -> assert {:ok, _} = Billing.mark_invoice_paid(stored(invoice)) end)
+
+      assert told?(admin, "its payment page was also paid through")
+      assert Invoice.payment_uncertain(stored(invoice)) == nil
+    end
+  end
+
+  describe "a webhook that lands between the provider's answer and the flag" do
+    test "with the payment failed leaves no flag, and the charge follows" do
+      subscription = due!()
+      invoice = subscription |> period_invoice!() |> with_session("cs_late")
+
+      Req.Test.stub(__MODULE__, fn
+        %{method: "GET"} = conn ->
+          :ok = Billing.mark_checkout_session_closed(invoice.uuid, "cs_late", "payment_failed")
+          Req.Test.json(conn, %{"status" => "complete"})
+
+        conn ->
+          answer(conn, :completed)
+      end)
+
+      capture_log(fn -> renew(subscription) end)
+
+      assert Invoice.payment_uncertain(stored(invoice)) == nil
+      assert checkout(invoice)["closed_reason"] == "payment_failed"
+
+      stripe(expire: :closed)
+      assert {:ok, %Subscription{status: "active"}} = renew(subscription)
+      assert charged?(paths())
+    end
+  end
+
+  describe "a webhook that lands during a dunning retry" do
+    test "with the payment failed leaves the next retry queued" do
+      subscription = due!()
+      invoice = subscription |> period_invoice!() |> with_session("cs_late")
+      subscription = past_due!(subscription)
+
+      Req.Test.stub(__MODULE__, fn
+        %{method: "GET"} = conn ->
+          :ok = Billing.mark_checkout_session_closed(invoice.uuid, "cs_late", "payment_failed")
+          Req.Test.json(conn, %{"status" => "complete"})
+
+        conn ->
+          answer(conn, :completed)
+      end)
+
+      capture_log(fn -> assert {:ok, :skipped} = dun(subscription) end)
+
+      assert_enqueued(
+        worker: SubscriptionDunningWorker,
+        args: %{subscription_uuid: subscription.uuid}
+      )
+    end
+  end
+
+  # A provider that cannot close its sessions has nothing to be asked, on or off.
+  test "a switched-off provider that cannot close sessions holds no charge back" do
+    subscription = due!()
+    invoice = subscription |> period_invoice!() |> with_session("ep_left", :everypay)
+    Settings.update_setting("billing_everypay_enabled", "false")
+    stripe(expire: :down)
+
+    assert {:ok, %Subscription{status: "active"}} = renew(subscription)
+    assert stored(invoice).status == "paid"
+  end
+
+  describe "a failed payment frees only what waits for it" do
+    test "a session dunning left on record, when it reports its payment failed" do
+      {subscription, invoice} = at_the_end(:cap)
+      stripe(expire: :down)
+      capture_log(fn -> dun(subscription) end)
+      assert Invoice.payment_uncertain(stored(invoice))
+
+      capture_log(fn ->
+        :ok = Billing.mark_checkout_session_closed(invoice.uuid, "cs_end", "payment_failed")
+      end)
+
+      assert Invoice.payment_uncertain(stored(invoice)) == nil
+    end
+
+    test "not a doubt about another charge" do
+      invoice = sent_invoice!() |> with_session("cs_one")
+
+      {:ok, _} = Billing.put_payment_uncertain(stored(invoice), "everypay", :charge_interrupted)
+
+      set_checkout(invoice, "cs_one", %{
+        "closed_at" => ago(10),
+        "closed_reason" => "completed"
+      })
+
+      :ok = Billing.mark_checkout_session_closed(invoice.uuid, "cs_one", "payment_failed")
+
+      assert %{"reason" => ":charge_interrupted"} = Invoice.payment_uncertain(stored(invoice))
+    end
+
+    test "money recorded in part does not drop a doubt about another charge" do
+      invoice = sent_invoice!() |> with_session("cs_one")
+      stripe(expire: :completed)
+      {:ok, _} = Billing.put_payment_uncertain(stored(invoice), "everypay", :charge_interrupted)
+
+      capture_log(fn ->
+        {:ok, _} =
+          Billing.record_payment(
+            stored(invoice),
+            %{amount: Decimal.new("40.00"), payment_method: "bank"},
+            fixture_user()
+          )
+      end)
+
+      assert %{"reason" => ":charge_interrupted"} = Invoice.payment_uncertain(stored(invoice))
+    end
+
+    test "a record of a broken shape does not fail the payment" do
+      invoice = sent_invoice!() |> with_session("cs_one")
+      set_checkout(invoice, "cs_one", %{"earlier" => ["not a record"]})
+
+      capture_log(fn -> assert {:ok, _} = Billing.mark_invoice_paid(stored(invoice)) end)
+
+      assert stored(invoice).status == "paid"
+    end
+  end
+
+  describe "a charge put off at a provider without idempotency keys" do
+    test "leaves no mark that would read as a charge that may have gone through" do
+      subscription = due!("everypay")
+      invoice = subscription |> period_invoice!() |> with_session("cs_wait")
+      stripe(expire: :down)
+
+      capture_log(fn -> assert {:ok, :checkout_open} = renew(subscription) end)
+
+      assert Invoice.payment_uncertain(stored(invoice)) == nil
+    end
+  end
+
+  describe "closing after money was recorded" do
+    test "does not hold the admin while the provider is slow", %{admin: admin} do
+      Application.put_env(:phoenix_kit_billing, :checkout_close_timeout_ms, 100)
+
+      on_exit(fn ->
+        Application.delete_env(:phoenix_kit_billing, :checkout_close_timeout_ms)
+      end)
+
+      invoice = sent_invoice!() |> with_session("cs_slow")
+      stripe(expire: {:slow, 30_000})
+
+      {microseconds, _} =
+        :timer.tc(fn ->
+          capture_log(fn -> assert {:ok, _} = Billing.mark_invoice_paid(stored(invoice)) end)
+        end)
+
+      assert microseconds < 10_000_000
+      assert checkout(invoice)["close_failed_at"]
+      assert told?(admin, "could not be closed")
+    end
+
+    test "reads a session back once, not with repeats" do
+      invoice = sent_invoice!() |> with_session("cs_500")
+      stripe(expire: :error500)
+      paths()
+
+      capture_log(fn -> {:ok, _} = Billing.mark_invoice_paid(stored(invoice)) end)
+
+      assert Enum.count(paths(), &(&1 == "GET /v1/checkout/sessions/cs_500")) == 1
+    end
   end
 end

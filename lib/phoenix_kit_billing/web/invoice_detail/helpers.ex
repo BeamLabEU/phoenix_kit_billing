@@ -258,6 +258,13 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
     end
   end
 
+  @doc "The checkout sessions the customer paid through, as the admin looks them up."
+  def paid_sessions(invoice),
+    do:
+      invoice.metadata
+      |> PhoenixKitBilling.CheckoutClosing.completed_sessions()
+      |> Enum.join(", ")
+
   # The first recorded session that can still be paid and matches `which`.
   defp open_record(invoice, which) do
     invoice.metadata

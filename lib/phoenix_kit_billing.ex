@@ -5699,6 +5699,8 @@ defmodule PhoenixKitBilling do
       when is_binary(session_id) do
     if is_binary(invoice_uuid) and UUIDUtils.valid?(invoice_uuid) do
       unwrap_transaction(fn ->
+        LockWait.limit(repo())
+
         with %Invoice{metadata: metadata} = locked <-
                fetch_locked_invoice(%Invoice{uuid: invoice_uuid}),
              stored = metadata || %{},
@@ -5972,13 +5974,50 @@ defmodule PhoenixKitBilling do
   When the money WAS taken, record the payment on the invoice instead. A flag that was
   already cleared queues nothing.
 
-  Returns what `clear_payment_uncertain/1` does.
+  A flag that waited for a checkout session also needs that session's page to take no
+  more money: the sessions that can still be paid are closed at the provider first. One
+  that turns out paid flags the invoice again, and while the provider does not answer
+  for one the confirmation is refused with `{:error, {:checkout_still_open, until}}`
+  (`until`: when the page expires; after that it is accepted without the provider).
+
+  Returns what `clear_payment_uncertain/1` does, or that refusal.
   """
   def confirm_no_payment_taken(%Invoice{} = invoice) do
-    with {:ok, {cleared?, stored}} <- take_payment_uncertain(invoice) do
-      _ = if cleared?, do: queue_retry_after_check(stored)
+    with {:ok, paid} <- close_checked_checkouts(invoice),
+         {:ok, {cleared?, stored}} <- take_payment_uncertain(invoice) do
+      stored = if cleared?, do: flag_paid_checkouts(stored, paid), else: stored
+      # One that turned out paid after all has flagged it again: nothing to retry.
+      _ = if cleared? and !Invoice.payment_uncertain(stored), do: queue_retry_after_check(stored)
       {:ok, stored}
     end
+  end
+
+  # The admin checked the provider for a checkout session: its page must take no more
+  # money either before that is believed.
+  defp close_checked_checkouts(%Invoice{} = invoice) do
+    with true <- CheckoutClosing.waits_for_checkout?(Invoice.payment_uncertain(invoice)),
+         %Invoice{} = stored <- repo().get(Invoice, invoice.uuid) do
+      CheckoutClosing.before_no_payment(stored)
+    else
+      _ -> {:ok, []}
+    end
+  end
+
+  defp flag_paid_checkouts(stored, []), do: stored
+
+  defp flag_paid_checkouts(%Invoice{uuid: uuid} = stored, paid) do
+    CheckoutClosing.flag_paid(uuid, paid)
+    repo().get(Invoice, uuid) || stored
+  end
+
+  @doc false
+  # The provider's own word that the payment of a completed session failed: the flag
+  # that waited for it goes, and the retry follows.
+  def release_failed_checkout(%Invoice{} = invoice) do
+    with {:ok, {true, stored}} <- take_payment_uncertain(invoice),
+         do: queue_retry_after_check(stored)
+
+    :ok
   end
 
   defp queue_retry_after_check(%Invoice{subscription_uuid: uuid, metadata: metadata})

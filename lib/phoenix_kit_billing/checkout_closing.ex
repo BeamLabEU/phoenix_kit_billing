@@ -12,6 +12,10 @@ defmodule PhoenixKitBilling.CheckoutClosing do
   # `"closed_at"` is asked about, past its expiry too: a session paid before it
   # expired looks expired here while its webhook is still on the way.
   #
+  # Only the provider's own word closes a session. One it cannot give - switched off,
+  # keys that do not know the session, a request that fails or crashes - leaves it
+  # unknown, never unpaid; three days past the session's expiry an admin has to look.
+  #
   # The provider is asked outside any transaction, and what came of it is written to
   # the session's record under the invoice's row lock. After a record was made,
   # nothing here fails: the record stands whatever the provider says, and a session
@@ -39,15 +43,17 @@ defmodule PhoenixKitBilling.CheckoutClosing do
   @webhook_window_seconds 3 * 24 * 3600
   # A session recorded without an expiry is taken to live as long as Stripe's do.
   @session_lifetime_seconds 24 * 3600
+  # How long the closing after a record waits for the provider: the record already
+  # stands, and an admin or a webhook is waiting for the answer.
+  @close_timeout_ms 5_000
 
   @typedoc """
   What closing a session came to: `:closed` (it can no longer be paid),
-  `:not_supported` (the provider cannot close its sessions), `:unavailable` (the
-  provider is not configured any more), `:completed` (the customer paid through it
-  already) or `{:error, reason}` (not known: it may still be open, or be paid).
+  `:not_supported` (the provider cannot close its sessions), `:completed` (the
+  customer paid through it already) or `{:error, reason}` (not known: it may still be
+  open, or be paid).
   """
-  @type outcome ::
-          :closed | :not_supported | :unavailable | :completed | {:error, term()}
+  @type outcome :: :closed | :not_supported | :completed | {:error, term()}
 
   # -- the records ------------------------------------------------------------------
 
@@ -148,32 +154,14 @@ defmodule PhoenixKitBilling.CheckoutClosing do
 
   # -- asking the provider ----------------------------------------------------------
 
-  @doc """
-  Closes a session at its provider. One the provider does not know counts as closed.
-  """
-  @spec expire(String.t() | atom(), String.t()) :: outcome()
-  def expire(provider, session_id) do
-    case close_at_provider(provider, session_id) do
-      {:error, :checkout_not_found} -> :closed
-      outcome -> outcome
-    end
-  end
-
-  # For a recorded session: one the provider does not know (its keys or account were
-  # changed) is not taken for unpaid while a payment through it may still be reported.
-  defp ask(%{"provider" => provider, "provider_session_id" => id} = record) do
-    case close_at_provider(provider, id) do
-      {:error, :checkout_not_found} = gone ->
-        if awaited?(record), do: gone, else: :closed
-
-      outcome ->
-        outcome
-    end
-  end
+  defp ask(%{"provider" => provider, "provider_session_id" => id}),
+    do: close_at_provider(provider, id)
 
   # Written by hand, without a provider: nothing to ask.
   defp ask(_record), do: :not_supported
 
+  # A provider name this release does not know raises in the registry: caught, like
+  # any other request that cannot be made.
   defp close_at_provider(provider, session_id) do
     case Providers.expire_checkout_session(provider, session_id) do
       :ok ->
@@ -183,13 +171,31 @@ defmodule PhoenixKitBilling.CheckoutClosing do
         :not_supported
 
       {:error, reason} when reason in [:provider_not_available, :provider_not_found] ->
-        :unavailable
+        {:error, :provider_unavailable}
 
       {:error, :checkout_completed} ->
         :completed
 
       {:error, reason} ->
         {:error, reason}
+    end
+  rescue
+    # Its name only: the message of an exception may quote the provider.
+    exception -> {:error, {:raised, exception.__struct__}}
+  catch
+    kind, _reason -> {:error, {kind, :checkout_request_failed}}
+  end
+
+  # `ask/1` that gives up.
+  defp ask_briefly(record) do
+    timeout =
+      Application.get_env(:phoenix_kit_billing, :checkout_close_timeout_ms, @close_timeout_ms)
+
+    task = Task.async(fn -> ask(record) end)
+
+    case Task.yield(task, timeout) || Task.shutdown(task, :brutal_kill) do
+      {:ok, outcome} -> outcome
+      _no_answer -> {:error, :timeout}
     end
   end
 
@@ -254,10 +260,6 @@ defmodule PhoenixKitBilling.CheckoutClosing do
         :ok
 
       :not_supported ->
-        :ok
-
-      :unavailable ->
-        warn_left_open(invoice, record["provider"])
         :ok
 
       :completed ->
@@ -390,6 +392,12 @@ defmodule PhoenixKitBilling.CheckoutClosing do
         Billing.mark_checkout_session_closed(invoice.uuid, id, "replaced")
         :closed
 
+      # Other keys, another account: the customer must still be able to pay. The old
+      # one stays on record, and a later charge asks about it.
+      {:error, :checkout_not_found} ->
+        close_failed(invoice, record["provider"], id, :checkout_not_found)
+        :unknown
+
       {:error, reason} = error ->
         close_failed(invoice, record["provider"], id, reason)
         error
@@ -483,13 +491,12 @@ defmodule PhoenixKitBilling.CheckoutClosing do
 
   defp left_by_void(_invoice, _record, :closed), do: :closed
 
-  # Billing has no way to reach that provider any more (switched off or its keys
-  # removed): voided as before, with the payment-after-void trail as the backstop,
-  # rather than an invoice nobody can void.
-  defp left_by_void(invoice, record, :unavailable) do
+  # Voided although nobody could say what became of it (`void_under_review`): the
+  # payment-after-void trail is the backstop.
+  defp left_by_void(invoice, record, {:error, reason}) do
     Logger.warning(
       "Invoice #{invoice.invoice_number} voided with its #{record["provider"]} checkout " <>
-        "session left open: the provider is not available to close it"
+        "session left open: #{brief(reason)}"
     )
 
     :left_open
@@ -516,6 +523,12 @@ defmodule PhoenixKitBilling.CheckoutClosing do
       {record, {:error, reason}} ->
         warn_open_after_void(invoice, record, reason)
 
+        # Still payable: admins hear of it, and the invoice shows it.
+        if not expired?(record) do
+          note_close_failed(invoice.uuid, record["provider_session_id"])
+          Notifications.payment_failed(invoice, :checkout_not_closed)
+        end
+
       _ ->
         :ok
     end)
@@ -539,6 +552,15 @@ defmodule PhoenixKitBilling.CheckoutClosing do
 
   # On the locked, void invoice: nothing is due on it, so `flag/4` would leave no mark.
   defp mark_void(%Invoice{} = locked, completed, unanswered) do
+    completed = still_open(locked, completed)
+    unanswered = still_open(locked, unanswered)
+
+    if completed == [] and unanswered == [],
+      do: :settled,
+      else: put_void_mark(locked, completed, unanswered)
+  end
+
+  defp put_void_mark(locked, completed, unanswered) do
     locked =
       locked
       |> close_records(completed, "completed")
@@ -630,8 +652,17 @@ defmodule PhoenixKitBilling.CheckoutClosing do
   end
 
   defp flag(%Invoice{} = locked, records, {closing, closed_reason}, reason) do
-    locked = close_records(locked, closing, closed_reason)
+    case still_open(locked, records) do
+      [] ->
+        :settled
 
+      open ->
+        closing = Enum.filter(closing, &(&1 in open))
+        flag_open(close_records(locked, closing, closed_reason), open, reason)
+    end
+  end
+
+  defp flag_open(locked, records, reason) do
     cond do
       not Invoice.payable?(locked) or not Decimal.positive?(Invoice.remaining_amount(locked)) ->
         :settled
@@ -647,6 +678,19 @@ defmodule PhoenixKitBilling.CheckoutClosing do
     end
   end
 
+  # Those of `records` still in question on the locked row: the provider was asked
+  # without it, and a webhook may have booked, held or failed the payment since.
+  defp still_open(%Invoice{} = locked, records) do
+    current = records(locked.metadata)
+
+    Enum.filter(records, fn %{"provider_session_id" => id} ->
+      case Enum.find(current, &(&1["provider_session_id"] == id)) do
+        nil -> false
+        record -> record["closed_reason"] in [nil | @unsettled]
+      end
+    end)
+  end
+
   @doc """
   The provider says the payment of a session the customer completed failed: nothing
   was taken through it, so the invoice waiting on it alone can be charged or paid
@@ -659,7 +703,7 @@ defmodule PhoenixKitBilling.CheckoutClosing do
            false <- waiting_on_another?(invoice),
            %{"reason" => reason} when reason in @waiting_reasons <-
              Invoice.payment_uncertain(invoice) do
-        Billing.confirm_no_payment_taken(invoice)
+        Billing.release_failed_checkout(invoice)
       end
     end)
   end
@@ -674,7 +718,8 @@ defmodule PhoenixKitBilling.CheckoutClosing do
         LockWait.limit(repo)
 
         with %Invoice{} = locked <- lock_invoice(invoice_uuid, repo),
-             %{"closed_reason" => reason} when reason in @unsettled <-
+             %{"closed_reason" => reason}
+             when reason in ["payment_failed" | @unsettled] <-
                Enum.find(records(locked.metadata), &(&1["provider_session_id"] == session_id)) do
           {:ok, put_checkout(locked, session_id, &Map.put(&1, "closed_reason", "payment_failed"))}
         else
@@ -702,6 +747,68 @@ defmodule PhoenixKitBilling.CheckoutClosing do
     end)
   end
 
+  @doc """
+  Before an admin's "no payment was taken" is accepted: every session still on record
+  as open and still payable is closed at its provider. One past its expiry takes no
+  money any more and is not asked about.
+
+  `{:ok, paid}` closes the records here, so that nothing waits for them again, except
+  `paid`, the sessions the customer turns out to have paid through
+  (`flag_paid/2` then). `{:error, {:checkout_still_open, until}}` when the provider
+  does not answer for one that can still be paid: accepted, the admin's word would let
+  the invoice be charged while its page still takes money.
+  """
+  @spec before_no_payment(Invoice.t()) ::
+          {:ok, [map()]} | {:error, {:checkout_still_open, DateTime.t()}}
+  def before_no_payment(%Invoice{} = invoice) do
+    {gone, live} = Enum.split_with(unclosed(invoice.metadata), &expired?/1)
+    asked = Enum.map(live, &{&1, ask_outside_transaction(&1)})
+
+    for({record, {:error, _}} <- asked, do: ends_at(record))
+    |> case do
+      [] ->
+        closed = for {record, answer} <- asked, answer != :completed, do: record
+
+        Enum.each(gone ++ closed, fn %{"provider_session_id" => id} ->
+          change_record(invoice.uuid, id, &closed(&1, "checked"))
+        end)
+
+        {:ok, with_answer(asked, :completed)}
+
+      open ->
+        {:error, {:checkout_still_open, Enum.max(open, DateTime)}}
+    end
+  end
+
+  # A caller's transaction holds rows: the provider is not asked, so it has not said.
+  defp ask_outside_transaction(record) do
+    if RepoHelper.repo().in_transaction?(),
+      do: {:error, :in_transaction},
+      else: ask_briefly(record)
+  end
+
+  @doc "Flags the invoice for the sessions that turned out paid: `paid` of `before_no_payment/1`."
+  @spec flag_paid(String.t(), [map()]) :: :ok
+  def flag_paid(_invoice_uuid, []), do: :ok
+
+  def flag_paid(invoice_uuid, paid) do
+    outside_transaction(invoice_uuid, fn _invoice ->
+      flag_and_tell(invoice_uuid, &flag_completed(&1, paid))
+    end)
+  end
+
+  @doc "Whether this flag is for a session the customer paid through."
+  @spec completed?(map() | nil) :: boolean()
+  def completed?(%{"reason" => reason}), do: reason == inspect(:checkout_completed)
+  def completed?(_flag), do: false
+
+  @doc "The sessions recorded as paid through, for an admin to look up."
+  @spec completed_sessions(map() | nil) :: [String.t()]
+  def completed_sessions(metadata) do
+    for %{"closed_reason" => "completed", "provider_session_id" => id} <- records(metadata),
+        do: id
+  end
+
   @doc "Whether this `metadata[\"payment_uncertain\"]` is for a session nobody could ask about."
   @spec unanswered?(map() | nil) :: boolean()
   def unanswered?(%{"reason" => reason}), do: reason == inspect(:checkout_unanswered)
@@ -727,15 +834,12 @@ defmodule PhoenixKitBilling.CheckoutClosing do
   defp close_one(invoice, %{"provider" => provider} = record, closed_reason, completed) do
     %{"provider_session_id" => id} = record
 
-    case ask(record) do
+    case ask_briefly(record) do
       :closed ->
         Billing.mark_checkout_session_closed(invoice.uuid, id, closed_reason)
 
       :not_supported ->
         :ok
-
-      :unavailable ->
-        warn_left_open(invoice, provider)
 
       :completed ->
         completed.(invoice, record)
@@ -758,8 +862,17 @@ defmodule PhoenixKitBilling.CheckoutClosing do
 
   # Paid through the session, and money recorded another way: what is still due waits
   # for the session's webhook, or an admin.
-  defp paid_another_way(%Invoice{} = invoice, checkout) do
-    flag_and_tell(invoice.uuid, &flag_completed(&1, [checkout]))
+  defp paid_another_way(%Invoice{} = invoice, %{"provider_session_id" => id} = checkout) do
+    with :settled <- flag_and_tell(invoice.uuid, &flag_completed(&1, [checkout])),
+         do: tell_paid_twice(invoice.uuid, id)
+  end
+
+  # Nothing left due, and the page was paid through all the same: that money has no
+  # invoice to go to. The webhook holds it when it comes; if it is lost, only this says so.
+  defp tell_paid_twice(invoice_uuid, session_id) do
+    with %Invoice{status: "paid"} = invoice <- RepoHelper.repo().get(Invoice, invoice_uuid),
+         true <- session_id in completed_sessions(invoice.metadata),
+         do: Notifications.payment_failed(invoice, :paid_through_page)
   end
 
   # The session's own payment: closed by the customer paying it, nothing to ask.
@@ -790,8 +903,12 @@ defmodule PhoenixKitBilling.CheckoutClosing do
         "could not be closed: #{brief(reason)}"
     )
 
+    note_close_failed(invoice.uuid, session_id)
+  end
+
+  defp note_close_failed(invoice_uuid, session_id) do
     at = DateTime.to_iso8601(UtilsDate.utc_now())
-    change_record(invoice.uuid, session_id, &Map.put(&1, "close_failed_at", at))
+    change_record(invoice_uuid, session_id, &Map.put(&1, "close_failed_at", at))
   end
 
   # `fun` over the record of `session_id`, under the invoice's row lock.
@@ -805,13 +922,6 @@ defmodule PhoenixKitBilling.CheckoutClosing do
         with %Invoice{} = locked <- lock_invoice(invoice_uuid, repo),
              do: put_checkout(locked, session_id, fun)
       end)
-  end
-
-  defp warn_left_open(%Invoice{} = invoice, provider) do
-    Logger.warning(
-      "Invoice #{invoice.invoice_number}: its #{provider} checkout session is left open, " <>
-        "as the provider is not available to close it"
-    )
   end
 
   # On the locked row: `fun` over the record of `session_id`.
