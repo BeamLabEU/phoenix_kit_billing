@@ -525,15 +525,20 @@ defmodule PhoenixKitBilling.OrderPaymentTest do
     defp capture_stripe_body do
       test_pid = self()
 
-      Req.Test.stub(__MODULE__, fn conn ->
-        {:ok, body, conn} = Plug.Conn.read_body(conn)
-        send(test_pid, {:stripe_body, URI.decode_query(body)})
+      Req.Test.stub(__MODULE__, fn
+        # A payment recorded closes the invoice's open session: not a session opened.
+        %{request_path: "/v1/checkout/sessions/" <> _} = conn ->
+          Req.Test.json(conn, %{"object" => "checkout.session", "status" => "expired"})
 
-        Req.Test.json(conn, %{
-          "id" => "cs_amount",
-          "url" => "https://x.test/",
-          "expires_at" => 4_102_444_800
-        })
+        conn ->
+          {:ok, body, conn} = Plug.Conn.read_body(conn)
+          send(test_pid, {:stripe_body, URI.decode_query(body)})
+
+          Req.Test.json(conn, %{
+            "id" => "cs_amount",
+            "url" => "https://x.test/",
+            "expires_at" => 4_102_444_800
+          })
       end)
     end
 

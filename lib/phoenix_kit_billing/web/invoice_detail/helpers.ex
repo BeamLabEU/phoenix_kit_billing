@@ -200,8 +200,9 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
   paid or no secret is there to sign the link with.
   """
   def pay_link(invoice) do
-    if PhoenixKitBilling.Invoice.payable?(invoice) and PhoenixKitBilling.InvoiceLinks.available?(),
-      do: PhoenixKitBilling.InvoiceLinks.pay_url(invoice)
+    if PhoenixKitBilling.Invoice.payable?(invoice) and
+         PhoenixKitBilling.InvoiceLinks.available?(),
+       do: PhoenixKitBilling.InvoiceLinks.pay_url(invoice)
   end
 
   @doc """
@@ -226,7 +227,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
   def void_checkout_note(invoice) do
     paid? = Decimal.positive?(invoice.paid_amount || Decimal.new(0))
 
-    case not paid? && PhoenixKitBilling.open_checkout(invoice.metadata || %{}) do
+    case not paid? && open_record(invoice, fn _ -> true end) do
       %{"provider" => provider} when is_binary(provider) ->
         if PhoenixKitBilling.Providers.closes_checkout?(provider),
           do: {:closed, provider},
@@ -235,6 +236,42 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
       _ ->
         nil
     end
+  end
+
+  @doc """
+  Whether voiding this invoice needs the admin to confirm a payment under review.
+  One that holds money is refused whatever they say.
+  """
+  def void_needs_review?(invoice) do
+    not Decimal.positive?(invoice.paid_amount || Decimal.new(0)) and
+      PhoenixKitBilling.Invoice.payment_under_review?(invoice)
+  end
+
+  @doc """
+  The provider of an open checkout that could not be closed after money came in, or
+  nil.
+  """
+  def unclosed_checkout_provider(invoice) do
+    case open_record(invoice, &Map.has_key?(&1, "close_failed_at")) do
+      %{"provider" => provider} -> provider
+      nil -> nil
+    end
+  end
+
+  @doc "The checkout sessions the customer paid through, as the admin looks them up."
+  def paid_sessions(invoice),
+    do:
+      invoice.metadata
+      |> PhoenixKitBilling.CheckoutClosing.completed_sessions()
+      |> Enum.join(", ")
+
+  # The first recorded session that can still be paid and matches `which`.
+  defp open_record(invoice, which) do
+    invoice.metadata
+    |> PhoenixKitBilling.CheckoutClosing.unclosed()
+    |> Enum.find(fn record ->
+      PhoenixKitBilling.open_checkout(%{"checkout" => record}) != nil and which.(record)
+    end)
   end
 
   @doc """

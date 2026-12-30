@@ -401,17 +401,28 @@ defmodule PhoenixKitBilling.Providers do
 
   Returns `:ok`, `{:error, :checkout_completed}` when the customer already paid
   through the session, `{:error, :not_supported}` when the provider cannot close
-  its sessions (`expire_checkout_session/1` is optional), or another
-  `{:error, reason}`. A provider that is not configured answers
+  its sessions (`expire_checkout_session/1` is optional; configured or not), or another
+  `{:error, reason}`. A provider that could but is not configured answers
   `{:error, :provider_not_available}`.
   """
   @spec expire_checkout_session(atom() | String.t(), String.t()) :: :ok | {:error, term()}
   def expire_checkout_session(provider, session_id) when is_binary(session_id) do
-    with {:ok, module} <- get_available_provider(provider) do
-      if function_exported?(module, :expire_checkout_session, 1),
-        do: module.expire_checkout_session(session_id),
-        else: {:error, :not_supported}
+    if never_closes?(provider) do
+      {:error, :not_supported}
+    else
+      with {:ok, module} <- get_available_provider(provider),
+           do: module.expire_checkout_session(session_id)
     end
+  end
+
+  # A known provider without the optional callback: there is nothing to ask it.
+  defp never_closes?(provider) do
+    provider_exists?(provider) and
+      not function_exported?(
+        Code.ensure_loaded!(get_provider(provider)),
+        :expire_checkout_session,
+        1
+      )
   end
 
   @doc """

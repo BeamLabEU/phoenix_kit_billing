@@ -41,6 +41,7 @@ defmodule PhoenixKitBilling.Notifications do
   alias PhoenixKit.Users.Permissions
   alias PhoenixKit.Users.Roles
   alias PhoenixKit.Utils.Routes
+  alias PhoenixKitBilling.CheckoutClosing
   alias PhoenixKitBilling.LogBrief
   alias PhoenixKitBilling.Paths
 
@@ -113,7 +114,10 @@ defmodule PhoenixKitBilling.Notifications do
   at the provider. `:currency_mismatch`, `:second_payment` and
   `:exceeds_remaining` are payments the provider confirmed and billing did not
   book (`Invoice.unbooked_payments/1`), and `:payment_uncertain` a charge that may
-  have gone through (`Invoice.payment_uncertain/1`); these link to the invoice.
+  have gone through (`Invoice.payment_uncertain/1`). `:checkout_not_closed` is an
+  open checkout session that could not be closed after money came in another way,
+  and `:paid_through_page` one paid through although the invoice is paid already.
+  These link to the invoice.
   """
   def payment_failed(invoice, reason) do
     safely(fn ->
@@ -135,7 +139,9 @@ defmodule PhoenixKitBilling.Notifications do
     :second_payment,
     :exceeds_remaining,
     :not_recorded,
-    :payment_uncertain
+    :payment_uncertain,
+    :checkout_not_closed,
+    :paid_through_page
   ]
 
   defp payment_failed_link(%{uuid: uuid}, reason) when is_binary(uuid) and reason in @on_invoice,
@@ -168,9 +174,32 @@ defmodule PhoenixKitBilling.Notifications do
       "hand or refund it at the payment provider"
   end
 
+  defp payment_failed_text(invoice, :checkout_not_closed) do
+    "The open checkout of #{number(invoice)} could not be closed at the payment " <>
+      "provider: the customer may still be able to pay through it"
+  end
+
+  defp payment_failed_text(invoice, :paid_through_page) do
+    "#{number(invoice)} is paid, and its payment page was also paid through: if that " <>
+      "is a different payment, refund it at the payment provider"
+  end
+
   defp payment_failed_text(invoice, :payment_uncertain) do
-    "The last charge for #{number(invoice)} may have gone through at the payment " <>
-      "provider: check the provider before charging again"
+    flag = invoice.metadata["payment_uncertain"]
+
+    cond do
+      CheckoutClosing.unanswered?(flag) ->
+        "The checkout of #{number(invoice)} may have been paid: the payment provider " <>
+          "could not be asked in time. Check the provider before charging again"
+
+      CheckoutClosing.completed?(flag) ->
+        "The payment page of #{number(invoice)} was paid through and the payment has " <>
+          "not arrived: look up its checkout session at the payment provider"
+
+      true ->
+        "The last charge for #{number(invoice)} may have gone through at the payment " <>
+          "provider: check the provider before charging again"
+    end
   end
 
   defp payment_failed_text(invoice, {:not_charged, reason}),

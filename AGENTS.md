@@ -232,6 +232,7 @@ lib/phoenix_kit_billing.ex               # PhoenixKit.Module behaviour + main co
 lib/phoenix_kit_billing/
 ├── activity.ex                          # Activity-log wrapper (module key + actor role)
 ├── application_integration.ex           # Provider registration at boot
+├── checkout_closing.ex                  # Closes an invoice's open checkout when money is taken another way
 ├── core_compat.ex                       # Declared core API surface + boot report
 ├── document_branding.ex                 # Logo + footer text for printed documents and emails
 ├── email_defaults.ex                    # Default invoice/receipt email copy
@@ -286,16 +287,65 @@ Invoice status workflow: `draft → sent → paid`, with `sent → overdue → p
 `→ void` as the exits. `sent → overdue` is the daily renewal run's
 (`SubscriptionRenewalWorker` batch calls `mark_overdue_invoices/0`, trash excluded). An invoice holding money is not voided
 (`:invoice_has_payments`): it is refunded, and the refund that takes it to zero
-voids it. A void first closes an open checkout session recorded on the invoice
-(`metadata["checkout"]`, not `closed_at`, not past `expires_at`) through the
-provider's optional `expire_checkout_session/1`, outside the row lock: refused with
-`:checkout_completed` when the customer paid through it and with
-`{:checkout_not_closed, reason}` when the provider cannot be reached
-(`close_checkout: false` skips the step); a provider that cannot close sessions or
-is no longer configured voids as before, with a warning; a session recorded meanwhile goes round
-again (three rounds, then `:checkout_reopened`). Recording a new session closes the
-open one it replaces, and a refund that voids a part-paid invoice closes its open
-session after the commit.
+voids it. A void first closes every checkout session recorded on the invoice without
+`closed_at` (`metadata["checkout"]` and its `"earlier"`), past `expires_at` too, through
+the provider's optional `expire_checkout_session/1`, outside the row lock: refused with
+`:checkout_completed` when the customer paid through one (the invoice flagged, so a second
+void with `void_under_review: true` goes through), with
+`{:checkout_not_closed, reason}` while the provider cannot say
+(`close_checkout: false` skips the step) and, three days past a session's expiry, with
+`:payment_under_review`, the invoice flagged (`void_under_review: true` overrides). A
+provider that cannot close sessions voids as before; a session recorded meanwhile goes
+round again (three rounds, then `:checkout_reopened`). A refund that voids a part-paid
+invoice closes its recorded sessions after the commit; the refund stands whatever
+they answer, and one paid through (or unanswered for three days past its expiry) is
+flagged on the invoice for an admin.
+
+**The open checkout and money taken another way** (`CheckoutClosing`).
+`metadata["checkout"]` is the session handed out last; `["checkout"]["earlier"]`
+keeps those it replaced that could not be closed (and those the customer completed,
+until the payment is booked or an admin checked). Closed ones are dropped when the
+next session is recorded. A charge of a saved method (signup, renewal, dunning)
+first closes every recorded session without `closed_at` - **past its expiry too**,
+since a session paid before it expired looks expired while its webhook is still on
+the way - between the claim and the charge, only when a charge would follow.
+**Only the provider's own word closes a session.** Switched off, keys that do not know
+the session (`{:error, :checkout_not_found}`), a failed or crashing request, a provider
+name the release does not know: all are "unknown", never "unpaid". While it cannot say,
+the charge is put off (`{:ok, :checkout_open}`, no dunning attempt counted) for up to
+three days past the session's expiry (the webhook redelivery window; a record without
+`expires_at` counts 24 h from `created_at`), and after that the invoice is flagged
+`payment_uncertain` (reason `:checkout_unanswered`) for an admin instead of being
+charged - also a charge through another provider. The grace period keeps running while
+a charge is put off. Before dunning ends a subscription over the attempt cap or the
+grace period, the sessions are asked about once more: one paid through, or with no
+answer, flags the invoice (`:checkout_completed` / `:checkout_unanswered`) and the
+subscription stays past due (`cancel_at_period_end` ends it without asking). One the
+customer already paid through is never charged: the invoice is flagged
+`payment_uncertain` (reason `:checkout_completed`) until the webhook books the
+payment, the provider reports it failed, or an admin checks. When the admin finds no
+payment (`confirm_no_payment_taken/1`), a session still payable is closed at the
+provider first: while it does not answer for one, the confirmation is refused
+(`{:error, {:checkout_still_open, until}}`, at most until the page expires), and one that
+turns out paid flags the invoice again. The records are then closed here, past-expiry
+ones without asking, so that nothing waits for them again.
+The invoice is read again under its row lock before anything is flagged: a payment
+the webhook booked, held or failed meanwhile leaves no flag. After a recorded payment
+or a hold the sessions are closed outside any transaction, each waiting 5 s at most
+(`:checkout_close_timeout_ms`); the record stands whatever the provider says, and a
+failed close of a session not yet past its expiry is logged, kept as its
+`close_failed_at` and sent to admins (`:checkout_not_closed`). Money recorded on an
+invoice whose page was paid through as well, with nothing left due, is told to admins
+(`:paid_through_page`). Before a new session is made, the recorded ones are closed:
+one paid through stops the link (`:payment_under_review`, the invoice flagged). While
+the provider cannot say about one, no new link is made: the live one is handed out
+again if it still asks for what is due (`"amount_due"`, `"currency"` on the record),
+else `:payment_service_unanswered`; three days past its expiry the invoice goes to an
+admin. One the keys do not know, or whose provider is switched off or gone, does not stop
+the link: it stays on record beside the new one, and a charge still asks about it. A call made inside a caller's transaction closes nothing. A provider without
+`expire_checkout_session/1` is charged as before. No new session is recorded on an
+invoice under review, and `void_invoice/3` refuses one (`:payment_under_review`)
+unless `void_under_review: true`.
 
 **Refunds that move money.** `record_refund/3` only books; `refund_at_provider/3`
 (`ProviderRefunds`) calls `Providers.create_refund/4` for the invoice's provider

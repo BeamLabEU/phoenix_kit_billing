@@ -20,6 +20,7 @@ defmodule PhoenixKitBilling.ProviderReplyLogsTest do
   alias PhoenixKitBilling.Web.WebhookController
 
   alias PhoenixKitBilling.Workers.{
+    SubscriptionCharge,
     SubscriptionDunningWorker,
     SubscriptionRenewalWorker
   }
@@ -592,13 +593,13 @@ defmodule PhoenixKitBilling.ProviderReplyLogsTest do
         clean!(
           capture_log(fn ->
             stored = Repo.get!(Invoice, invoice.uuid)
-            assert :ok = Billing.record_checkout_session(stored, :stripe, session("cs_2"))
+
+            assert {:error, :payment_service_unanswered} =
+                     Billing.record_checkout_session(stored, :stripe, session("cs_2"))
           end)
         )
 
-      assert log =~
-               "Checkout session cs_1 replaced by a newer one could not be closed at stripe: " <>
-                 @stripe_kind
+      assert log =~ "its stripe checkout session cs_1 could not be closed: " <> @stripe_kind
     end
 
     test "when it could not be recorded" do
@@ -684,7 +685,11 @@ defmodule PhoenixKitBilling.ProviderReplyLogsTest do
 
       stripe_error(500)
 
-      log = clean!(capture_log(fn -> dun(subscription) end))
+      # Dunning leaves such a subscription to an admin; ending it outright does not ask.
+      stored = Repo.get!(Subscription, subscription.uuid)
+
+      log =
+        clean!(capture_log(fn -> SubscriptionCharge.end_subscription(stored, "test") end))
 
       assert log =~
                "Invoice #{invoice.invoice_number} left open on ended subscription " <>

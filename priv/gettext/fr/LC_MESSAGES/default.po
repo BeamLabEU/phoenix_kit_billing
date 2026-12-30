@@ -5800,6 +5800,46 @@ msgstr "Recherche en cours…"
 msgid "No matches"
 msgstr "Aucun résultat"
 
+#, elixir-autogen, elixir-format
+msgid "The customer's open checkout at %{provider} could not be closed: it may still take money for this invoice."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "The last charge for this invoice may have gone through at the payment provider."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "A payment is held on this invoice and has not been dealt with."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Voided, it is out of the way of a new invoice, and the same money may be taken again."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "I checked the payment at the provider: void the invoice anyway"
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "The checkout of this invoice may have been paid: %{provider} could not be asked in time. Check the provider before charging again."
+msgstr "Le paiement en ligne de cette facture a peut-être été effectué : %{provider} n'a pas pu être interrogé à temps. Vérifiez auprès du prestataire avant de débiter à nouveau."
+
+#, elixir-autogen, elixir-format
+msgid "The customer paid through the payment page of %{provider}, and the payment has not arrived yet: look up checkout session %{session} there. It is not a card charge."
+msgstr "Le client a payé sur la page de paiement de %{provider} et le paiement n'est pas encore arrivé : recherchez-y la session de paiement %{session}. Il ne s'agit pas d'un débit de carte."
+
+#, elixir-autogen, elixir-format
+msgid "The customer paid through the payment page, and the payment has not arrived yet: checkout session %{session}."
+msgstr "Le client a payé sur la page de paiement et le paiement n'est pas encore arrivé : session de paiement %{session}."
+
+#, elixir-autogen, elixir-format
+msgid "The checkout of this invoice may have been paid, and the payment provider could not be asked."
+msgstr "Le paiement en ligne de cette facture a peut-être été effectué et le prestataire de paiement n'a pas pu être interrogé."
+
+#, elixir-autogen, elixir-format
+msgid "The payment page is still open until %{time}, and the payment provider did not answer: try again later."
+msgstr "La page de paiement reste ouverte jusqu'au %{time} et le prestataire de paiement n'a pas répondu : réessayez plus tard."
+
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:465
 #, elixir-autogen, elixir-format
 msgid "Clear"

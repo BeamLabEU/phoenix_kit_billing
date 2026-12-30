@@ -294,6 +294,18 @@
       </div>
     <% end %>
 
+    <%!-- A checkout that could not be closed after money came in: still payable. --%>
+    <%= if provider = unclosed_checkout_provider(@invoice) do %>
+      <div id="invoice-checkout-not-closed" role="alert" class="alert alert-warning mb-6">
+        <.icon name="hero-exclamation-triangle" class="w-6 h-6" />
+        <span>
+          {gettext("The customer's open checkout at %{provider} could not be closed: it may still take money for this invoice.",
+            provider: format_payment_method_name(provider)
+          )}
+        </span>
+      </div>
+    <% end %>
+
     <%!-- The last charge may have gone through at a provider without idempotency keys. --%>
     <%= if @invoice.status != "paid" && PhoenixKitBilling.Workers.SubscriptionCharge.charge_in_progress?(PhoenixKitBilling.Invoice.payment_uncertain(@invoice)) do %>
       <div id="invoice-charge-in-progress" role="status" class="alert alert-info mb-6">
@@ -307,9 +319,21 @@
         <.icon name="hero-exclamation-triangle" class="w-6 h-6" />
         <div class="flex-1">
           <h3 class="font-bold">
-            {gettext("The last charge attempt may have gone through at %{provider}. Check the provider before charging again.",
-              provider: format_payment_method_name(uncertain["provider"])
-            )}
+            <%= cond do %>
+              <% PhoenixKitBilling.CheckoutClosing.unanswered?(uncertain) -> %>
+                {gettext("The checkout of this invoice may have been paid: %{provider} could not be asked in time. Check the provider before charging again.",
+                  provider: format_payment_method_name(uncertain["provider"])
+                )}
+              <% PhoenixKitBilling.CheckoutClosing.completed?(uncertain) -> %>
+                {gettext("The customer paid through the payment page of %{provider}, and the payment has not arrived yet: look up checkout session %{session} there. It is not a card charge.",
+                  provider: format_payment_method_name(uncertain["provider"]),
+                  session: paid_sessions(@invoice)
+                )}
+              <% true -> %>
+                {gettext("The last charge attempt may have gone through at %{provider}. Check the provider before charging again.",
+                  provider: format_payment_method_name(uncertain["provider"])
+                )}
+            <% end %>
           </h3>
           <p class="text-sm">
             {gettext("Nothing charges this invoice, and its payment page takes no payment, until this is cleared. If the money was taken, record the payment instead.")}
@@ -1172,6 +1196,44 @@
             class="alert alert-warning mt-4 text-sm"
           >
             {gettext("The payment provider could not be reached to close the customer's open checkout. If you void anyway, the customer may still be able to pay through it; such a payment is kept on the void invoice for a refund.")}
+          </div>
+
+          <%!-- Refused while a payment is under review, unless confirmed here. --%>
+          <div
+            :if={void_needs_review?(@invoice)}
+            id="void-under-review"
+            role="alert"
+            class="alert alert-warning mt-4 text-sm"
+          >
+            <div class="space-y-2">
+              <p :if={PhoenixKitBilling.CheckoutClosing.completed?(PhoenixKitBilling.Invoice.payment_uncertain(@invoice))}>
+                {gettext("The customer paid through the payment page, and the payment has not arrived yet: checkout session %{session}.",
+                  session: paid_sessions(@invoice)
+                )}
+              </p>
+              <p :if={PhoenixKitBilling.CheckoutClosing.unanswered?(PhoenixKitBilling.Invoice.payment_uncertain(@invoice))}>
+                {gettext("The checkout of this invoice may have been paid, and the payment provider could not be asked.")}
+              </p>
+              <p :if={(flag = PhoenixKitBilling.Invoice.payment_uncertain(@invoice)) && !PhoenixKitBilling.CheckoutClosing.waits_for_checkout?(flag)}>
+                {gettext("The last charge for this invoice may have gone through at the payment provider.")}
+              </p>
+              <p :if={Enum.any?(PhoenixKitBilling.Invoice.open_unbooked_payments(@invoice), &(&1["reason"] != "second_payment"))}>
+                {gettext("A payment is held on this invoice and has not been dealt with.")}
+              </p>
+              <p>
+                {gettext("Voided, it is out of the way of a new invoice, and the same money may be taken again.")}
+              </p>
+            </div>
+          </div>
+          <%!-- Outside the alert: a checkbox edged in the primary colour does not show on it. --%>
+          <div :if={void_needs_review?(@invoice)} class="mt-3">
+            <.checkbox
+              id="void-reviewed"
+              name="void_reviewed"
+              unchecked_value={nil}
+              required
+              label={gettext("I checked the payment at the provider: void the invoice anyway")}
+            />
           </div>
 
           <div class="modal-action">

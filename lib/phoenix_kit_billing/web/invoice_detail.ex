@@ -9,6 +9,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
   use Phoenix.LiveView
   use Gettext, backend: PhoenixKitBilling.Gettext
   import PhoenixKitWeb.Components.Core.AdminPageHeader
+  import PhoenixKitWeb.Components.Core.Checkbox
   import PhoenixKitWeb.Components.Core.DecimalInput
   import PhoenixKitWeb.Components.Core.UserInfo
   alias PhoenixKit.Utils.Routes
@@ -507,12 +508,15 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
 
   # "Void anyway" is offered, and honoured, only after the provider could not be
   # reached to close the open checkout.
+  # An invoice with a payment under review is voided only when the dialog, showing
+  # it, was confirmed.
   defp gated_event("void_invoice", params, socket),
     do:
       Actions.void_invoice(
         socket,
         params["reason"],
-        params["void_anyway"] == "true" and socket.assigns[:void_checkout_unreachable] == true
+        params["void_anyway"] == "true" and socket.assigns[:void_checkout_unreachable] == true,
+        params["void_reviewed"] == "true" and void_needs_review?(socket.assigns.invoice)
       )
 
   defp gated_event("generate_receipt", _params, socket), do: Actions.generate_receipt(socket)

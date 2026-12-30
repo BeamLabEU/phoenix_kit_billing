@@ -345,7 +345,9 @@ defmodule PhoenixKitBilling.WebhookProcessor do
       amount_inferred: source == :inferred,
       amount_minor: reported_minor_amount(data),
       currency: data[:currency] || invoice.currency,
-      event_id: event_id
+      event_id: event_id,
+      # The checkout it was paid through, when it was: nothing left to close there.
+      session_id: data[:session_id]
     }
 
     case Billing.record_unbooked_payment(invoice, charge, reason) do
