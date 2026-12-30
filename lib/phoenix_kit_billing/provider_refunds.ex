@@ -491,13 +491,14 @@ defmodule PhoenixKitBilling.ProviderRefunds do
     end
   end
 
-  # The provider's total shows more than the ledger holds, and enough beyond the rows
-  # that name the payment to be ours. A record by hand names none and may be a refund
-  # the provider never had, so only the first test counts it.
+  # The provider's total differs from what the ledger holds, and is enough beyond the
+  # rows that name the payment to be ours. A record by hand names none and may be a
+  # refund the provider never had, so only the first test counts it - and it may put
+  # the ledger above the provider, hiding ours.
   defp unbooked_ours?(payment, total, pending, refunds) do
     beyond_named = Decimal.sub(total, recorded_against(payment, refunds))
 
-    Decimal.compare(total, booked_on_payment(payment, refunds)) == :gt and
+    Decimal.compare(total, booked_on_payment(payment, refunds)) != :eq and
       Decimal.compare(beyond_named, Decimal.new(pending["amount"])) != :lt
   end
 

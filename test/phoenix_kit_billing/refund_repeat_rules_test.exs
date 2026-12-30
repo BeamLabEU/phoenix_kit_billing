@@ -1041,6 +1041,37 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
         clear(invoice)
       end
 
+      # A record by hand that the provider does not have must not hide our refund.
+      test "is refused when the ledger holds more than the provider and ours is there" do
+        method = unquote(method)
+        invoice = paid(method)
+        by_hand(invoice, "40.00", method)
+        lose(invoice, %{amount: "30.00", idempotency_key: "job-1"})
+        age(invoice, 600)
+
+        assert Billing.confirm_no_refund_made(stored(invoice), mark(invoice)["key"]) ==
+                 {:error, :refund_found_at_provider}
+      end
+
+      test "is accepted when the provider has just what was recorded by hand" do
+        method = unquote(method)
+        invoice = paid(method)
+        by_hand(invoice, "30.00", method)
+        dashboard(3000)
+        lose(invoice, %{amount: "30.00", idempotency_key: "job-1"}, :unsent)
+
+        clear(invoice)
+      end
+
+      test "is accepted when the provider shows nothing, whatever was recorded" do
+        method = unquote(method)
+        invoice = paid(method)
+        by_hand(invoice, "40.00", method)
+        lose(invoice, %{amount: "30.00", idempotency_key: "job-1"}, :unsent)
+
+        clear(invoice)
+      end
+
       test "is refused when ours is there beside a record the provider does not have" do
         method = unquote(method)
         invoice = paid(method)

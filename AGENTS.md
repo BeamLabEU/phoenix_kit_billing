@@ -400,7 +400,7 @@ one; activity `billing.refund_not_made_confirmed`). EveryPay's total is the list
 refunds or `initial_amount` less `standing_amount`, the larger, in the payment's
 currency or else `billing_everypay_account_currency`; without a currency or amounts it
 is unknown and the admin's word is taken. By a total, "shows" means both that it
-is above what the ledger holds and that it is at least the part above the rows that
+differs from what the ledger holds and that it is at least the part above the rows that
 name the payment. A caller's key stays when its request is called not made
 (an entry `"not_made"` in `metadata["refunds_dismissed"]`, which counts as a refund
 nowhere): asked again after another refund was recorded, before or after the
