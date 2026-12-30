@@ -6541,21 +6541,23 @@ defmodule PhoenixKitBilling do
 
   # Lifts the counter to the highest number with the configured prefix on the
   # rows of this year. Invoices of a year may also be written before it begins:
-  # from those only the unbroken run that starts at the number just found taken
-  # is stepped over, so one mistyped number among them does not move the year.
+  # from those only the unbroken run that starts there, or at the number just
+  # found taken when that is higher, is stepped over, so one mistyped number
+  # among them does not move the year.
   defp lift_past_taken(scope, prefix, year, taken) do
     pattern = configured_number_pattern(prefix, year)
     highest = highest_number_of_year(scope, year, pattern)
-    floor = if scope == "invoice", do: max(highest, end_of_run(pattern, taken)), else: highest
+    floor = if scope == "invoice", do: end_of_run(pattern, taken, highest), else: highest
     if floor > 0, do: lift_sequence(scope, prefix, year, floor)
   end
 
-  # The last of the invoice numbers that follow each other from `taken` on, read
-  # from every row. Sorted, the numbers of the run keep the distance to their
-  # position; after the first gap it grows.
-  defp end_of_run(pattern, taken) do
+  # The last of the invoice numbers that follow each other from `taken` or
+  # `highest` on, whichever is higher, read from every row. Sorted, the numbers of
+  # the run keep the distance to their position; after the first gap it grows.
+  # `distinct`: `0001` and `00001` are one number.
+  defp end_of_run(pattern, taken, highest) do
     [_, digits] = Regex.run(Regex.compile!(pattern), taken)
-    first = String.to_integer(digits)
+    first = max(String.to_integer(digits), highest)
 
     numbers =
       from(i in Invoice, distinct: true, select: %{n: number_suffix(i.invoice_number, ^pattern)})
@@ -6567,7 +6569,7 @@ defmodule PhoenixKitBilling do
       )
 
     repo().one(from(r in subquery(placed), where: r.distance == ^(first - 1), select: max(r.n))) ||
-      0
+      first
   end
 
   # What the changeset says when every number tried was taken, in place of the

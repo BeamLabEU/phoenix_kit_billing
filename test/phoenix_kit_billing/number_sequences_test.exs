@@ -646,6 +646,23 @@ defmodule PhoenixKitBilling.NumberSequencesTest do
       assert first.invoice_number == number("INV", 22)
     end
 
+    test "takes the same number in two paddings for one", %{user: user} do
+      {:ok, _} = standalone(user, %{invoice_number: "INV-#{year()}-00001"})
+      written_last_year(user, 1..25, 12)
+
+      assert {:ok, first} = standalone(user)
+      assert first.invoice_number == number("INV", 26)
+    end
+
+    test "steps over a run that starts after the highest number of the year", %{user: user} do
+      written_last_year(user, [1 | Enum.to_list(11..40)], 12)
+      {:ok, _} = standalone(user, %{invoice_number: number("INV", 10)})
+      Repo.update_all(from(s in @sequences, where: s.scope == "invoice"), set: [last_value: 0])
+
+      assert {:ok, first} = standalone(user)
+      assert first.invoice_number == number("INV", 41)
+    end
+
     test "steps over that run only, not up to a mistyped number after it", %{user: user} do
       written_last_year(user, [1, 2, 150], 12)
 
