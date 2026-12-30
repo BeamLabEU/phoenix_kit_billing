@@ -16,7 +16,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
      invoice is voided: nothing is owed for a period that was not given — unless the
      period's invoice was paid some other way (*Mark paid*): that is looked at first,
      and moves the period on while it stays paid. Refunded meanwhile, the run retries
-     without counting an attempt
+     without counting an attempt. A checkout of that invoice which was paid through,
+     or cannot be asked about, keeps the subscription past due and flags the invoice
+     for an admin instead
 
   A declined retry is a handled outcome, not a failed job. Returned as an error, Oban
   would retry it within seconds: each try counts, so one decline would use up every
@@ -134,15 +136,32 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
       # configured cap. `renewal_attempts` is the number of completed
       # failed attempts so far; the next try would be attempt N+1.
       subscription.renewal_attempts + 1 > max_attempts ->
-        Logger.info("Subscription #{subscription.uuid} exceeded max dunning attempts, cancelling")
-        cancel_subscription(subscription, "Max payment retry attempts exceeded")
+        Logger.info("Subscription #{subscription.uuid} exceeded max dunning attempts")
+        end_dunning(subscription, "Max payment retry attempts exceeded")
 
       Subscription.grace_period_expired?(subscription) ->
-        Logger.info("Subscription #{subscription.uuid} grace period expired, cancelling")
-        cancel_subscription(subscription, "Grace period expired")
+        Logger.info("Subscription #{subscription.uuid} grace period expired")
+        end_dunning(subscription, "Grace period expired")
 
       true ->
         attempt_payment_retry(subscription)
+    end
+  end
+
+  # A checkout the customer may have paid, with nothing reported yet, goes to an admin
+  # instead of ending the subscription.
+  defp end_dunning(%Subscription{} = subscription, reason) do
+    case SubscriptionCharge.ask_before_ending(subscription) do
+      :end ->
+        cancel_subscription(subscription, reason)
+
+      {:ok, :payment_uncertain} = flagged ->
+        flagged
+
+      # Paid or gone meanwhile: the next run sees what it became.
+      {:ok, :skipped} = skipped ->
+        schedule_next_retry(subscription)
+        skipped
     end
   end
 
@@ -272,6 +291,12 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
       {:ok, :checkout_open} ->
         schedule_next_retry(subscription)
         {:ok, :checkout_open}
+
+      # Nothing charged: paid or gone meanwhile, or a webhook overtook what the
+      # provider had just answered. The next run sees what it became.
+      {:ok, :skipped} ->
+        schedule_next_retry(subscription)
+        {:ok, :skipped}
 
       other ->
         other

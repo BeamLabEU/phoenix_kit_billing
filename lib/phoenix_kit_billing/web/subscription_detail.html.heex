@@ -96,7 +96,16 @@
                 )
             )}
           </h3>
-          <h3 :if={!PhoenixKitBilling.CheckoutClosing.unanswered?(uncertain)} class="font-bold">
+          <h3 :if={PhoenixKitBilling.CheckoutClosing.completed?(uncertain)} class="font-bold">
+            {gettext("The customer paid through the payment page of %{provider}, and the payment has not arrived yet: look up checkout session %{session} there. It is not a card charge.",
+              provider:
+                PhoenixKitBilling.Web.InvoiceDetail.Helpers.format_payment_method_name(
+                  uncertain["provider"]
+                ),
+              session: PhoenixKitBilling.Web.InvoiceDetail.Helpers.paid_sessions(@period_invoice)
+            )}
+          </h3>
+          <h3 :if={!PhoenixKitBilling.CheckoutClosing.waits_for_checkout?(uncertain)} class="font-bold">
             {gettext("The last charge attempt may have gone through at %{provider}. Check the provider before charging again.",
               provider: uncertain["provider"]
             )}
@@ -318,7 +327,9 @@
                       )}
                     </div>
                     <div class="text-sm text-base-content/60">
-                      {gettext("Provider:")} {@subscription.payment_method.provider}
+                      {gettext("Provider:")} {PhoenixKitBilling.Web.InvoiceDetail.Helpers.format_payment_method_name(
+                        @subscription.payment_method.provider
+                      )}
                     </div>
                   </div>
                 </div>

@@ -5526,10 +5526,12 @@ defmodule PhoenixKitBilling do
     reason}}` and nothing changes, since the link would still take money.
     `close_checkout: false` voids anyway, as before this check existed.
 
-  A session opened while the first was being closed is closed too (up to three
-  rounds; after that `{:error, :checkout_reopened}`). Only one session is kept on
-  the invoice. Recording a new one requests closure of the previous session.
-  If the provider cannot close it, its hosted URL may work until expiry.
+  Every session still recorded without `"closed_at"` is asked about, past its expiry
+  too: one paid before it expired may not have been reported yet. Three days past its
+  expiry with no answer, the invoice is flagged and the void refuses with
+  `:payment_under_review` (`void_under_review: true` voids it). A session opened while
+  these were being closed is closed too (up to three rounds; after that
+  `{:error, :checkout_reopened}`).
 
   Returns `{:ok, invoice}` with `:order` and `:user` loaded (as `send_invoice/2`
   does; the `{:invoice_voided, invoice}` event carries the same),
@@ -5571,50 +5573,20 @@ defmodule PhoenixKitBilling do
     end
   end
 
-  # `{:ok, nil}` when there is nothing to close, `{:ok, {session_id, :closed |
-  # :left_open}}` for the session dealt with, or the refusal.
+  # `{:ok, %{session_id => :closed | :left_open}}` for the sessions dealt with, or the
+  # refusal.
   defp close_open_checkout(%Invoice{uuid: uuid}, opts) do
     with true <- Keyword.get(opts, :close_checkout, true),
-         %Invoice{metadata: metadata} = stored <- repo().get(Invoice, uuid),
+         %Invoice{} = stored <- repo().get(Invoice, uuid),
          true <- Invoice.voidable?(stored),
          # A part-paid invoice is refused under the lock below; its customer's
          # checkout for the rest must not be closed by a void that cannot happen.
          false <- Decimal.positive?(stored.paid_amount || Decimal.new(0)),
          # Nor one a payment under review refuses.
-         false <- refused_for_review?(stored, opts),
-         %{"provider" => provider, "provider_session_id" => session_id} <-
-           open_checkout(metadata) do
-      case CheckoutClosing.expire(provider, session_id) do
-        :closed ->
-          {:ok, {session_id, :closed}}
-
-        :not_supported ->
-          {:ok, {session_id, :left_open}}
-
-        # Billing has no way to reach that provider any more (switched off or
-        # its keys removed): voided as before, with the payment-after-void
-        # trail as the backstop, rather than an invoice nobody can void.
-        :unavailable ->
-          Logger.warning(
-            "Invoice #{stored.invoice_number} voided with its #{provider} checkout session " <>
-              "left open: the provider is not available to close it"
-          )
-
-          {:ok, {session_id, :left_open}}
-
-        :completed ->
-          {:error, :checkout_completed}
-
-        {:error, reason} ->
-          Logger.warning(
-            "Invoice #{stored.invoice_number} not voided: its #{provider} checkout session " <>
-              "could not be closed: #{brief(reason)}"
-          )
-
-          {:error, {:checkout_not_closed, reason}}
-      end
+         false <- refused_for_review?(stored, opts) do
+      CheckoutClosing.before_void(stored, Keyword.get(opts, :void_under_review, false))
     else
-      _ -> {:ok, nil}
+      _ -> {:ok, %{}}
     end
   end
 
@@ -5669,18 +5641,13 @@ defmodule PhoenixKitBilling do
     end
   end
 
-  # Another session was recorded after the one closed above was read.
+  # Another session was recorded after the ones closed above were read.
   defp checkout_reopened?(locked, handled, opts) do
-    case Keyword.get(opts, :close_checkout, true) && open_checkout(locked.metadata) do
-      %{"provider_session_id" => id} ->
-        case handled do
-          {^id, _} -> false
-          _ -> true
-        end
-
-      _ ->
-        false
-    end
+    Keyword.get(opts, :close_checkout, true) and
+      Enum.any?(
+        CheckoutClosing.unclosed(locked.metadata),
+        &(not Map.has_key?(handled, &1["provider_session_id"]))
+      )
   end
 
   defp void_locked(%Invoice{} = locked, reason, opts, handled) do
@@ -5709,10 +5676,12 @@ defmodule PhoenixKitBilling do
     end
   end
 
-  defp mark_checkout_closed_in(metadata, {session_id, :closed}),
-    do: close_checkout_entry(metadata, session_id, "voided")
-
-  defp mark_checkout_closed_in(metadata, _handled), do: metadata
+  defp mark_checkout_closed_in(metadata, handled) do
+    Enum.reduce(handled, metadata, fn
+      {session_id, :closed}, acc -> close_checkout_entry(acc, session_id, "voided")
+      _left_open, acc -> acc
+    end)
+  end
 
   defp close_checkout_entry(metadata, session_id, closed_reason),
     do:
@@ -5731,6 +5700,8 @@ defmodule PhoenixKitBilling do
       when is_binary(session_id) do
     if is_binary(invoice_uuid) and UUIDUtils.valid?(invoice_uuid) do
       unwrap_transaction(fn ->
+        LockWait.limit(repo())
+
         with %Invoice{metadata: metadata} = locked <-
                fetch_locked_invoice(%Invoice{uuid: invoice_uuid}),
              stored = metadata || %{},
@@ -6004,13 +5975,50 @@ defmodule PhoenixKitBilling do
   When the money WAS taken, record the payment on the invoice instead. A flag that was
   already cleared queues nothing.
 
-  Returns what `clear_payment_uncertain/1` does.
+  A flag that waited for a checkout session also needs that session's page to take no
+  more money: the sessions that can still be paid are closed at the provider first. One
+  that turns out paid flags the invoice again, and while the provider does not answer
+  for one the confirmation is refused with `{:error, {:checkout_still_open, until}}`
+  (`until`: when the page expires; after that it is accepted without the provider).
+
+  Returns what `clear_payment_uncertain/1` does, or that refusal.
   """
   def confirm_no_payment_taken(%Invoice{} = invoice) do
-    with {:ok, {cleared?, stored}} <- take_payment_uncertain(invoice) do
-      _ = if cleared?, do: queue_retry_after_check(stored)
+    with {:ok, paid} <- close_checked_checkouts(invoice),
+         {:ok, {cleared?, stored}} <- take_payment_uncertain(invoice) do
+      stored = if cleared?, do: flag_paid_checkouts(stored, paid), else: stored
+      # One that turned out paid after all has flagged it again: nothing to retry.
+      _ = if cleared? and !Invoice.payment_uncertain(stored), do: queue_retry_after_check(stored)
       {:ok, stored}
     end
+  end
+
+  # The admin checked the provider for a checkout session: its page must take no more
+  # money either before that is believed.
+  defp close_checked_checkouts(%Invoice{} = invoice) do
+    with true <- CheckoutClosing.waits_for_checkout?(Invoice.payment_uncertain(invoice)),
+         %Invoice{} = stored <- repo().get(Invoice, invoice.uuid) do
+      CheckoutClosing.before_no_payment(stored)
+    else
+      _ -> {:ok, []}
+    end
+  end
+
+  defp flag_paid_checkouts(stored, []), do: stored
+
+  defp flag_paid_checkouts(%Invoice{uuid: uuid} = stored, paid) do
+    CheckoutClosing.flag_paid(uuid, paid)
+    repo().get(Invoice, uuid) || stored
+  end
+
+  @doc false
+  # The provider's own word that the payment of a completed session failed: the flag
+  # that waited for it goes, and the retry follows.
+  def release_failed_checkout(%Invoice{} = invoice) do
+    with {:ok, {true, stored}} <- take_payment_uncertain(invoice),
+         do: queue_retry_after_check(stored)
+
+    :ok
   end
 
   defp queue_retry_after_check(%Invoice{subscription_uuid: uuid, metadata: metadata})
@@ -7484,36 +7492,13 @@ defmodule PhoenixKitBilling do
   end
 
   # A refund that takes the invoice to zero voids it (`handle_refund_transaction/1`)
-  # without `void_invoice/3`: a checkout session still open for the rest of a
-  # part-paid invoice is closed here, after the commit, as a void would close it.
+  # without `void_invoice/3`: the sessions still open for the rest of a part-paid
+  # invoice are closed here, after the commit, as a void would close them.
   defp close_checkout_of_refunded_void(invoice_uuid) do
-    with %Invoice{status: "void", metadata: metadata} = invoice <-
-           repo().get(Invoice, invoice_uuid),
-         %{"provider" => provider, "provider_session_id" => session_id} <-
-           open_checkout(metadata || %{}) do
-      case CheckoutClosing.expire(provider, session_id) do
-        :closed ->
-          mark_checkout_session_closed(invoice_uuid, session_id, "voided")
-
-        left when left in [:not_supported, :unavailable] ->
-          :ok
-
-        :completed ->
-          warn_open_after_void(invoice, provider, session_id, :checkout_completed)
-
-        {:error, reason} ->
-          warn_open_after_void(invoice, provider, session_id, reason)
-      end
-    end
+    with %Invoice{status: "void"} = invoice <- repo().get(Invoice, invoice_uuid),
+         do: CheckoutClosing.after_refund_void(invoice)
 
     :ok
-  end
-
-  defp warn_open_after_void(invoice, provider, session_id, reason) do
-    Logger.warning(
-      "Invoice #{invoice.invoice_number} was voided by a full refund with its " <>
-        "#{provider} checkout session #{session_id} still open: #{brief(reason)}"
-    )
   end
 
   defp transaction_amount(amount_fun, locked) when is_function(amount_fun, 1),
@@ -8799,10 +8784,11 @@ defmodule PhoenixKitBilling do
     with %Invoice{} = stored <- get_invoice(invoice.uuid, preload: [:user]),
          true <- Invoice.payable?(stored),
          :ok <- ensure_not_under_review(stored),
-         {:ok, asked} <- CheckoutClosing.before_new_session(stored),
+         {:ok, asked} <- CheckoutClosing.before_new_session(stored, provider),
          {:ok, session} <- Providers.create_checkout_session(provider, stored, provider_opts) do
       persist_checkout_session(stored, provider, session, asked)
     else
+      {:reuse, url} -> {:ok, url}
       {:error, reason} -> {:error, reason}
       _ -> {:error, :invoice_not_payable}
     end
@@ -8897,6 +8883,9 @@ defmodule PhoenixKitBilling do
         "provider_session_id" => session.id,
         "url" => session.url,
         "provider" => to_string(provider),
+        # What the link asks for: it is handed out again only while that is what is due.
+        "amount_due" => locked |> Invoice.remaining_amount() |> Decimal.to_string(),
+        "currency" => locked.currency,
         "created_at" => UtilsDate.utc_now() |> DateTime.to_iso8601()
       }
       |> put_session_expiry(session)

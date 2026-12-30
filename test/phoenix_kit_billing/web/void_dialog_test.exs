@@ -96,6 +96,9 @@ defmodule PhoenixKitBilling.Web.VoidDialogTest do
 
       assert has_element?(view, "#void-under-review", "may have gone through")
       assert has_element?(view, "#void-reviewed[required]")
+      # A core checkbox is edged in the primary colour: it does not show on a warning
+      # background.
+      refute has_element?(view, ".alert #void-reviewed")
 
       view |> form("#void-invoice-form") |> render_submit()
       assert Repo.get!(Invoice, invoice.uuid).status == "sent"

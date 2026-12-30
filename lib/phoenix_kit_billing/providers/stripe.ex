@@ -156,7 +156,8 @@ defmodule PhoenixKitBilling.Providers.Stripe do
   Stripe expires only a session that is still `open`. When it refuses, the
   session is read back: one that has `expired` already is closed (`:ok`), and
   one that is `complete` was paid - `{:error, :checkout_completed}`, the payment
-  is on its way. A session Stripe does not know cannot be paid either (`:ok`).
+  is on its way. One the keys do not know is `{:error, :checkout_not_found}`: with
+  other keys or another account, that says nothing about whether it was paid.
   """
   @impl true
   def expire_checkout_session(session_id) when is_binary(session_id) do
@@ -183,7 +184,8 @@ defmodule PhoenixKitBilling.Providers.Stripe do
   end
 
   defp session_state(path, config, expire_error) do
-    case stripe_request(:get, path, nil, config) do
+    # Once, without repeats: whoever closes it is waiting, and can ask again later.
+    case stripe_request(:get, path, nil, config, [], retry: false) do
       {:ok, %{"status" => "expired"}} ->
         :ok
 
@@ -469,6 +471,7 @@ defmodule PhoenixKitBilling.Providers.Stripe do
              params,
              config,
              idempotency_headers(opts),
+             [],
              &refund_failure/2
            ) do
         {:ok,
@@ -697,16 +700,25 @@ defmodule PhoenixKitBilling.Providers.Stripe do
     end
   end
 
-  defp stripe_request(method, path, body, config, extra_headers \\ []) do
-    case stripe_response(method, path, body, config, extra_headers) do
+  defp stripe_request(method, path, body, config, extra_headers \\ [], req_options \\ []) do
+    case stripe_response(method, path, body, config, extra_headers, req_options) do
       {:ok, response_body, _response} -> {:ok, response_body}
       error -> error
     end
   end
 
   # `stripe_request/5` with the response, for a caller that reads a header.
-  # `on_error` gets an error with its HTTP status (nil when no answer came).
-  defp stripe_response(method, path, body, config, extra_headers, on_error \\ &error_only/2) do
+  # `req_options` are added to the request; `on_error` gets an error with its HTTP
+  # status (nil when no answer came).
+  defp stripe_response(
+         method,
+         path,
+         body,
+         config,
+         extra_headers,
+         req_options,
+         on_error \\ &error_only/2
+       ) do
     url = "https://api.stripe.com/v1#{path}"
 
     headers =
@@ -732,7 +744,7 @@ defmodule PhoenixKitBilling.Providers.Stripe do
         :post -> [method: :post, url: url, headers: headers, body: body_encoded]
       end
 
-    request = request_opts |> Keyword.merge(extra_opts) |> Req.new()
+    request = request_opts |> Keyword.merge(req_options) |> Keyword.merge(extra_opts) |> Req.new()
 
     case Req.request(request) do
       {:ok, %{status: status, body: response_body} = response} when status in 200..299 ->

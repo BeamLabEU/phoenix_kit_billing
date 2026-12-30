@@ -11,7 +11,8 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
 
   alias PhoenixKit.Settings
   alias PhoenixKitBilling, as: Billing
-  alias PhoenixKitBilling.{Invoice, InvoiceLinks, Subscription}
+  alias PhoenixKitBilling.{CheckoutClosing, Invoice, InvoiceLinks, Subscription}
+  alias PhoenixKitBilling.Providers.Types.CheckoutSession
   alias PhoenixKitBilling.Test.Repo
   alias PhoenixKitBilling.Workers.SubscriptionDunningWorker
 
@@ -64,6 +65,31 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
     flagged
   end
 
+  # The provider said the customer paid through the page; nothing was charged.
+  defp completed!(invoice) do
+    :ok =
+      Billing.record_checkout_session(invoice, :stripe, %CheckoutSession{
+        id: "cs_paid_page",
+        url: "https://checkout.test/cs_paid_page",
+        provider: :stripe,
+        expires_at: DateTime.add(DateTime.utc_now(), 3600)
+      })
+
+    stored = Billing.get_invoice!(invoice.uuid)
+
+    {:ok, flagged} =
+      CheckoutClosing.flag_completed(stored, CheckoutClosing.unclosed(stored.metadata))
+      |> then(fn {:flagged, flagged} -> {:ok, flagged} end)
+
+    flagged
+  end
+
+  defp refute_charge_wording(warning) do
+    assert warning =~ "paid through the payment page"
+    assert warning =~ "cs_paid_page"
+    refute warning =~ "The last charge attempt may have gone through"
+  end
+
   describe "the customer's pay page" do
     test "while a payment is held, says so and offers no payment; once dealt with, it does",
          %{conn: conn, user: user} do
@@ -112,6 +138,39 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
   end
 
   describe "the admin invoice page" do
+    test "does not take the admin's word while the page is open and the provider silent",
+         %{conn: conn, user: user} do
+      invoice = sent_invoice!(user)
+
+      :ok =
+        Billing.record_checkout_session(invoice, :stripe, %CheckoutSession{
+          id: "cs_live",
+          url: "https://checkout.test/cs_live",
+          provider: :stripe,
+          expires_at: DateTime.add(DateTime.utc_now(), 3600)
+        })
+
+      stored = Billing.get_invoice!(invoice.uuid)
+      {:ok, _} = Billing.put_payment_uncertain(stored, "stripe", :checkout_unanswered)
+
+      {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+
+      html =
+        view |> form("#invoice-confirm-no-payment", %{"checked" => "true"}) |> render_submit()
+
+      assert html =~ "The payment page is still open until"
+      assert Invoice.payment_uncertain(Billing.get_invoice!(invoice.uuid))
+    end
+
+    test "names the payment page and its session when the customer paid through it",
+         %{conn: conn, user: user} do
+      invoice = user |> sent_invoice!() |> completed!()
+
+      {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+
+      view |> element("#invoice-payment-uncertain") |> render() |> refute_charge_wording()
+    end
+
     test "says when a checkout could not be asked about in time", %{conn: conn, user: user} do
       invoice = sent_invoice!(user)
       {:ok, _} = Billing.put_payment_uncertain(invoice, "stripe", :checkout_unanswered)
@@ -229,6 +288,27 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
       refute warning =~ "The last charge attempt may have gone through"
     end
 
+    test "names the payment page and its session when the customer paid through it",
+         %{conn: conn, user: user} do
+      ends = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second)
+      subscription = subscription!(user, %{status: "past_due", current_period_end: ends})
+
+      {:ok, invoice} =
+        Billing.create_invoice(user.uuid, %{
+          subscription_uuid: subscription.uuid,
+          total: Decimal.new("5.00"),
+          currency: "EUR",
+          status: "sent",
+          metadata: %{"period_end" => DateTime.to_iso8601(ends)}
+        })
+
+      completed!(invoice)
+
+      {:ok, view, _html} = live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}")
+
+      view |> element("#subscription-payment-uncertain") |> render() |> refute_charge_wording()
+    end
+
     test "a charge that may have gone through: dunning restarts once the admin checked",
          %{conn: conn, user: user} do
       ends = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second)
@@ -254,6 +334,24 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
       assert Invoice.payment_uncertain(Billing.get_invoice!(invoice.uuid)) == nil
       assert [_job] = all_enqueued(worker: SubscriptionDunningWorker)
       refute has_element?(view, "#subscription-payment-uncertain")
+    end
+
+    test "the payment method card shows the provider's name, not its key",
+         %{conn: conn, user: user} do
+      {:ok, method} =
+        Billing.create_payment_method(%{
+          provider: "everypay",
+          provider_payment_method_id: "pm_#{System.unique_integer([:positive])}",
+          user_uuid: user.uuid,
+          type: "card",
+          brand: "visa",
+          last4: "4242"
+        })
+
+      subscription = subscription!(user, %{payment_method_uuid: method.uuid})
+
+      {:ok, _view, html} = live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}")
+      assert html =~ ~r/Provider:\s+EveryPay/
     end
 
     test "Resume on a subscription paused past its period asks, with the charge and the date",

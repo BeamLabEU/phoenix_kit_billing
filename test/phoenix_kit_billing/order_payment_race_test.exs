@@ -80,7 +80,9 @@ defmodule PhoenixKitBilling.OrderPaymentRaceTest do
   test "a void in flight keeps its trail: the context waits for it, then merges into it", %{
     invoice: invoice
   } do
-    {voider, {:ok, _}} = hold_open(fn -> Billing.void_invoice(invoice, "Duplicate") end)
+    # No provider is configured here to close the session, and this is about the row.
+    void = fn -> Billing.void_invoice(invoice, "Duplicate", close_checkout: false) end
+    {voider, {:ok, _}} = hold_open(void)
 
     recorder = Task.async(fn -> OrderPayment.record_checkout_context(invoice, @url, @opts) end)
     assert Task.yield(recorder, 300) == nil

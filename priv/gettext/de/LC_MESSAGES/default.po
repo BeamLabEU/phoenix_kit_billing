@@ -5871,6 +5871,22 @@ msgstr ""
 msgid "The checkout of this invoice may have been paid: %{provider} could not be asked in time. Check the provider before charging again."
 msgstr "Der Checkout dieser Rechnung wurde möglicherweise bezahlt: %{provider} konnte nicht rechtzeitig befragt werden. Prüfen Sie beim Anbieter, bevor erneut abgebucht wird."
 
+#, elixir-autogen, elixir-format
+msgid "The customer paid through the payment page of %{provider}, and the payment has not arrived yet: look up checkout session %{session} there. It is not a card charge."
+msgstr "Der Kunde hat über die Zahlungsseite von %{provider} bezahlt, und die Zahlung ist noch nicht eingegangen: Suchen Sie dort die Checkout-Sitzung %{session}. Es handelt sich nicht um eine Kartenabbuchung."
+
+#, elixir-autogen, elixir-format
+msgid "The customer paid through the payment page, and the payment has not arrived yet: checkout session %{session}."
+msgstr "Der Kunde hat über die Zahlungsseite bezahlt, und die Zahlung ist noch nicht eingegangen: Checkout-Sitzung %{session}."
+
+#, elixir-autogen, elixir-format
+msgid "The checkout of this invoice may have been paid, and the payment provider could not be asked."
+msgstr "Der Checkout dieser Rechnung wurde möglicherweise bezahlt, und der Zahlungsanbieter konnte nicht befragt werden."
+
+#, elixir-autogen, elixir-format
+msgid "The payment page is still open until %{time}, and the payment provider did not answer: try again later."
+msgstr "Die Zahlungsseite ist noch bis %{time} geöffnet, und der Zahlungsanbieter hat nicht geantwortet: Versuchen Sie es später erneut."
+
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:465
 #, elixir-autogen, elixir-format
 msgid "Clear"

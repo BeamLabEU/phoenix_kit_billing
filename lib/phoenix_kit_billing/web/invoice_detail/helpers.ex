@@ -229,7 +229,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
   def void_checkout_note(invoice) do
     paid? = Decimal.positive?(invoice.paid_amount || Decimal.new(0))
 
-    case not paid? && PhoenixKitBilling.open_checkout(invoice.metadata || %{}) do
+    case not paid? && open_record(invoice, fn _ -> true end) do
       %{"provider" => provider} when is_binary(provider) ->
         if PhoenixKitBilling.Providers.closes_checkout?(provider),
           do: {:closed, provider},
@@ -254,14 +254,25 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
   nil.
   """
   def unclosed_checkout_provider(invoice) do
+    case open_record(invoice, &Map.has_key?(&1, "close_failed_at")) do
+      %{"provider" => provider} -> provider
+      nil -> nil
+    end
+  end
+
+  @doc "The checkout sessions the customer paid through, as the admin looks them up."
+  def paid_sessions(invoice),
+    do:
+      invoice.metadata
+      |> PhoenixKitBilling.CheckoutClosing.completed_sessions()
+      |> Enum.join(", ")
+
+  # The first recorded session that can still be paid and matches `which`.
+  defp open_record(invoice, which) do
     invoice.metadata
     |> PhoenixKitBilling.CheckoutClosing.unclosed()
-    |> Enum.find_value(fn record ->
-      # One past its expiry takes no more money.
-      case PhoenixKitBilling.open_checkout(%{"checkout" => record}) do
-        %{"close_failed_at" => _, "provider" => provider} -> provider
-        _ -> nil
-      end
+    |> Enum.find(fn record ->
+      PhoenixKitBilling.open_checkout(%{"checkout" => record}) != nil and which.(record)
     end)
   end
 

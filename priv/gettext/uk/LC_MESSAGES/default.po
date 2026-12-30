@@ -5884,6 +5884,22 @@ msgstr "Позначте, коли з ним розберетеся."
 msgid "The checkout of this invoice may have been paid: %{provider} could not be asked in time. Check the provider before charging again."
 msgstr "Цей рахунок, можливо, уже оплачено на сторінці оплати: %{provider} не вдалося запитати вчасно. Перевірте у провайдера перед повторним списанням."
 
+#, elixir-autogen, elixir-format
+msgid "The customer paid through the payment page of %{provider}, and the payment has not arrived yet: look up checkout session %{session} there. It is not a card charge."
+msgstr "Клієнт оплатив через сторінку оплати %{provider}, а платіж ще не надійшов: знайдіть там сесію оплати %{session}. Це не списання з картки."
+
+#, elixir-autogen, elixir-format
+msgid "The customer paid through the payment page, and the payment has not arrived yet: checkout session %{session}."
+msgstr "Клієнт оплатив через сторінку оплати, а платіж ще не надійшов: сесія оплати %{session}."
+
+#, elixir-autogen, elixir-format
+msgid "The checkout of this invoice may have been paid, and the payment provider could not be asked."
+msgstr "Цей рахунок, можливо, уже оплачено на сторінці оплати, а платіжного провайдера не вдалося запитати."
+
+#, elixir-autogen, elixir-format
+msgid "The payment page is still open until %{time}, and the payment provider did not answer: try again later."
+msgstr "Сторінка оплати ще діє до %{time}, а платіжний провайдер не відповів: повторіть пізніше."
+
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:465
 #, elixir-autogen, elixir-format
 msgid "Clear"

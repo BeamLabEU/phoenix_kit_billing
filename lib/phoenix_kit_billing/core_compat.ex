@@ -56,6 +56,7 @@ defmodule PhoenixKitBilling.CoreCompat do
     {PhoenixKit.Utils.Routes, :url, 1},
     {PhoenixKit.Utils.Date, :utc_now, 0},
     {PhoenixKit.Utils.Date, :short_month, 1},
+    {PhoenixKit.Utils.Date, :format_datetime_full_with_user_format, 1},
     {PhoenixKit.Utils.UUID, :valid?, 1},
     # The customer's language for the four financial emails — the send's
     # recipient is a bare address, which carries no preference.

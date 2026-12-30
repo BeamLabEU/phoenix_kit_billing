@@ -242,6 +242,13 @@ defmodule PhoenixKitBilling.ErrorsTest do
     test ":order_not_refundable",
       do: assert(Errors.message(:order_not_refundable) == "This order cannot be refunded.")
 
+    test ":payment_service_unanswered",
+      do:
+        assert(
+          Errors.message(:payment_service_unanswered) ==
+            "The payment could not be started. Please try again later."
+        )
+
     test ":payment_method_expired",
       do: assert(Errors.message(:payment_method_expired) == "The payment method has expired.")
 
