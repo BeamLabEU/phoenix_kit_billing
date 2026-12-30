@@ -1054,6 +1054,28 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
     end
   end
 
+  test "EveryPay: a payment with only the published amounts holds a made refund" do
+    Settings.update_setting("billing_everypay_account_currency", "EUR")
+    on_exit(fn -> Settings.update_setting("billing_everypay_account_currency", "") end)
+    invoice = paid("everypay")
+    lose(invoice, %{amount: "30.00"})
+    age(invoice, 600)
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      Req.Test.json(conn, %{
+        "payment_reference" => "pi_123",
+        "payment_state" => "refunded",
+        "initial_amount" => 100.0,
+        "standing_amount" => 70.0
+      })
+    end)
+
+    assert Billing.confirm_no_refund_made(stored(invoice), mark(invoice)["key"]) ==
+             {:error, :refund_found_at_provider}
+
+    assert %{"state" => "not_recorded"} = mark(invoice)
+  end
+
   # The fields EveryPay's published description of a payment has: no currency.
   test "EveryPay: a total it cannot give is unknown, not zero" do
     provider("everypay")
