@@ -14,6 +14,7 @@ defmodule PhoenixKitBilling.Events do
   - `phoenix_kit:billing:profiles` - Billing profile events (created, updated, deleted)
   - `phoenix_kit:billing:transactions` - Transaction events (created, refunded)
   - `phoenix_kit:billing:credit_notes` - Credit note events (sent, applied)
+  - `phoenix_kit:billing:subscriptions` - Subscription events (created, renewed, status changed, type changed, cancelled)
   - `phoenix_kit:billing:currencies` - Currency table events (rate, enabled, rounding rule, base changed)
 
   ## Usage Examples
@@ -29,9 +30,39 @@ defmodule PhoenixKitBilling.Events do
 
       # Broadcast order created
       PhoenixKitBilling.Events.broadcast_order_created(order)
+
+  ## Subscription events
+
+  Sent on the subscriptions topic and on the subscriber's own
+  (`subscribe_user_subscriptions/1`), whoever made the change: a person, the daily
+  renewal run, a dunning retry.
+
+  - `{:subscription_created, subscription}` - a sign-up went through, its first
+    payment included. No `:subscription_renewed` comes with it.
+  - `{:subscription_renewed, subscription}` - the current period ends later than it
+    did: the next one was paid (or is free), or the current one was extended
+    (`PhoenixKitBilling.extend_subscription/2`, which keeps `current_period_start`).
+  - `{:subscription_status_changed, subscription, old_status, new_status}` - every
+    change of the status, a cancellation included.
+  - `{:subscription_cancelled, subscription}` - cancelled now (`status` is
+    `"cancelled"`, and `:subscription_status_changed` comes with it), or set to end
+    with its period (the status stays, so this comes alone; the end itself, when the
+    period is over, sends both).
+  - `{:subscription_type_changed, subscription, old_type_uuid, new_type_uuid}`
+
+  One change can send two of them: a paid dunning retry is a renewal and a change from
+  `"past_due"` to `"active"`.
+
+  `:subscription_renewed` and `:subscription_status_changed` report what is committed.
+  A change made inside the caller's own transaction can still be rolled back, so it
+  sends neither: call `broadcast_subscription_change/2` after the commit.
+  `PhoenixKitBilling.update_subscription/2` writes fields as given and sends nothing.
   """
 
+  require Logger
+
   alias PhoenixKit.PubSub.Manager
+  alias PhoenixKit.RepoHelper
 
   @orders_topic "phoenix_kit:billing:orders"
   @invoices_topic "phoenix_kit:billing:invoices"
@@ -354,6 +385,54 @@ defmodule PhoenixKitBilling.Events do
       {:subscription_cancelled, subscription}
     )
   end
+
+  @doc """
+  Broadcasts what changed between two reads of one subscription:
+  `:subscription_renewed` when its period ends later than it did, and
+  `:subscription_status_changed` when its status is another. Nothing when neither is so.
+
+  Call it after the commit. Inside a transaction it sends nothing, as the change can
+  still be rolled back. It never raises: the change it reports is made.
+
+  ## Examples
+
+      {:ok, paused} =
+        Repo.transaction(fn ->
+          {:ok, paused} = PhoenixKitBilling.pause_subscription(subscription)
+          paused
+        end)
+
+      Events.broadcast_subscription_change(subscription, paused)
+  """
+  @spec broadcast_subscription_change(
+          PhoenixKitBilling.Subscription.t(),
+          PhoenixKitBilling.Subscription.t()
+        ) :: :ok
+  def broadcast_subscription_change(before, now) do
+    unless RepoHelper.repo().in_transaction?() do
+      if period_ends_later?(before, now), do: broadcast_subscription_renewed(now)
+
+      if before.status != now.status,
+        do: broadcast_subscription_status_changed(now, before.status, now.status)
+    end
+
+    :ok
+  rescue
+    # Its name only: a message may carry the row's values.
+    error ->
+      Logger.warning("[Billing] a subscription event was not sent: #{inspect(error.__struct__)}")
+      :ok
+  end
+
+  # A pause resumed past its period's end starts a period of no length: nothing is paid
+  # until the next run charges it, and that is the renewal.
+  defp period_ends_later?(
+         %{current_period_end: %DateTime{} = was},
+         %{current_period_start: %DateTime{} = starts, current_period_end: %DateTime{} = ends}
+       ),
+       do: DateTime.compare(ends, was) == :gt and DateTime.compare(ends, starts) == :gt
+
+  defp period_ends_later?(_before, _now), do: false
 
   @doc """
   Broadcasts subscription renewed event.
