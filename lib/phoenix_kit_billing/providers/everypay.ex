@@ -373,6 +373,7 @@ defmodule PhoenixKitBilling.Providers.EveryPay do
   `refunded_total/1` for a caller that knows what the payment was made in:
   `assumed_currency` stands in when neither the record nor the account names one.
   """
+  @impl true
   @spec refunded_total(String.t(), String.t() | nil) ::
           {:ok, %{amount_refunded_total: integer(), currency: String.t()}} | {:error, term()}
   def refunded_total(payment_reference, assumed_currency) when is_binary(payment_reference) do

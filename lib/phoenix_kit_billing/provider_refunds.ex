@@ -1149,7 +1149,7 @@ defmodule PhoenixKitBilling.ProviderRefunds do
   # own. Without this the next request under its key finds nothing and is sent.
   defp keep_unrowed(invoice, payment, made, amount, request, attrs) do
     keep = fn locked ->
-      if not on_record?(locked, attrs.idempotency_key, payment, made) do
+      if not on_record?(locked, attrs.idempotency_key, payment, made, amount) do
         entry = unrowed_entry(locked, payment, elem(made, 0), amount, request, attrs)
         entries = RefundHistory.entries(locked) ++ [entry]
         put_metadata(locked, Map.put(locked.metadata || %{}, "refunds_dismissed", entries))
@@ -1177,19 +1177,26 @@ defmodule PhoenixKitBilling.ProviderRefunds do
   end
 
   # Whether this part of the request is found again: by its key, or, for a request
-  # without one, by the refund's id or a row for the payment that was not there
-  # before it was sent (the webhook's).
-  defp on_record?(locked, nil, payment, {refund_id, previous_refunds}) do
+  # without one, by the refund's id, or by rows for the payment that were not there
+  # before it was sent (the webhook's) and hold at least the part. Less than that is
+  # another refund booked meanwhile.
+  defp on_record?(locked, nil, payment, {refund_id, previous_refunds}, amount) do
     known = MapSet.new(previous_refunds, & &1.uuid)
     ids = payment_ids(payment)
 
+    appeared =
+      for row <- RefundHistory.rows(locked.uuid),
+          row.uuid not in known,
+          names_payment?(row.provider_data || %{}, ids, payment.uuid),
+          reduce: Decimal.new(0) do
+        total -> Decimal.add(total, Decimal.abs(row.amount))
+      end
+
     (is_binary(refund_id) and Billing.refund_id_recorded?(locked, refund_id)) or
-      Enum.any?(RefundHistory.rows(locked.uuid), fn row ->
-        row.uuid not in known and names_payment?(row.provider_data || %{}, ids, payment.uuid)
-      end)
+      Decimal.compare(appeared, amount) != :lt
   end
 
-  defp on_record?(locked, key, payment, _made) do
+  defp on_record?(locked, key, payment, _made, _amount) do
     locked
     |> RefundHistory.records()
     |> RefundHistory.by_key(key)

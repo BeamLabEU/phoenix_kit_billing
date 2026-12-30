@@ -2,7 +2,9 @@ defmodule PhoenixKitBilling.RefundHistory do
   @moduledoc false
   # What an invoice knows of its refunds, for `ProviderRefunds` to decide whether a
   # request has been made before: its refund rows, and the refunds an admin dealt
-  # with that are on no row (`metadata["refunds_dismissed"]`).
+  # with that are on no row (`metadata["refunds_dismissed"]`). The same list keeps a
+  # refund a repeat was answered with when the ledger already counted it, so that its
+  # key is found; such an entry names no provider when a row has the refund's id.
   #
   # That list also keeps the callers' keys of requests an admin called "not made"
   # (`"not_made" => true`). Those are not refunds: only the lookup by key reads them.

@@ -309,6 +309,16 @@ defmodule PhoenixKitBilling.Providers.Provider do
               | {:error, term()}
 
   @doc """
+  `refunded_total/1` for a caller that knows what the payment was made in:
+  `assumed_currency` stands in when the provider's record names none.
+
+  Optional: only for a provider whose payment record may have no currency.
+  """
+  @callback refunded_total(payment_id :: String.t(), assumed_currency :: String.t() | nil) ::
+              {:ok, %{amount_refunded_total: non_neg_integer(), currency: String.t()}}
+              | {:error, term()}
+
+  @doc """
   Whether the refund sent under `idempotency_key` for `payment_id` was made. Asked
   before an admin's word that it was not is taken.
 
@@ -330,5 +340,6 @@ defmodule PhoenixKitBilling.Providers.Provider do
                       closable_checkout_session?: 1,
                       expire_checkout_session: 1,
                       refunded_total: 1,
+                      refunded_total: 2,
                       refund_made?: 2
 end
