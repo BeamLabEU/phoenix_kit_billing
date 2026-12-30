@@ -596,8 +596,8 @@ defmodule PhoenixKitBilling.NumberSequencesTest do
     end
 
     test "does not count invoices numbered with other prefixes", %{user: user} do
-      for n <- 1..3, do: standalone(user, %{invoice_number: number("AC", n)})
-      standalone(user, %{invoice_number: "OWN-1"})
+      for n <- 1..3, do: {:ok, _} = standalone(user, %{invoice_number: number("AC", n)})
+      {:ok, _} = standalone(user, %{invoice_number: "OWN-1"})
 
       assert {:ok, first} = standalone(user)
       assert first.invoice_number == number("INV", 1)
@@ -644,6 +644,13 @@ defmodule PhoenixKitBilling.NumberSequencesTest do
 
       assert {:ok, first} = standalone(user)
       assert first.invoice_number == number("INV", 22)
+    end
+
+    test "steps over that run only, not up to a mistyped number after it", %{user: user} do
+      written_last_year(user, [1, 2, 150], 12)
+
+      assert {:ok, first} = standalone(user)
+      assert first.invoice_number == number("INV", 3)
     end
 
     test "orders still start after every order of the year", %{user: user} do

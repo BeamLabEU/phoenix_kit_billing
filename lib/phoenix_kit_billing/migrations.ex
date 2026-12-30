@@ -236,7 +236,7 @@ defmodule PhoenixKitBilling.Migrations do
   back, and deleting a row never frees one. A scope with no row yet for the
   year is seeded from the rows already there (the larger of their count and
   their highest number), so an existing install continues where it was. The
-  default invoice counter reads that much only until counters have been used in an
+  invoice counter reads that much only until counters have been used in an
   earlier year; from then on a new year starts after the highest number with the
   configured prefix, zero-padded or not, so invoices numbered some other way do
   not move it.
@@ -249,10 +249,13 @@ defmodule PhoenixKitBilling.Migrations do
   savepoint, and on a unique-index conflict on that number the counter is
   first lifted to the highest number of the year with the configured prefix
   (so a long run is stepped over at once), then the next number is tried, up
-  to 20 times, each skipped number staying used up. If all 20 are taken the
-  create returns `{:error, changeset}` with an error on the number field and
-  the counter left past them. Only numbers zero-padded to four digits or more
-  (`ORD-2026-0007`, as the counter writes them) count.
+  to 20 times, each skipped number staying used up. That reads the rows of the
+  year; from invoices written before it began the counter steps over the
+  unbroken run of numbers that starts at the one found taken, so one of them
+  mistyped does not move the year. If all 20 are taken the create returns
+  `{:error, changeset}` with an error on the number field and the counter left
+  past them. Only numbers zero-padded to four digits or more (`ORD-2026-0007`,
+  as the counter writes them) count.
 
   Receipts have no unique index on purpose: a receipt number is written by an
   `UPDATE` inside the payment transaction, and a unique violation there would
