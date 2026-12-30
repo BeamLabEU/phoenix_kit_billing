@@ -224,7 +224,11 @@ defmodule PhoenixKitBilling.SubscriptionChargeRaceTest do
       )
     end)
 
+    test_pid = self()
+
     Req.Test.stub(__MODULE__, fn conn ->
+      send(test_pid, {:key, Plug.Conn.get_req_header(conn, "idempotency-key")})
+
       conn
       |> Plug.Conn.put_status(500)
       |> Req.Test.json(%{"error" => %{"type" => "api_error", "message" => "boom"}})
@@ -236,7 +240,10 @@ defmodule PhoenixKitBilling.SubscriptionChargeRaceTest do
 
   # What Stripe would answer the repeated request with, and what its webhook says.
   defp answer_again(charges, during) do
+    test_pid = self()
+
     Req.Test.stub(__MODULE__, fn conn ->
+      send(test_pid, {:key, Plug.Conn.get_req_header(conn, "idempotency-key")})
       :counters.add(charges, 1, 1)
       during.()
 
@@ -313,6 +320,10 @@ defmodule PhoenixKitBilling.SubscriptionChargeRaceTest do
     end)
 
     assert :counters.get(charges, 1) == 1
+
+    # The repeat is the first request again.
+    assert_received {:key, [first]}
+    assert_received {:key, [^first]}
     assert_one_payment(subscription, invoice)
   end
 
