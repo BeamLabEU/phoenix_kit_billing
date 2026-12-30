@@ -13,7 +13,7 @@ defmodule PhoenixKitBilling.Providers.RazorpayRefundKeyTest do
 
   alias PhoenixKit.Settings
   alias PhoenixKitBilling, as: Billing
-  alias PhoenixKitBilling.{Currency, Transaction}
+  alias PhoenixKitBilling.{Currency, Invoice, Transaction}
   alias PhoenixKitBilling.Providers.Razorpay
   alias PhoenixKitBilling.Providers.Types.RefundResult
 
@@ -164,20 +164,39 @@ defmodule PhoenixKitBilling.Providers.RazorpayRefundKeyTest do
       end)
     end
 
-    test "leaves the outcome unknown when the list is empty" do
-      razorpay(refused("Something is wrong"))
+    test "is a refusal when the payment has no refunds at all" do
+      razorpay(refused("Your account does not have enough balance"))
+
+      capture_log(fn ->
+        assert {:error, "Your account does not have enough balance"} = create()
+      end)
+    end
+
+    test "leaves the outcome unknown when the list cannot be read" do
+      razorpay(refused("Something is wrong"), fn conn, _skip ->
+        Plug.Conn.send_resp(conn, 500, "down")
+      end)
 
       capture_log(fn -> assert {:error, {:outcome_unknown, "Something is wrong"}} = create() end)
     end
 
-    test "leaves the outcome unknown when the list cannot be read" do
-      razorpay(refused(@used), fn conn, _skip -> Plug.Conn.send_resp(conn, 500, "down") end)
+    test "leaves the outcome unknown when the list is read only in part" do
+      others = for n <- 1..100, do: rfnd("rfnd_o#{n}", "other#{n}")
 
-      capture_log(fn -> assert {:error, {:outcome_unknown, @used}} = create() end)
+      razorpay(refused("Something is wrong"), fn
+        conn, 0 -> Req.Test.json(conn, collection(others))
+        conn, 100 -> Plug.Conn.send_resp(conn, 500, "down")
+      end)
+
+      capture_log(fn -> assert {:error, {:outcome_unknown, "Something is wrong"}} = create() end)
     end
 
     test "leaves the outcome unknown when the receipt is taken but not listed" do
       razorpay(refused(@used), listing([rfnd("rfnd_o", "other")]))
+
+      capture_log(fn -> assert {:error, {:outcome_unknown, @used}} = create() end)
+
+      razorpay(refused(@used))
 
       capture_log(fn -> assert {:error, {:outcome_unknown, @used}} = create() end)
     end
@@ -208,21 +227,47 @@ defmodule PhoenixKitBilling.Providers.RazorpayRefundKeyTest do
     end
   end
 
+  # A razorpay payment of 30.00 on an invoice, to refund through billing.
+  defp paid_invoice do
+    {:ok, invoice} =
+      Billing.create_invoice(fixture_user(), %{total: Decimal.new("30.00"), currency: "EUR"})
+
+    {:ok, invoice, _} = Billing.send_invoice(invoice, send_email: false)
+
+    {:ok, _} =
+      Billing.record_payment(
+        invoice,
+        %{amount: "30.00", payment_method: "razorpay", provider_transaction_id: "pay_1"},
+        nil
+      )
+
+    Billing.get_invoice(invoice.uuid)
+  end
+
+  describe "a refund through billing that Razorpay refused" do
+    test "holds nothing: the next one goes out under its own key" do
+      invoice = paid_invoice()
+      razorpay(refused("Your account does not have enough balance"))
+
+      capture_log(fn ->
+        assert {:error, "Your account does not have enough balance"} =
+                 Billing.refund_at_provider(invoice, %{amount: "10.00"})
+      end)
+
+      assert_received {:posted, _, _, first}
+      assert Invoice.refund_pending(Billing.get_invoice(invoice.uuid)) == nil
+
+      razorpay(answer(200, rfnd("rfnd_1", "r", %{"amount" => 500})))
+
+      assert {:ok, [_]} = Billing.refund_at_provider(invoice, %{amount: "5.00"})
+      assert_received {:posted, _, _, second}
+      refute second == first
+    end
+  end
+
   describe "a refund through billing whose answer was lost" do
     test "is booked once by the retry" do
-      {:ok, invoice} =
-        Billing.create_invoice(fixture_user(), %{total: Decimal.new("30.00"), currency: "EUR"})
-
-      {:ok, invoice, _} = Billing.send_invoice(invoice, send_email: false)
-
-      {:ok, _} =
-        Billing.record_payment(
-          invoice,
-          %{amount: "30.00", payment_method: "razorpay", provider_transaction_id: "pay_1"},
-          nil
-        )
-
-      invoice = Billing.get_invoice(invoice.uuid)
+      invoice = paid_invoice()
       test_pid = self()
 
       razorpay(&Req.Test.transport_error(&1, :timeout))

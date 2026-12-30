@@ -424,22 +424,23 @@ defmodule PhoenixKitBilling.Providers.Razorpay do
   defp receipt(hash), do: binary_part(hash, 0, 40)
 
   # A 400 is also what a retry of a refund already made gets, without the refund in it:
-  # it is read back by our receipt. A refusal only when the payment's refunds are there,
-  # ours is not among them, and Razorpay does not say the receipt is taken.
+  # it is read back by our receipt. A refusal when all the payment's refunds were read,
+  # none included, ours is not among them, and Razorpay does not say the receipt is
+  # taken.
   defp read_refund_back(_payment_id, nil, message), do: {:error, message}
 
   defp read_refund_back(payment_id, hash, message) do
     receipt = receipt(hash)
 
     case list_refunds(payment_id, 0, []) do
-      {:ok, [_ | _] = refunds} ->
+      {:ok, refunds} ->
         cond do
           refund = Enum.find(refunds, &(&1["receipt"] == receipt)) -> {:ok, refund}
           message =~ "receipt" -> {:error, {:outcome_unknown, message}}
           true -> {:error, message}
         end
 
-      _empty_or_unread ->
+      _not_read_in_full ->
         {:error, {:outcome_unknown, message}}
     end
   end

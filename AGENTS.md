@@ -331,7 +331,8 @@ charge's running total (`refunded_total/1`), since the webhook may have booked i
 between the attempts. PayPal gets the key as `PayPal-Request-Id`; EveryPay takes none. Razorpay gets its
 SHA-256 as `X-Refund-Idempotency` and, the first 40 characters, as the refund's
 `receipt`; a 400 there reads the payment's refunds back for that receipt before it
-counts as a refusal. An answer that does not say whether the refund was made is
+counts as a refusal, and is unknown when the list cannot be read in full, or says
+the receipt is used while it is not in the list. An answer that does not say whether the refund was made is
 `{:error, {:outcome_unknown, _}}`, from every provider: only an answer that says
 no money moved is a plain error.
 
