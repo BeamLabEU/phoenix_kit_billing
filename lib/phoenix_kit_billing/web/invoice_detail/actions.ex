@@ -273,21 +273,12 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
 
       {:error, {:partially_refunded, results, {:remaining, left}}} ->
         log_refunds(socket, invoice, attrs, results)
-        {:ok, requested} = Decimal.cast(String.trim(to_string(attrs.amount)))
 
         {:noreply,
          socket
          |> reload_invoice()
          |> Phoenix.Component.assign(:show_refund_modal, false)
-         |> put_flash(
-           :error,
-           gettext("%{done} of %{requested} %{currency} refunded, %{left} remain.",
-             done: requested |> Decimal.sub(left) |> Decimal.to_string(:normal),
-             requested: Decimal.to_string(requested, :normal),
-             currency: invoice.currency,
-             left: Decimal.to_string(left, :normal)
-           )
-         )}
+         |> put_flash(:error, partial_message(attrs.amount, left, invoice.currency))}
 
       {:error, {:partially_refunded, results, reason}} ->
         log_refunds(socket, invoice, attrs, results)
@@ -331,6 +322,22 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
            :error,
            gettext("Refund failed: %{reason}", reason: Errors.message(reason))
          )}
+    end
+  end
+
+  # A blank amount asked for all that was left, and there is no figure to name.
+  defp partial_message(amount, left, currency) do
+    case Decimal.cast(String.trim(to_string(amount))) do
+      {:ok, requested} ->
+        gettext("%{done} of %{requested} %{currency} refunded, %{left} remain.",
+          done: requested |> Decimal.sub(left) |> Decimal.to_string(:normal),
+          requested: Decimal.to_string(requested, :normal),
+          currency: currency,
+          left: Decimal.to_string(left, :normal)
+        )
+
+      :error ->
+        Errors.message({:remaining, left})
     end
   end
 

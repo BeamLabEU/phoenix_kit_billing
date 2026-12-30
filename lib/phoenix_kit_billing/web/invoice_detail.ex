@@ -148,10 +148,12 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
   def handle_info(_msg, socket), do: {:noreply, socket}
 
   # The page showed a refund with no clear outcome, and it is on the ledger now: the
-  # message saying nobody knows gives way to one saying it is recorded.
+  # message saying nobody knows gives way to one saying it is recorded. The mark also
+  # goes when an admin clears it, so the row that settled it has to be there.
   defp note_settled(socket, before) do
     with %{} = pending <- Invoice.refund_pending(before),
-         nil <- Invoice.refund_pending(socket.assigns.invoice) do
+         nil <- Invoice.refund_pending(socket.assigns.invoice),
+         true <- Enum.any?(socket.assigns.transactions, &settles?(&1, pending)) do
       socket
       |> clear_flash(:error)
       |> put_flash(
@@ -164,6 +166,14 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
     else
       _ -> socket
     end
+  end
+
+  defp settles?(transaction, pending) do
+    data = transaction.provider_data || %{}
+
+    transaction.uuid not in pending["rows_before"] and
+      data["part_amount"] == pending["amount"] and
+      data["part_payment_uuid"] == pending["payment_uuid"]
   end
 
   defp refresh_invoice(%{assigns: %{invoice: %{uuid: uuid}}} = socket) do

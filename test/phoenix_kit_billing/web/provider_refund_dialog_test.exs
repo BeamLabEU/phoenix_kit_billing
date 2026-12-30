@@ -432,7 +432,8 @@ defmodule PhoenixKitBilling.Web.ProviderRefundDialogTest do
     refute has_element?(view, "#refund-held")
   end
 
-  test "a repeat that returns only one part of the refund says what remains", %{conn: conn} do
+  # 15.00 paid as 5.00 and then 10.00: a refund of all of it goes in two parts.
+  defp split_invoice do
     {:ok, invoice} =
       Billing.create_invoice(fixture_user(), %{total: Decimal.new("15.00"), currency: "EUR"})
 
@@ -452,23 +453,64 @@ defmodule PhoenixKitBilling.Web.ProviderRefundDialogTest do
         )
     end
 
+    Repo.get!(Invoice, invoice.uuid)
+  end
+
+  defp part_made(conn) do
+    Req.Test.json(conn, %{
+      "id" => "re_part",
+      "object" => "refund",
+      "amount" => 1000,
+      "currency" => "eur",
+      "status" => "succeeded",
+      "payment_intent" => "pi_123"
+    })
+  end
+
+  test "a repeat that returns only one part of the refund says what remains", %{conn: conn} do
+    invoice = split_invoice()
     Req.Test.stub(__MODULE__, &Req.Test.transport_error(&1, :timeout))
     {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
     lost_refund(view, "15.00")
 
-    Req.Test.stub(__MODULE__, fn conn ->
-      Req.Test.json(conn, %{
-        "id" => "re_part",
-        "object" => "refund",
-        "amount" => 1000,
-        "currency" => "eur",
-        "status" => "succeeded",
-        "payment_intent" => "pi_123"
-      })
-    end)
+    Req.Test.stub(__MODULE__, &part_made/1)
 
     assert render_hook(view, "record_refund", %{}) =~
              "10.00 of 15.00 EUR refunded, 5.00 remain."
+  end
+
+  test "an open page does not call a refund recorded when another admin cleared it",
+       %{conn: conn} do
+    invoice = paid_invoice()
+    Req.Test.stub(__MODULE__, &Req.Test.transport_error(&1, :timeout))
+    {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+    lost_refund(view, "10.00")
+
+    # Someone else says it did not go through, then refunds another amount.
+    age_pending(invoice)
+    current = Repo.get!(Invoice, invoice.uuid)
+    %{"key" => key} = Invoice.refund_pending(current)
+    {:ok, _, _} = Billing.confirm_no_refund_made(current, key)
+
+    {:ok, _} =
+      Billing.record_refund(
+        Repo.get!(Invoice, invoice.uuid),
+        %{amount: "5.00", payment_method: "stripe", description: "another"},
+        nil
+      )
+
+    refute render(view) =~ "is recorded."
+    refute has_element?(view, "#invoice-refund-pending")
+  end
+
+  test "a repeat with no amount that does only a part says what remains", %{conn: conn} do
+    invoice = split_invoice()
+    Req.Test.stub(__MODULE__, &Req.Test.transport_error(&1, :timeout))
+    {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+    lost_refund(view, "")
+
+    Req.Test.stub(__MODULE__, &part_made/1)
+    assert render_hook(view, "record_refund", %{}) =~ "5.00 remain to be refunded."
   end
 
   for event <- ["confirm_no_refund", "dismiss_unrecorded_refund"] do

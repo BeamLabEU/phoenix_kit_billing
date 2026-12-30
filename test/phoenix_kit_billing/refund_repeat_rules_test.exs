@@ -886,6 +886,13 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
     end)
   end
 
+  test "Razorpay: a link asked about with the provider off is not called unclosable" do
+    Settings.update_setting("billing_razorpay_enabled", "false")
+
+    assert Providers.expire_checkout_session(:razorpay, "plink_1") ==
+             {:error, :provider_not_available}
+  end
+
   test "Razorpay: an old order session cannot be closed, on or off" do
     for on <- ["true", "false"] do
       Settings.update_setting("billing_razorpay_enabled", on)

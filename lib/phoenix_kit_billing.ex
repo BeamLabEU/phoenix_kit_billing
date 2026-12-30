@@ -7465,7 +7465,14 @@ defmodule PhoenixKitBilling do
   - `:provider` - refund only payments of this provider
   - `:transaction_uuid` - refund only this payment
   - `:idempotency_key` - your own key for the provider calls (one per payment is
-    derived from it)
+    derived from it). It is kept on the ledger row: asked again under it, nothing is
+    sent. Without one a key is derived from what the ledger holds and the amount;
+    Stripe keeps a refusal under such a key for 24 hours, so a refund it refused is
+    refused again until then
+  - `:confirmed_another` - the `seen` of `{:refund_already_recorded, held}`: an equal
+    refund is on the invoice, and this is one more
+  - `:confirmed_repeat` - the ids of `{:refund_repeat_unconfirmed, seen}`: send the
+    unresolved refund again although another one was recorded since
 
   `admin_user` (a user, a scope or nil) is who the ledger rows are attributed to.
   Results and errors: `PhoenixKitBilling.ProviderRefunds`. A full refund voids
