@@ -933,13 +933,18 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       {:ok, :checkout_open} ->
         retry_first_charge(subscription, :checkout_open)
 
-      # Stripe gave no clear answer: past due already, the retry queued. Its webhook may
-      # have booked the payment by now.
+      # Stripe gave no clear answer: past due already, the retry queued.
       {:ok, :charge_unanswered} ->
-        case mark_past_due(subscription, count_attempt: false) do
-          {:ok, %Subscription{status: "active"} = paid} -> {:ok, paid}
-          _past_due -> {:error, {:first_charge_retrying, :charge_unanswered}}
-        end
+        unanswered_first_charge(subscription)
+    end
+  end
+
+  # Its webhook may have booked the payment by now. No attempt is counted: nothing
+  # has failed yet.
+  defp unanswered_first_charge(%Subscription{} = subscription) do
+    case mark_past_due(subscription, count_attempt: false) do
+      {:ok, %Subscription{status: "active"} = paid} -> {:ok, paid}
+      _past_due -> {:error, {:first_charge_retrying, :charge_unanswered}}
     end
   end
 
