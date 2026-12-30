@@ -330,6 +330,31 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     end
   end
 
+  @doc """
+  Before dunning ends the subscription (attempt cap, grace period): its period invoice's
+  checkout may have been paid with nothing reported yet. `:end` when nothing may have
+  been; otherwise the invoice is flagged for an admin and the subscription stays past due.
+  """
+  @spec ask_before_ending(Subscription.t()) ::
+          :end | {:ok, :payment_uncertain} | {:ok, :skipped}
+  def ask_before_ending(%Subscription{} = subscription) do
+    with %Invoice{} = invoice <- find_period_invoice(subscription),
+         true <- Invoice.payable?(invoice) do
+      case CheckoutClosing.before_end(invoice) do
+        :ok ->
+          :end
+
+        {:completed, records} ->
+          left_to_admin(subscription, invoice, nil, &CheckoutClosing.flag_completed(&1, records))
+
+        {:unanswered, records} ->
+          left_to_admin(subscription, invoice, nil, &CheckoutClosing.flag_unanswered(&1, records))
+      end
+    else
+      _ -> :end
+    end
+  end
+
   @doc false
   # The numbers of the comment at `@charge_timeout_ms`, for its test.
   def charge_limits,

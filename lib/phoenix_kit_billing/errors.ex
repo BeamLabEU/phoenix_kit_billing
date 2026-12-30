@@ -40,6 +40,7 @@ defmodule PhoenixKitBilling.Errors do
           | :checkout_completed
           | :checkout_reopened
           | {:checkout_not_closed, term()}
+          | :payment_service_unanswered
           | :currency_in_use
           | :currency_too_precise
           | :invalid_base_rate
@@ -392,6 +393,9 @@ defmodule PhoenixKitBilling.Errors do
       "The charge may have gone through at the payment provider. Check the provider before charging again."
     )
   end
+
+  def message(:payment_service_unanswered),
+    do: gettext("The payment could not be started. Please try again later.")
 
   def message(:payment_under_review),
     do: gettext("A payment for this invoice is being reviewed.")

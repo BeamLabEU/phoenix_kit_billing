@@ -123,15 +123,21 @@ defmodule PhoenixKitBilling.VoidCheckoutTest do
     refute voided.metadata["checkout"]["closed_at"]
   end
 
-  test "no session, an expired one or a closed one: no provider call" do
+  test "no session: no provider call. One past its expiry is still asked about" do
     stub(fn _, _ -> flunk("Stripe must not be called") end)
-
     assert {:ok, _} = Billing.void_invoice(sent_invoice())
+    refute_received {:stripe, _, _}
 
     past = DateTime.add(DateTime.utc_now(), -60)
-    assert {:ok, _} = sent_invoice() |> with_session("cs_past", past) |> Billing.void_invoice()
+    invoice = sent_invoice() |> with_session("cs_past", past)
 
-    refute_received {:stripe, _, _}
+    stub(fn
+      "POST", _ -> {400, %{"error" => %{"message" => "not in an expirable state"}}}
+      "GET", _ -> {200, %{"id" => "cs_past", "status" => "expired"}}
+    end)
+
+    assert {:ok, _} = Billing.void_invoice(invoice)
+    assert_received {:stripe, "POST", "/v1/checkout/sessions/cs_past/expire"}
   end
 
   test "a session opened while the first was being closed is closed as well" do

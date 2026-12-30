@@ -53,6 +53,8 @@ defmodule PhoenixKitBilling.OrderPayment do
   `:provider_not_available` (not configured, or no hosted checkout: PayPal),
   `:currency_not_supported` (EveryPay on an account in another currency),
   `:payment_under_review` (a payment for the invoice waits for an admin),
+  `:payment_service_unanswered` (the provider could not say whether an earlier link
+  of the invoice was paid, and that link cannot be handed out again),
   `:lock_timeout` (another start for the same order
   held the lock for too long), `:in_transaction` (see below), or whatever
   billing's own functions return.

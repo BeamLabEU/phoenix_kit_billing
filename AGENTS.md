@@ -287,16 +287,19 @@ Invoice status workflow: `draft → sent → paid`, with `sent → overdue → p
 `→ void` as the exits. `sent → overdue` is the daily renewal run's
 (`SubscriptionRenewalWorker` batch calls `mark_overdue_invoices/0`, trash excluded). An invoice holding money is not voided
 (`:invoice_has_payments`): it is refunded, and the refund that takes it to zero
-voids it. A void first closes an open checkout session recorded on the invoice
-(`metadata["checkout"]`, not `closed_at`, not past `expires_at`) through the
-provider's optional `expire_checkout_session/1`, outside the row lock: refused with
-`:checkout_completed` when the customer paid through it and with
+voids it. A void first closes every checkout session recorded on the invoice without
+`closed_at` (`metadata["checkout"]` and its `"earlier"`), past `expires_at` too, through
+the provider's optional `expire_checkout_session/1`, outside the row lock: refused with
+`:checkout_completed` when the customer paid through one, with `:payment_under_review`
+(the invoice flagged; `void_under_review: true` overrides) when the provider still cannot
+say three days past a session's expiry, and with
 `{:checkout_not_closed, reason}` when the provider cannot be reached
 (`close_checkout: false` skips the step); a provider that cannot close sessions or
 is no longer configured voids as before, with a warning; a session recorded meanwhile goes round
 again (three rounds, then `:checkout_reopened`). A refund that voids a part-paid
-invoice closes its open session after the commit. A void and that refund look only
-at the session handed out last, and only while it is not past its expiry.
+invoice closes its recorded sessions after the commit; the refund stands whatever
+they answer, and one paid through (or unanswered for three days past its expiry) is
+flagged on the invoice for an admin.
 
 **The open checkout and money taken another way** (`CheckoutClosing`).
 `metadata["checkout"]` is the session handed out last; `["checkout"]["earlier"]`
@@ -313,7 +316,10 @@ and after that the invoice is flagged `payment_uncertain` (reason
 `:checkout_unanswered`) for an admin instead of being charged. A session the
 provider does not know (`{:error, :checkout_not_found}`: other keys or account) is
 waited for over the same window and then counts as closed. The grace period keeps
-running while a charge is put off, so dunning can end the subscription first. One
+running while a charge is put off. Before dunning ends a subscription over the attempt
+cap or the grace period, the sessions are asked about once more: one paid through, or
+with no answer, flags the invoice (`:checkout_completed` / `:checkout_unanswered`) and
+the subscription stays past due (`cancel_at_period_end` ends it without asking). One
 the customer already paid through is never charged: the invoice is flagged
 `payment_uncertain` (reason `:checkout_completed`) until the webhook books the
 payment, the provider reports it failed, or an admin checks. After a recorded
@@ -321,8 +327,11 @@ payment or a hold the sessions are closed outside any transaction; the record st
 whatever the provider says, and a failed close of a session not yet past its expiry
 is logged, kept as its `close_failed_at` and sent to admins
 (`:checkout_not_closed`). Before a new session is made, the recorded ones are closed:
-one paid through stops the link (`:payment_under_review`, the invoice flagged), one
-that cannot be closed stays on record beside the new one. A call made inside a
+one paid through stops the link (`:payment_under_review`, the invoice flagged). While
+the provider cannot say about one, no new link is made: the live one is handed out
+again if it still asks for what is due (`"amount_due"`, `"currency"` on the record),
+else `:payment_service_unanswered`; three days past its expiry the invoice goes to an
+admin. A call made inside a
 caller's transaction closes nothing. A provider switched off or without
 `expire_checkout_session/1` is charged as before. No new session is recorded on an
 invoice under review, and `void_invoice/3` refuses one (`:payment_under_review`)
