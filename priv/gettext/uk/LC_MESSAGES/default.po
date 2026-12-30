@@ -5872,6 +5872,14 @@ msgstr "Позначте, коли перевірите у провайдера:
 msgid "Cleared: the invoice can be refunded again."
 msgstr "Знято: за рахунком знову можна зробити повернення."
 
+#, elixir-autogen, elixir-format
+msgid "The refund was made: I recorded it by hand, or it needs no record here"
+msgstr "Повернення зроблено: я записав його вручну, або запис тут не потрібен"
+
+#, elixir-autogen, elixir-format
+msgid "Tick the box once you have dealt with it."
+msgstr "Позначте, коли з ним розберетеся."
+
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:465
 #, elixir-autogen, elixir-format
 msgid "Clear"

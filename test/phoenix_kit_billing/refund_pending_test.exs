@@ -341,6 +341,34 @@ defmodule PhoenixKitBilling.RefundPendingTest do
       assert_received {:stripe, "POST", _, _, ^key}
     end
 
+    test "PayPal is not asked again past the time it keeps a key" do
+      invoice = paid_invoice([{"30.00", "paypal", "cap_1"}])
+      test_pid = self()
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        case conn.request_path do
+          "/v1/oauth2/token" ->
+            Req.Test.json(conn, %{"access_token" => "t"})
+
+          _refund ->
+            send(test_pid, :paypal)
+            Req.Test.transport_error(conn, :timeout)
+        end
+      end)
+
+      capture_log(fn ->
+        assert {:error, {:outcome_unknown, _}} = refund(invoice, %{amount: "10.00"})
+        assert {:error, {:outcome_unknown, _}} = refund(invoice, %{amount: "10.00"})
+      end)
+
+      assert_received :paypal
+      assert_received :paypal
+
+      age(invoice, 45 * 24 * 3600)
+      assert {:error, :refund_unresolved} = refund(invoice, %{amount: "10.00"})
+      refute_received :paypal
+    end
+
     test "EveryPay, which takes no key, is not asked again" do
       invoice = paid_invoice([{"30.00", "everypay", "ref_1"}])
       test_pid = self()
@@ -461,6 +489,69 @@ defmodule PhoenixKitBilling.RefundPendingTest do
 
       age(invoice, 3600)
       assert {:ok, _, %{"key" => ^key}} = Billing.confirm_no_refund_made(invoice, key)
+    end
+  end
+
+  # -- made at the provider and not booked ----------------------------------------
+
+  describe "a refund the ledger would not take" do
+    # The invoice's paid amount is gone while the provider is asked.
+    defp not_recorded do
+      invoice = paid_invoice()
+
+      stripe(fn conn ->
+        Repo.update_all(from(i in Invoice, where: i.uuid == ^invoice.uuid),
+          set: [paid_amount: Decimal.new("0")]
+        )
+
+        made().(conn)
+      end)
+
+      capture_log(fn ->
+        assert {:error, {:refunded_not_recorded, _, _}} = refund(invoice, %{amount: "10.00"})
+      end)
+
+      assert_received {:stripe, "POST", _, _, key}
+      assert %{"state" => "not_recorded"} = pending(invoice)
+      {invoice, key}
+    end
+
+    test "cannot be called not made" do
+      {invoice, key} = not_recorded()
+
+      assert {:error, :refund_unresolved} = Billing.confirm_no_refund_made(invoice, key)
+      assert %{"state" => "not_recorded"} = pending(invoice)
+    end
+
+    test "is booked by sending it again once the ledger takes it" do
+      {invoice, key} = not_recorded()
+      stripe(made())
+
+      capture_log(fn ->
+        assert {:error, {:refunded_not_recorded, _, _}} = refund(invoice, %{amount: "10.00"})
+      end)
+
+      assert_received {:stripe, "POST", _, _, ^key}
+
+      Repo.update_all(from(i in Invoice, where: i.uuid == ^invoice.uuid),
+        set: [paid_amount: Decimal.new("30.00")]
+      )
+
+      assert {:ok, [_]} = refund(invoice, %{amount: "10.00"})
+      assert [_one] = refunds(invoice)
+      assert pending(invoice) == nil
+    end
+
+    test "can be set aside by an admin who dealt with it, and only such a one" do
+      {invoice, key} = not_recorded()
+
+      assert {:ok, _, %{"key" => ^key}} = Billing.dismiss_unrecorded_refund(invoice, key)
+      assert pending(invoice) == nil
+
+      {other, other_key} = unresolved()
+
+      assert {:error, :refund_unresolved} =
+               Billing.dismiss_unrecorded_refund(other, other_key)
     end
   end
 

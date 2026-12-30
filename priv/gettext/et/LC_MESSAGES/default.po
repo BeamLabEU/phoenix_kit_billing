@@ -6001,6 +6001,14 @@ msgstr "Märkige ruut, kui olete teenusepakkuja juures kontrollinud: tagasimakse
 msgid "Cleared: the invoice can be refunded again."
 msgstr "Eemaldatud: arve kohta saab uuesti tagasimakse teha."
 
+#, elixir-autogen, elixir-format
+msgid "The refund was made: I recorded it by hand, or it needs no record here"
+msgstr "Tagasimakse tehti: kandsin selle käsitsi arvele või pole kannet siin vaja"
+
+#, elixir-autogen, elixir-format
+msgid "Tick the box once you have dealt with it."
+msgstr "Märkige ruut, kui olete sellega tegelenud."
+
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:465
 #, elixir-autogen, elixir-format
 msgid "Clear"

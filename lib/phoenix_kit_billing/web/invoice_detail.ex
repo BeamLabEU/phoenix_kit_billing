@@ -469,6 +469,12 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
     end)
   end
 
+  def handle_event("dismiss_unrecorded_refund", params, socket) do
+    Authz.authorize(socket, :manage_invoices, fn ->
+      gated_event("dismiss_unrecorded_refund", params, socket)
+    end)
+  end
+
   def handle_event("confirm_no_payment", params, socket) do
     Authz.authorize(socket, :manage_invoices, fn ->
       gated_event("confirm_no_payment", params, socket)
@@ -479,6 +485,13 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
 
   defp gated_event("confirm_no_refund", %{"checked" => "true", "key" => key}, socket),
     do: Actions.confirm_no_refund(socket, key)
+
+  defp gated_event("dismiss_unrecorded_refund", %{"checked" => "true", "key" => key}, socket),
+    do: Actions.dismiss_unrecorded_refund(socket, key)
+
+  defp gated_event("dismiss_unrecorded_refund", _params, socket),
+    do:
+      {:noreply, put_flash(socket, :error, gettext("Tick the box once you have dealt with it."))}
 
   defp gated_event("confirm_no_refund", _params, socket) do
     {:noreply,

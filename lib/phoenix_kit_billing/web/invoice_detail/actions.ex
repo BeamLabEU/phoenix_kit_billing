@@ -272,10 +272,8 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
          )}
 
       {:error, reason} ->
-        # The key stays for this opening: a retry of the same amount after a lost
-        # answer (a timeout) gets the refund Stripe may have made, and a corrected
-        # amount is another key (`refund_key/2`). A new opening is a new refund.
-        # Reloaded: a refund with no clear answer is now shown on the page.
+        # Reloaded: a refund with no clear answer is now shown on the page, and is
+        # what holds the retry to the key already sent (`ProviderRefunds`).
         {:noreply,
          socket
          |> reload_invoice()
@@ -624,24 +622,27 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
   end
 
   def confirm_no_refund(socket, key) do
+    clear_refund_mark(
+      socket,
+      &Billing.confirm_no_refund_made(&1, key),
+      "billing.refund_not_made_confirmed"
+    )
+  end
+
+  def dismiss_unrecorded_refund(socket, key) do
+    clear_refund_mark(
+      socket,
+      &Billing.dismiss_unrecorded_refund(&1, key),
+      "billing.unrecorded_refund_dismissed"
+    )
+  end
+
+  defp clear_refund_mark(socket, clear, action) do
     invoice = socket.assigns.invoice
 
-    case LockWait.short(fn -> Billing.confirm_no_refund_made(invoice, key) end) do
+    case LockWait.short(fn -> clear.(invoice) end) do
       {:ok, _invoice, cleared} ->
-        if cleared do
-          Activity.log("billing.refund_not_made_confirmed",
-            actor_uuid: actor_uuid(socket),
-            actor_role: actor_role(socket),
-            resource_type: "invoice",
-            resource_uuid: invoice.uuid,
-            metadata: %{
-              "invoice_number" => invoice.invoice_number,
-              "amount" => cleared["amount"],
-              "currency" => cleared["currency"],
-              "provider" => cleared["provider"]
-            }
-          )
-        end
+        if cleared, do: log_refund_mark_cleared(socket, invoice, cleared, action)
 
         {:noreply,
          socket
@@ -651,6 +652,21 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
       {:error, reason} ->
         {:noreply, socket |> reload_invoice() |> put_flash(:error, Errors.message(reason))}
     end
+  end
+
+  defp log_refund_mark_cleared(socket, invoice, cleared, action) do
+    Activity.log(action,
+      actor_uuid: actor_uuid(socket),
+      actor_role: actor_role(socket),
+      resource_type: "invoice",
+      resource_uuid: invoice.uuid,
+      metadata: %{
+        "invoice_number" => invoice.invoice_number,
+        "amount" => cleared["amount"],
+        "currency" => cleared["currency"],
+        "provider" => cleared["provider"]
+      }
+    )
   end
 
   def confirm_no_payment(socket) do

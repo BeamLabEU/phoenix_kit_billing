@@ -7409,12 +7409,23 @@ defmodule PhoenixKitBilling do
 
   `{:ok, invoice, cleared}`, `cleared` being the mark removed (nil when there was
   none any more), or `{:error, :refund_unresolved}`: another refund is waiting
-  now, or the request may still be running.
+  now, the request may still be running, or the provider did make it (its state is
+  `"not_recorded"`: see `dismiss_unrecorded_refund/2`).
   """
   @spec confirm_no_refund_made(Invoice.t(), String.t()) ::
           {:ok, Invoice.t(), map() | nil} | {:error, term()}
   def confirm_no_refund_made(%Invoice{} = invoice, key),
     do: ProviderRefunds.confirm_not_made(invoice, key)
+
+  @doc """
+  Clears the mark of a refund the provider made and the ledger would not take
+  (state `"not_recorded"`), once an admin has recorded it by hand or settled that
+  it needs no record. Returns what `confirm_no_refund_made/2` does.
+  """
+  @spec dismiss_unrecorded_refund(Invoice.t(), String.t()) ::
+          {:ok, Invoice.t(), map() | nil} | {:error, term()}
+  def dismiss_unrecorded_refund(%Invoice{} = invoice, key),
+    do: ProviderRefunds.dismiss_unrecorded(invoice, key)
 
   @doc """
   What `refund_at_provider/3` could refund on `invoice` right now, through

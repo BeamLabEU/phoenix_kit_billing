@@ -221,7 +221,10 @@
             {gettext("Refunding the same amount again repeats this request without paying twice.")}
           </p>
           <form
-            :if={not PhoenixKitBilling.ProviderRefunds.in_flight?(pending) and @can_manage_invoices}
+            :if={
+              pending["state"] != "not_recorded" and
+                not PhoenixKitBilling.ProviderRefunds.in_flight?(pending) and @can_manage_invoices
+            }
             id="invoice-confirm-no-refund"
             phx-submit="confirm_no_refund"
             class="mt-2 flex flex-wrap items-center gap-3"
@@ -233,6 +236,25 @@
               unchecked_value={nil}
               required
               label={gettext("I checked at the provider: the refund did not go through")}
+            />
+            <button type="submit" class="btn btn-sm btn-warning">
+              {gettext("Clear and allow refunding again")}
+            </button>
+          </form>
+          <%!-- The provider made it: there is nothing to call "not made". --%>
+          <form
+            :if={pending["state"] == "not_recorded" and @can_manage_invoices}
+            id="invoice-dismiss-unrecorded-refund"
+            phx-submit="dismiss_unrecorded_refund"
+            class="mt-2 flex flex-wrap items-center gap-3"
+          >
+            <input type="hidden" name="key" value={pending["key"]} />
+            <.checkbox
+              id="unrecorded-refund-handled"
+              name="checked"
+              unchecked_value={nil}
+              required
+              label={gettext("The refund was made: I recorded it by hand, or it needs no record here")}
             />
             <button type="submit" class="btn btn-sm btn-warning">
               {gettext("Clear and allow refunding again")}

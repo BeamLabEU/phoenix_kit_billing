@@ -338,11 +338,14 @@ no money moved is a plain error.
 **A refund of unknown outcome** is marked on the invoice before the provider is
 asked (`metadata["refund_pending"]`, `Invoice.refund_pending/1`; billing's own).
 While the mark is there no other refund is sent (`:refund_unresolved`); the same
-amount is the same request again, under the key already sent (not at EveryPay;
-Stripe past 23 hours only when the charge's running total has nothing unbooked).
+amount is the same request again, under the key already sent (not at EveryPay, nor
+at PayPal past 44 days; Stripe past 23 hours only when the charge's running total
+has nothing unbooked).
 It goes when the refund is on the ledger, a first attempt is refused, or an admin
 confirms on the invoice page that it did not go through
-(`confirm_no_refund_made/2`, activity `billing.refund_not_made_confirmed`).
+(`confirm_no_refund_made/2`, activity `billing.refund_not_made_confirmed`; for a
+refund that was made and would not go on the ledger, `dismiss_unrecorded_refund/2`,
+activity `billing.unrecorded_refund_dismissed`).
 `refund_at_provider/3` sends nothing inside a caller's transaction
 (`:in_transaction`).
 The admin refund dialog takes this path for a provider method with a payment on

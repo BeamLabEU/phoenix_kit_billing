@@ -58,12 +58,13 @@ defmodule PhoenixKitBilling.ProviderRefunds do
   answer (`{:outcome_unknown, _}`) or a process that died leaves a trace. While the
   mark is there no other refund is made on the invoice (`:refund_unresolved`). The
   same amount asked again is that refund again: the same payment, under the key
-  already sent - except at EveryPay, which takes no key, and past Stripe's 24 hours
-  only when the charge's running total shows nothing unbooked. The mark goes when
+  already sent - except at EveryPay, which takes no key, past PayPal's 45 days, and
+  past Stripe's 24 hours unless the charge's running total shows nothing unbooked. The mark goes when
   the refund is on the ledger (from here, the provider's webhook, or recorded by
   hand under the same provider), when the provider refuses the request that made
   it or reports the refund failed, or when an admin checked at the provider
-  (`PhoenixKitBilling.confirm_no_refund_made/2`). A refusal of a repeat leaves it:
+  (`PhoenixKitBilling.confirm_no_refund_made/2`; for a refund that was made and
+  would not go on the ledger, `dismiss_unrecorded_refund/2`). A refusal of a repeat leaves it:
   it says nothing about the first. Inside the caller's transaction nothing is sent
   (`:in_transaction`): the mark would roll back with it.
 
@@ -104,8 +105,9 @@ defmodule PhoenixKitBilling.ProviderRefunds do
 
   # Providers that answer a repeated key with the refund already made.
   @resend_safe ~w(stripe paypal razorpay)
-  # Stripe keeps a key for 24 hours.
+  # Stripe keeps a key for 24 hours, PayPal for 45 days.
   @stripe_key_seconds 23 * 3600
+  @paypal_key_seconds 44 * 86_400
   # A request younger than this may still be running.
   @in_flight_seconds 300
 
@@ -187,33 +189,50 @@ defmodule PhoenixKitBilling.ProviderRefunds do
     end
   end
 
+  # PayPal has no running total to check against.
+  defp key_still_held(_invoice, %{"provider" => "paypal"} = pending, _payment) do
+    if age_seconds(pending) < @paypal_key_seconds, do: :ok, else: :expired
+  end
+
   defp key_still_held(_invoice, _pending, _payment), do: :ok
 
+  # An unreadable time is taken for a very old one.
   defp age_seconds(%{"at" => at}) do
     case DateTime.from_iso8601(at) do
       {:ok, time, _offset} -> DateTime.diff(DateTime.utc_now(), time)
-      _ -> @stripe_key_seconds
+      _ -> @paypal_key_seconds
     end
   end
 
-  defp age_seconds(_pending), do: @stripe_key_seconds
+  defp age_seconds(_pending), do: @paypal_key_seconds
 
   # ===========================================================================
   # The mark of an unresolved refund
   # ===========================================================================
 
   @doc false
-  # See `PhoenixKitBilling.confirm_no_refund_made/2`.
-  def confirm_not_made(%Invoice{uuid: uuid}, key) do
+  # See `PhoenixKitBilling.confirm_no_refund_made/2`: not for a request that may
+  # still be running, nor for a refund the provider is known to have made.
+  def confirm_not_made(invoice, key) do
+    clear_checked(invoice, key, &(&1["state"] != "not_recorded" and not in_flight?(&1)))
+  end
+
+  @doc false
+  # See `PhoenixKitBilling.dismiss_unrecorded_refund/2`.
+  def dismiss_unrecorded(invoice, key),
+    do: clear_checked(invoice, key, &(&1["state"] == "not_recorded"))
+
+  # Clears the mark an admin saw (`key`), when `allowed?` of it.
+  defp clear_checked(%Invoice{uuid: uuid}, key, allowed?) do
     with_locked(uuid, fn locked ->
       case Invoice.refund_pending(locked) do
         nil ->
           {:ok, locked, nil}
 
         %{"key" => ^key} = pending ->
-          if in_flight?(pending),
-            do: {:error, :refund_unresolved},
-            else: {:ok, drop_pending(locked), pending}
+          if allowed?.(pending),
+            do: {:ok, drop_pending(locked), pending},
+            else: {:error, :refund_unresolved}
 
         _another ->
           {:error, :refund_unresolved}

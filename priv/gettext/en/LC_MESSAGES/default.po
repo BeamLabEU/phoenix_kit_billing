@@ -6000,6 +6000,14 @@ msgstr "Tick the box once you have checked the provider: the refund did not go t
 msgid "Cleared: the invoice can be refunded again."
 msgstr "Cleared: the invoice can be refunded again."
 
+#, elixir-autogen, elixir-format
+msgid "The refund was made: I recorded it by hand, or it needs no record here"
+msgstr "The refund was made: I recorded it by hand, or it needs no record here"
+
+#, elixir-autogen, elixir-format
+msgid "Tick the box once you have dealt with it."
+msgstr "Tick the box once you have dealt with it."
+
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:465
 #, elixir-autogen, elixir-format
 msgid "Clear"

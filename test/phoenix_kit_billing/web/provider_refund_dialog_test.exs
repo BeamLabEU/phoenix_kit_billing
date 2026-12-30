@@ -133,8 +133,8 @@ defmodule PhoenixKitBilling.Web.ProviderRefundDialogTest do
 
       if Agent.get_and_update(calls, &{&1, &1 + 1}) == 0 do
         conn
-        |> Plug.Conn.put_status(400)
-        |> Req.Test.json(%{"error" => %{"code" => "lost", "message" => "lost"}})
+        |> Plug.Conn.put_status(500)
+        |> Req.Test.json(%{"error" => %{"type" => "api_error", "message" => "lost"}})
       else
         Req.Test.json(conn, %{
           "id" => "re_" <> Integer.to_string(:erlang.phash2(key)),
@@ -205,6 +205,45 @@ defmodule PhoenixKitBilling.Web.ProviderRefundDialogTest do
       )
 
     assert row.actor_uuid
+  end
+
+  test "a refund made and not recorded is not offered as not made", %{conn: conn} do
+    invoice = paid_invoice()
+
+    Req.Test.stub(__MODULE__, fn conn ->
+      Repo.update_all(from(i in Invoice, where: i.uuid == ^invoice.uuid),
+        set: [paid_amount: Decimal.new("0")]
+      )
+
+      Req.Test.json(conn, %{
+        "id" => "re_1",
+        "amount" => 1000,
+        "currency" => "eur",
+        "status" => "succeeded",
+        "payment_intent" => "pi_123"
+      })
+    end)
+
+    {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+    view |> element("button[phx-click=open_refund_modal]") |> render_click()
+
+    params = %{"amount" => "10.00", "payment_method" => "stripe", "description" => "late cancel"}
+    render_change(view, "update_refund_form", params)
+    render_hook(view, "record_refund", %{})
+
+    assert has_element?(view, "#invoice-refund-pending")
+    refute has_element?(view, "#invoice-confirm-no-refund")
+
+    view
+    |> form("#invoice-dismiss-unrecorded-refund", %{"checked" => "true"})
+    |> render_submit()
+
+    refute has_element?(view, "#invoice-refund-pending")
+
+    assert_activity_logged("billing.unrecorded_refund_dismissed",
+      resource_uuid: invoice.uuid,
+      metadata_has: %{"amount" => "10.00", "currency" => "EUR", "provider" => "stripe"}
+    )
   end
 
   test "a refund put back after it failed at Stripe is flagged on the invoice page", %{conn: conn} do
