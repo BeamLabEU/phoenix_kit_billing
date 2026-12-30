@@ -292,11 +292,16 @@ defmodule PhoenixKitBilling.OrderPayment do
         checkout_opts = Keyword.take(opts, [:success_url, :cancel_url, :customer_email])
 
         with {:ok, url} <- Billing.create_checkout_session(invoice, provider, checkout_opts) do
-          record_checkout_context(invoice, url, opts)
+          # A link billing handed out again (the provider could not say what became of
+          # it) keeps the context it was opened with.
+          if url != recorded_url(invoice), do: record_checkout_context(invoice, url, opts)
           {:ok, url}
         end
     end
   end
+
+  defp recorded_url(%Invoice{metadata: %{"checkout" => %{"url" => url}}}), do: url
+  defp recorded_url(_invoice), do: nil
 
   # Billing records the session under `metadata["checkout"]` without the amount
   # it was opened for; this adds the amount and request context so a session

@@ -1,10 +1,9 @@
 # PR #95: Close an open checkout when the money is taken another way
 
 **Author:** timujinne (outside contributor)
-**Reviewed head:** `88c12cf`, still open; it contains `main` at `668ec59`
-**Verdict:** good to merge, with the fixes below on top. None of the findings lets money be
-taken twice. The fixes are one follow-up commit, written on the reviewed head and tested there;
-it goes to `main` once the PR is merged.
+**Reviewed head:** `88c12cf`, merged as `7ffa0ad`; it contains `main` at `668ec59`
+**Verdict:** good, with the fixes below on top. None of the findings lets money be
+taken twice. The fixes are in `a91fe3f`, right after the merge.
 
 ## What was checked
 
@@ -23,7 +22,7 @@ it goes to `main` once the PR is merged.
 
 ## Findings
 
-### BUG - MEDIUM: a refund that voids the invoice can be answered as "nothing was written" (fix ready)
+### BUG - MEDIUM: a refund that voids the invoice can be answered as "nothing was written" (fixed)
 
 `after_refund_void/1` runs after the refund is committed, but, unlike `after_payment/2` and
 `after_hold/2`, nothing caught a failure in it. The PR also gave its writes the admin's
@@ -38,7 +37,7 @@ transaction it now asks the provider nothing, which is the rule the PR states. T
 makes the closing fail with a record of a broken shape; the lock timeout itself was read,
 not run.
 
-### BUG - MEDIUM: two links made at once can close each other (fix ready)
+### BUG - MEDIUM: two links made at once can close each other (fixed)
 
 `after_new_session/3` treated every session but its own as replaced, a newer one too. When
 a second link is recorded between the first one's commit and its read, the first call closes
@@ -49,7 +48,7 @@ public payment page and the admin's pay button are.
 Fix: a call whose session is no longer the current one leaves the closing to the newer
 one's call.
 
-### IMPROVEMENT - MEDIUM: a link handed out again took over the new request's return URLs (fix ready)
+### IMPROVEMENT - MEDIUM: a link handed out again took over the new request's return URLs (fixed)
 
 While the provider cannot say about a session, its link is given out again.
 `start_order_payment/2` then wrote the new call's `success_url`, `cancel_url` and
@@ -61,7 +60,7 @@ Fix: only a session just opened gets the context of the call.
 Left as it is: during such an outage the caller still gets a page opened with other return
 URLs or another prefilled e-mail. The alternative is no link at all.
 
-### NITPICK: the doc of `:checkout_not_found` said a void goes ahead (fix ready)
+### NITPICK: the doc of `:checkout_not_found` said a void goes ahead (fixed)
 
 It is refused. The author had listed this one.
 
