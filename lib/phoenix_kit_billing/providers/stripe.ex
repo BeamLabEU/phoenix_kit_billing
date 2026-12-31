@@ -336,7 +336,7 @@ defmodule PhoenixKitBilling.Providers.Stripe do
              config,
              idempotency_headers(opts),
              [],
-             &money_failure/2
+             &charge_failure/2
            ) do
         {:ok, %{"id" => id, "status" => "succeeded", "latest_charge" => charge_id}, _response} ->
           {:ok,
@@ -540,6 +540,18 @@ defmodule PhoenixKitBilling.Providers.Stripe do
 
   defp from_refund_units(_amount, _currency),
     do: {:error, {:outcome_unknown, :unexpected_response}}
+
+  # For a charge, the two ways a key can be in the way are not the same. Still in use
+  # by this request (409): ask again. Held for a request with other parameters: no
+  # repeat brings that payment back, and once Stripe has forgotten the key a repeat
+  # would be a new payment.
+  defp charge_failure(%{"code" => "idempotency_key_in_use"} = error, _status),
+    do: {:outcome_unknown, error}
+
+  defp charge_failure(%{"type" => "idempotency_error"}, status) when status != 409,
+    do: {:outcome_unknown, :idempotency_key_reused}
+
+  defp charge_failure(error, status), do: money_failure(error, status)
 
   # The statuses that say no money moved. Anything else (a server error, a key still
   # in use, no answer) leaves that open, and so does a key already used with other

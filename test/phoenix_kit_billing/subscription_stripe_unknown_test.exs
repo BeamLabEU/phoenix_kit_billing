@@ -243,9 +243,11 @@ defmodule PhoenixKitBilling.SubscriptionStripeUnknownTest do
     end
 
     for {name, status, error} <- [
-          {"a key already used with another request", 400,
-           %{"type" => "idempotency_error", "message" => "Keys for idempotent requests"}},
-          {"a key still in use", 409, %{"type" => "api_error", "message" => "in use"}},
+          {"a key still in use", 409,
+           %{"type" => "idempotency_error", "code" => "idempotency_key_in_use"}},
+          {"a key in use, told by the status alone", 409, %{"type" => "idempotency_error"}},
+          {"a key in use, whatever the type", 409,
+           %{"type" => "api_error", "message" => "in use"}},
           {"a gateway error", 502, %{"type" => "api_error", "message" => "bad gateway"}}
         ] do
       test "is #{name}" do
@@ -656,6 +658,107 @@ defmodule PhoenixKitBilling.SubscriptionStripeUnknownTest do
 
       assert asked() == []
       assert %{"reason" => ":charge_interrupted", "provider" => "everypay"} = mark(subscription)
+    end
+  end
+
+  # -- a key Stripe holds for another request -----------------------------------
+
+  # Something was sent under this key before, with other words in it (the release
+  # before this one, say). No repeat brings that payment back, and once Stripe has
+  # forgotten the key, a repeat is a new payment.
+  defp key_reused,
+    do: failed(400, %{"type" => "idempotency_error", "message" => "Keys for idempotent requests"})
+
+  # With an admin, one alert, and nothing asked of Stripe again, whatever runs.
+  defp assert_left_to_admin(subscription, admin) do
+    assert %{"reason" => ":idempotency_key_reused", "request" => %{"key" => _}} =
+             mark(subscription)
+
+    assert stored(subscription).status == "past_due"
+    assert Invoice.payment_under_review?(invoice(subscription))
+    assert payments(subscription) == []
+    assert alerts(admin) == 1
+    asked()
+
+    stripe(succeeded())
+
+    capture_log(fn ->
+      for _ <- 1..24 do
+        dun(subscription)
+        daily_run()
+      end
+    end)
+
+    assert asked() == []
+    assert alerts(admin) == 1
+  end
+
+  # What is asked after the admin found no payment goes under a key of its own.
+  defp assert_new_key_after_no_payment(subscription) do
+    key = mark(subscription)["request"]["key"]
+    assert {:ok, _} = Billing.confirm_no_payment_taken(invoice(subscription))
+
+    stripe(succeeded())
+    capture_log(fn -> dun(subscription) end)
+
+    assert [again] = asked()
+    assert again.key != key
+  end
+
+  describe "a key Stripe already holds for another request" do
+    test "on a renewal goes to an admin at once, with no repeat", %{admin: admin} do
+      subscription = due!()
+      stripe(key_reused())
+      capture_log(fn -> renew(subscription) end)
+
+      assert [_once] = asked()
+      assert queued(subscription) == []
+      assert_left_to_admin(subscription, admin)
+      assert_new_key_after_no_payment(subscription)
+    end
+
+    test "on a repeat goes to an admin, with no further repeat", %{admin: admin} do
+      {subscription, _first} = unanswered!()
+      stripe(key_reused())
+      capture_log(fn -> dun(subscription) end)
+
+      assert [_once] = asked()
+      assert_left_to_admin(subscription, admin)
+      assert_new_key_after_no_payment(subscription)
+    end
+
+    test "on a dunning attempt goes to an admin", %{admin: admin} do
+      subscription = due!()
+      stripe(declined())
+      capture_log(fn -> renew(subscription) end)
+      asked()
+
+      stripe(key_reused())
+      capture_log(fn -> dun(subscription) end)
+
+      assert [_once] = asked()
+      assert_left_to_admin(subscription, admin)
+    end
+
+    test "at signup says the charge may have gone through", %{admin: admin} do
+      user = fixture_user()
+      method = card!(user)
+      stripe(key_reused())
+
+      {result, _log} =
+        with_log(fn ->
+          Billing.create_subscription(user.uuid, %{
+            subscription_type_uuid: plan!().uuid,
+            payment_method_uuid: method.uuid
+          })
+        end)
+
+      assert {:error, {:payment_uncertain, _} = reason} = result
+      assert Errors.message(reason) =~ @unsure
+
+      subscription = Repo.get_by!(Subscription, user_uuid: user.uuid)
+      assert queued(subscription) == []
+      assert_left_to_admin(subscription, admin)
     end
   end
 

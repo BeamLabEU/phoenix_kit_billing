@@ -83,8 +83,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
   ## A Stripe charge with no clear answer
 
-  A lost connection, a server error, a key still in use or already used with another
-  request, and a payment still processing do not say whether the money moved. Stripe
+  A lost connection, a server error, a key still in use and a payment still processing
+  do not say whether the money moved. Stripe
   answers the same request under the same key with the same payment for 24 hours, so
   its mark holds the request (`"request"`: key, amount, currency, card, description and
   the time of the first send), and it is repeated as it was, every hour, for 23 hours
@@ -93,6 +93,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   period, cancellation at the period's end) and nobody is alerted. Only an answer about
   the payment settles a repeat: a success, a decline, a card that needs its holder. Any
   other error leaves the request to be repeated.
+
+  A key Stripe already holds for a request with other parameters is not one of those:
+  what was sent under it before cannot be had again by repeating, and after Stripe
+  forgets the key a repeat would be a new payment. That charge goes to an admin at
+  once, as one that may have gone through.
 
   It goes to an admin instead, as a charge that may have gone through, once the 23
   hours are over, or when the request no longer fits: another card or none, the invoice
@@ -1495,8 +1500,10 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         # From here on a failure must not fail the job: the money may be gone.
         Process.put(@charged, :in_doubt)
 
-        {:ok, _flagged} =
+        {:ok, flagged} =
           Billing.put_payment_uncertain(invoice, locked.payment_method.provider, provider_reason)
+
+        _ = keep_request(flagged, locked.payment_method.provider, request)
 
         {:uncertain, opts[:declined].(locked, reason)}
 
@@ -1504,6 +1511,14 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         opts[:declined].(locked, reason)
     end
   end
+
+  # With the request on the mark, "no payment was taken" moves the next charge on to
+  # a key of its own.
+  defp keep_request(%Invoice{} = flagged, "stripe", request) do
+    write_mark(flagged, Map.put(Invoice.payment_uncertain(flagged), "request", request))
+  end
+
+  defp keep_request(%Invoice{}, _provider, _request), do: :ok
 
   # No attempt is counted and nobody is told: the next request is this one again. The
   # subscription is past due, so no renewal charges it and dunning asks.
@@ -1538,6 +1553,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
     answered(result, invoice, method.provider, mark)
   end
+
+  # Stripe holds the key for another request: something was sent under it before, and
+  # no repeat says what came of that. To an admin at once, first send or repeat.
+  defp answered({:error, {:outcome_unknown, :idempotency_key_reused}}, _invoice, "stripe", _mark),
+    do: {:error, {:payment_uncertain, :idempotency_key_reused}}
 
   # Whether Stripe's answer leaves the request to be repeated: no clear one the first
   # time, anything that does not settle it the next.
