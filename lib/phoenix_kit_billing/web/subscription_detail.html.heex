@@ -77,10 +77,18 @@
     </.admin_page_header>
 
     <%!-- The last charge may have gone through at a provider without idempotency keys: no dunning until an admin checked. --%>
-    <%= if @period_invoice && @period_invoice.status != "paid" && PhoenixKitBilling.Workers.SubscriptionCharge.charge_in_progress?(PhoenixKitBilling.Invoice.payment_uncertain(@period_invoice)) do %>
+    <%= if charge_waiting?(@period_invoice) do %>
       <div id="subscription-charge-in-progress" role="status" class="alert alert-info mb-6">
         <.icon name="hero-arrow-path" class="w-6 h-6" />
-        <span>{gettext("A charge is in progress at the provider. Reload the page in a minute.")}</span>
+        <%= if until = PhoenixKitBilling.Workers.SubscriptionCharge.resend_until(PhoenixKitBilling.Invoice.payment_uncertain(@period_invoice)) do %>
+          <span>
+            {gettext("The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet.",
+              time: PhoenixKitBilling.Web.InvoiceDetail.Helpers.shown_time(until)
+            )}
+          </span>
+        <% else %>
+          <span>{gettext("A charge is in progress at the provider. Reload the page in a minute.")}</span>
+        <% end %>
       </div>
     <% end %>
     <%= if (uncertain = @period_invoice && PhoenixKitBilling.Invoice.payment_uncertain(@period_invoice)) && @period_invoice.status != "paid" &&
@@ -118,7 +126,13 @@
               {gettext("Open the invoice")}
             </.link>
           </p>
-          <form id="subscription-confirm-no-payment" phx-submit="confirm_no_payment" class="mt-2 flex flex-wrap items-center gap-3">
+          <%!-- Nothing is retried for one that is ending or has ended: the invoice page clears the mark. --%>
+          <form
+            :if={!PhoenixKitBilling.Subscription.cancelling?(@subscription) && @subscription.status != "cancelled"}
+            id="subscription-confirm-no-payment"
+            phx-submit="confirm_no_payment"
+            class="mt-2 flex flex-wrap items-center gap-3"
+          >
             <label class="label cursor-pointer gap-2">
               <input type="checkbox" name="checked" value="true" class="checkbox checkbox-sm" required />
               <span class="text-sm">{gettext("I checked: no payment was taken")}</span>
@@ -243,7 +257,9 @@
             <% end %>
 
             <%!-- Grace Period (if past_due) --%>
-            <%= if @subscription.status == "past_due" && @subscription.grace_period_end do %>
+            <%!-- Nothing has failed while the charge still waits for its answer. --%>
+            <%= if @subscription.status == "past_due" && @subscription.grace_period_end &&
+                  !charge_waiting?(@period_invoice) do %>
               <div class="divider">{gettext("Grace Period")}</div>
               <div class="alert alert-warning">
                 <.icon name="hero-exclamation-triangle" class="w-5 h-5" />

@@ -449,12 +449,11 @@ defmodule PhoenixKitBilling.ProviderRefundsTest do
   end
 
   describe "idempotency" do
-    test "a repeated request carries the same idempotency key, and books once" do
+    test "a repeated request under the caller's key is answered from the ledger" do
       invoice = paid_invoice()
       stub_refunds()
 
-      # The same refund asked for twice from the same state: Stripe answers the
-      # second with the refund it already made (same key, same refund id here).
+      # The same refund asked for twice from the same state.
       task_invoice = Repo.get!(Invoice, invoice.uuid)
 
       assert {:ok, [%{transaction: %Transaction{}}]} =
@@ -466,15 +465,14 @@ defmodule PhoenixKitBilling.ProviderRefundsTest do
       assert_received {:stripe, _, _, _, key1}
       assert key1 =~ "click-1:"
 
-      # Same caller key: the provider would replay - the ledger already has the
-      # refund id, so nothing more is booked.
+      # The ledger holds the refund made under this key: Stripe is not asked.
       assert {:ok, [%{transaction: nil}]} =
                Billing.refund_at_provider(task_invoice, %{
                  amount: "10.00",
                  idempotency_key: "click-1"
                })
 
-      assert_received {:stripe, _, _, _, ^key1}
+      refute_received {:stripe, _, _, _, _}
       assert [_one] = refunds(invoice)
     end
 

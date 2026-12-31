@@ -300,11 +300,20 @@ defmodule PhoenixKitBilling.ProviderReplyLogsTest do
     end
 
     test "that failed without a refusal" do
-      stripe_error(500)
+      stripe_error(401)
 
       log = clean!(sign_up("stripe"))
 
       assert log =~ ~r/First payment of subscription \S+ failed without a refusal: /
+      assert log =~ "code processing_error"
+    end
+
+    test "that Stripe gave no clear answer for" do
+      stripe_error(500)
+
+      log = clean!(sign_up("stripe"))
+
+      assert log =~ "Stripe gave no clear answer for invoice"
       assert log =~ "code processing_error"
     end
 
@@ -372,7 +381,7 @@ defmodule PhoenixKitBilling.ProviderReplyLogsTest do
       log =
         clean!(
           capture_log(fn ->
-            assert {:error, :unexpected_response} =
+            assert {:error, {:outcome_unknown, :unexpected_response}} =
                      Providers.create_refund(:stripe, "ch_1", Decimal.new("1.00"),
                        currency: "EUR"
                      )
@@ -390,7 +399,7 @@ defmodule PhoenixKitBilling.ProviderReplyLogsTest do
       log =
         clean!(
           capture_log(fn ->
-            assert {:error, :unexpected_response} =
+            assert {:error, {:outcome_unknown, :unexpected_response}} =
                      Providers.create_refund(:stripe, "ch_1", Decimal.new("1.00"),
                        currency: "EUR"
                      )

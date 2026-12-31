@@ -2970,6 +2970,7 @@ msgstr "Sellel kliendil pole arveldusprofiili. Tellimuse loomiseks on arvelduspr
 msgid "This profile will be used by default for new orders"
 msgstr "Seda profiili kasutatakse vaikimisi uute tellimuste jaoks"
 
+#: lib/phoenix_kit_billing/web/subscription_detail.ex
 #: lib/phoenix_kit_billing/web/subscription_detail.html.heex:259
 #, elixir-autogen, elixir-format
 msgid "This subscription will cancel at the end of the current billing period."
@@ -5963,6 +5964,58 @@ msgid "I checked the payment at the provider: void the invoice anyway"
 msgstr "Kontrollisin makset teenusepakkuja juures: tühista arve ikkagi"
 
 #, elixir-autogen, elixir-format
+msgid "The payment provider did not say whether the refund was made. Check there before refunding again."
+msgstr "Makseteenuse pakkuja ei teatanud, kas tagasimakse tehti. Kontrollige enne uut tagasimakset tema juures."
+
+#, elixir-autogen, elixir-format
+msgid "An earlier refund on this invoice has no clear outcome yet. Settle it first: it is shown on the invoice page."
+msgstr "Selle arve varasema tagasimakse tulemus pole veel selge. Lahendage see enne: see on näha arve lehel."
+
+#, elixir-autogen, elixir-format
+msgid "A refund of %{amount} %{currency} through %{provider} has no confirmed outcome"
+msgstr "Tagasimakse %{amount} %{currency} teenuses %{provider}: tulemus pole kinnitatud"
+
+#, elixir-autogen, elixir-format
+msgid "The provider made it, but it could not be recorded on the invoice."
+msgstr "Teenusepakkuja tegi selle, kuid seda ei õnnestunud arvele kanda."
+
+#, elixir-autogen, elixir-format
+msgid "The provider did not say whether the refund was made."
+msgstr "Teenusepakkuja ei teatanud, kas tagasimakse tehti."
+
+#, elixir-autogen, elixir-format
+msgid "No other refund is sent for this invoice until this one is settled. If the money was returned, record the refund instead, with the provider chosen."
+msgstr "Kuni see pole lahendatud, ühtegi teist tagasimakset selle arve kohta ei saadeta. Kui raha tagastati, kandke tagasimakse käsitsi arvele ja valige sama teenusepakkuja."
+
+#, elixir-autogen, elixir-format
+msgid "Refunding the same amount again repeats this request without paying twice."
+msgstr "Sama summa uuesti tagastamine kordab seda päringut ega maksa kaks korda."
+
+#, elixir-autogen, elixir-format
+msgid "I checked at the provider: the refund did not go through"
+msgstr "Kontrollisin teenusepakkuja juures: tagasimakset ei tehtud"
+
+#, elixir-autogen, elixir-format
+msgid "Clear and allow refunding again"
+msgstr "Eemalda ja luba uuesti tagasi maksta"
+
+#, elixir-autogen, elixir-format
+msgid "Tick the box once you have checked the provider: the refund did not go through."
+msgstr "Märkige ruut, kui olete teenusepakkuja juures kontrollinud: tagasimakset ei tehtud."
+
+#, elixir-autogen, elixir-format
+msgid "Cleared: the invoice can be refunded again."
+msgstr "Eemaldatud: arve kohta saab uuesti tagasimakse teha."
+
+#, elixir-autogen, elixir-format
+msgid "The refund was made: I recorded it by hand, or it needs no record here"
+msgstr "Tagasimakse tehti: kandsin selle käsitsi arvele või pole kannet siin vaja"
+
+#, elixir-autogen, elixir-format
+msgid "Tick the box once you have dealt with it."
+msgstr "Märkige ruut, kui olete sellega tegelenud."
+
+#, elixir-autogen, elixir-format
 msgid "The checkout of this invoice may have been paid: %{provider} could not be asked in time. Check the provider before charging again."
 msgstr "Selle arve makseleht võidi ära maksta: %{provider} käest ei saanud õigeks ajaks küsida. Enne uut debiteerimist kontrollige teenusepakkuja juures."
 
@@ -6369,3 +6422,105 @@ msgstr "EveryPay töötluskonto valuuta, nagu kaupmehe portaal seda näitab. Kui
 #, elixir-autogen, elixir-format
 msgid "Unknown"
 msgstr "Teadmata"
+
+#, elixir-autogen, elixir-format
+msgid "%{done} of %{requested} %{currency} refunded, %{left} remain."
+msgstr "Tagastatud %{done} %{currency} summast %{requested}, veel tagastada %{left}."
+
+#, elixir-autogen, elixir-format
+msgid "The request was sent at %{time} and no answer has been noted."
+msgstr "Päring saadeti %{time} ja vastust pole märgitud."
+
+#, elixir-autogen, elixir-format
+msgid "The refund of %{amount} %{currency} is recorded."
+msgstr "Tagasimakse %{amount} %{currency} on kirjendatud."
+
+#, elixir-autogen, elixir-format
+msgid "A refund of %{amount} %{currency} was recorded at %{time}."
+msgstr "Tagasimakse %{amount} %{currency} kirjendati %{time}."
+
+#, elixir-autogen, elixir-format
+msgid "Another refund was recorded on this invoice after the request was sent."
+msgstr "Pärast päringu saatmist kirjendati arvele veel üks tagasimakse."
+
+#, elixir-autogen, elixir-format
+msgid "This is one more refund"
+msgstr "See on veel üks tagasimakse"
+
+#, elixir-autogen, elixir-format
+msgid "Send it again anyway"
+msgstr "Saada ikkagi uuesti"
+
+#, elixir-autogen, elixir-format
+msgid "A refund of %{amount} is already recorded on this invoice. Nothing was sent: confirm that this is one more refund."
+msgstr "Tagasimakse %{amount} on sellel arvel juba kirjendatud. Midagi ei saadetud: kinnitage, et see on veel üks tagasimakse."
+
+#, elixir-autogen, elixir-format
+msgid "Another refund was recorded after this request was sent. Nothing was sent: confirm before sending it again."
+msgstr "Pärast selle päringu saatmist kirjendati veel üks tagasimakse. Midagi ei saadetud: kinnitage enne uuesti saatmist."
+
+#, elixir-autogen, elixir-format
+msgid "This idempotency key belongs to a refund of another amount."
+msgstr "See idempotentsusvõti kuulub teise summaga tagasimaksele."
+
+#, elixir-autogen, elixir-format
+msgid "The refund under this key failed at the payment provider: use a new key."
+msgstr "Selle võtmega tagasimakse ebaõnnestus makseteenuse pakkuja juures: kasutage uut võtit."
+
+#, elixir-autogen, elixir-format
+msgid "The payment provider shows a refund that is not recorded here: record it on the invoice."
+msgstr "Makseteenuse pakkuja juures on tagasimakse, mida siin pole kirjendatud: kirjendage see arvele."
+
+#, elixir-autogen, elixir-format
+msgid "%{amount} remain to be refunded."
+msgstr "Veel tagastada: %{amount}."
+
+#, elixir-autogen, elixir-format
+msgid "Reload the page after %{time} to say that it did not go through."
+msgstr "Et märkida, et see ei läinud läbi, laadige leht uuesti pärast %{time}."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider did not answer. The subscription is past due and the same payment is asked again every hour; it will not be taken twice."
+msgstr "Makseteenuse pakkuja ei vastanud. Tellimus on tähtaja ületanud ja sama makset küsitakse uuesti iga tunni järel; raha ei võeta kaks korda."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
+msgstr "Makseteenuse pakkuja ei vastanud viimasele maksele. Sama päringut korratakse iga tunni järel kuni %{time} ja see ei saa raha kaks korda võtta. Praegu pole midagi teha."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the subscription has ended, so the invoice is voided."
+msgstr "Märge eemaldatud: tellimus on lõppenud, seega on arve tühistatud."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the invoice is not charged again, the subscription is set to cancel."
+msgstr "Märge eemaldatud: arvelt uuesti tasu ei võeta, tellimus on märgitud tühistamisele."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the subscription has ended, but the invoice could not be voided and is still open."
+msgstr "Märge eemaldatud: tellimus on lõppenud, kuid arvet ei saanud tühistada ja see on endiselt avatud."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear and void the invoice"
+msgstr "Eemalda märge ja tühista arve"
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear the mark"
+msgstr "Eemalda märge"
+
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider has not answered the last charge: the invoice can be voided after %{time}, or sooner if the charge is settled first."
+msgstr "Makseteenuse pakkuja pole viimasele tasu võtmisele vastanud: arve saab tühistada pärast %{time} või varem, kui makse enne selgub."
+
+#: lib/phoenix_kit_billing/web/subscription_detail.ex
+#, elixir-autogen, elixir-format
+msgid "This subscription has ended: nothing is charged for it."
+msgstr "See tellimus on lõppenud: selle eest tasu ei võeta."

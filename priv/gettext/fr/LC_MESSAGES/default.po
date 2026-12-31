@@ -2970,6 +2970,7 @@ msgstr ""
 msgid "This profile will be used by default for new orders"
 msgstr "Ce profil sera utilisé par défaut pour les nouvelles commandes"
 
+#: lib/phoenix_kit_billing/web/subscription_detail.ex
 #: lib/phoenix_kit_billing/web/subscription_detail.html.heex:259
 #, elixir-autogen, elixir-format
 msgid "This subscription will cancel at the end of the current billing period."
@@ -5821,6 +5822,58 @@ msgid "I checked the payment at the provider: void the invoice anyway"
 msgstr ""
 
 #, elixir-autogen, elixir-format
+msgid "The payment provider did not say whether the refund was made. Check there before refunding again."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "An earlier refund on this invoice has no clear outcome yet. Settle it first: it is shown on the invoice page."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "A refund of %{amount} %{currency} through %{provider} has no confirmed outcome"
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "The provider made it, but it could not be recorded on the invoice."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "The provider did not say whether the refund was made."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "No other refund is sent for this invoice until this one is settled. If the money was returned, record the refund instead, with the provider chosen."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Refunding the same amount again repeats this request without paying twice."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "I checked at the provider: the refund did not go through"
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Clear and allow refunding again"
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Tick the box once you have checked the provider: the refund did not go through."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Cleared: the invoice can be refunded again."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "The refund was made: I recorded it by hand, or it needs no record here"
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Tick the box once you have dealt with it."
+msgstr ""
+
+#, elixir-autogen, elixir-format
 msgid "The checkout of this invoice may have been paid: %{provider} could not be asked in time. Check the provider before charging again."
 msgstr "Le paiement en ligne de cette facture a peut-être été effectué : %{provider} n'a pas pu être interrogé à temps. Vérifiez auprès du prestataire avant de débiter à nouveau."
 
@@ -6227,3 +6280,105 @@ msgstr "La devise du compte de traitement EveryPay, telle que l'affiche le porta
 #, elixir-autogen, elixir-format
 msgid "Unknown"
 msgstr "Inconnue"
+
+#, elixir-autogen, elixir-format
+msgid "%{done} of %{requested} %{currency} refunded, %{left} remain."
+msgstr "%{done} sur %{requested} %{currency} remboursés, il reste %{left}."
+
+#, elixir-autogen, elixir-format
+msgid "The request was sent at %{time} and no answer has been noted."
+msgstr "La demande a été envoyée le %{time} et aucune réponse n'a été notée."
+
+#, elixir-autogen, elixir-format
+msgid "The refund of %{amount} %{currency} is recorded."
+msgstr "Le remboursement de %{amount} %{currency} est enregistré."
+
+#, elixir-autogen, elixir-format
+msgid "A refund of %{amount} %{currency} was recorded at %{time}."
+msgstr "Un remboursement de %{amount} %{currency} a été enregistré le %{time}."
+
+#, elixir-autogen, elixir-format
+msgid "Another refund was recorded on this invoice after the request was sent."
+msgstr "Un autre remboursement a été enregistré sur cette facture après l'envoi de la demande."
+
+#, elixir-autogen, elixir-format
+msgid "This is one more refund"
+msgstr "Il s'agit d'un remboursement supplémentaire"
+
+#, elixir-autogen, elixir-format
+msgid "Send it again anyway"
+msgstr "Renvoyer quand même"
+
+#, elixir-autogen, elixir-format
+msgid "A refund of %{amount} is already recorded on this invoice. Nothing was sent: confirm that this is one more refund."
+msgstr "Un remboursement de %{amount} est déjà enregistré sur cette facture. Rien n'a été envoyé : confirmez qu'il s'agit d'un remboursement supplémentaire."
+
+#, elixir-autogen, elixir-format
+msgid "Another refund was recorded after this request was sent. Nothing was sent: confirm before sending it again."
+msgstr "Un autre remboursement a été enregistré après l'envoi de cette demande. Rien n'a été envoyé : confirmez avant de la renvoyer."
+
+#, elixir-autogen, elixir-format
+msgid "This idempotency key belongs to a refund of another amount."
+msgstr "Cette clé d'idempotence appartient à un remboursement d'un autre montant."
+
+#, elixir-autogen, elixir-format
+msgid "The refund under this key failed at the payment provider: use a new key."
+msgstr "Le remboursement sous cette clé a échoué chez le prestataire de paiement : utilisez une nouvelle clé."
+
+#, elixir-autogen, elixir-format
+msgid "The payment provider shows a refund that is not recorded here: record it on the invoice."
+msgstr "Le prestataire de paiement indique un remboursement non enregistré ici : enregistrez-le sur la facture."
+
+#, elixir-autogen, elixir-format
+msgid "%{amount} remain to be refunded."
+msgstr "Il reste %{amount} à rembourser."
+
+#, elixir-autogen, elixir-format
+msgid "Reload the page after %{time} to say that it did not go through."
+msgstr "Rechargez la page après %{time} pour indiquer qu'il n'a pas abouti."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider did not answer. The subscription is past due and the same payment is asked again every hour; it will not be taken twice."
+msgstr "Le prestataire de paiement n'a pas répondu. L'abonnement est en retard de paiement et le même paiement est redemandé toutes les heures ; il ne sera pas prélevé deux fois."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
+msgstr "Le prestataire de paiement n'a pas répondu au dernier prélèvement. La même demande est répétée toutes les heures jusqu'au %{time} et ne peut pas prélever l'argent deux fois. Il n'y a rien à faire pour l'instant."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the subscription has ended, so the invoice is voided."
+msgstr "Marque retirée : l'abonnement est terminé, la facture a donc été annulée."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the invoice is not charged again, the subscription is set to cancel."
+msgstr "Marque retirée : la facture ne sera plus prélevée, la résiliation de l'abonnement est programmée."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the subscription has ended, but the invoice could not be voided and is still open."
+msgstr "Marque retirée : l'abonnement est terminé, mais la facture n'a pas pu être annulée et reste ouverte."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear and void the invoice"
+msgstr "Retirer la marque et annuler la facture"
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear the mark"
+msgstr "Retirer la marque"
+
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider has not answered the last charge: the invoice can be voided after %{time}, or sooner if the charge is settled first."
+msgstr "Le prestataire de paiement n'a pas répondu au dernier prélèvement : la facture pourra être annulée après %{time}, ou plus tôt si le sort du prélèvement est connu avant."
+
+#: lib/phoenix_kit_billing/web/subscription_detail.ex
+#, elixir-autogen, elixir-format
+msgid "This subscription has ended: nothing is charged for it."
+msgstr "Cet abonnement est terminé : rien n'est prélevé pour lui."

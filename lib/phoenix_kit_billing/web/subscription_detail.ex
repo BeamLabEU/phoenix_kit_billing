@@ -22,6 +22,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
   alias PhoenixKitBilling.LockWait
   alias PhoenixKitBilling.Subscription
   alias PhoenixKitBilling.Web.Authz
+  alias PhoenixKitBilling.Web.InvoiceDetail.Helpers
   alias PhoenixKitBilling.Web.Trail
   alias PhoenixKitBilling.Workers.SubscriptionCharge
 
@@ -210,6 +211,35 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
     end
   end
 
+  defp retry_checked_charge(socket, invoice) do
+    case LockWait.short(fn -> Billing.confirm_no_payment_taken(invoice) end) do
+      {:ok, cleared} ->
+        log_subscription(
+          socket,
+          "billing.payment_uncertain_cleared",
+          socket.assigns.subscription,
+          %{"invoice_uuid" => invoice.uuid}
+        )
+
+        Helpers.log_void_on_clearing(socket, invoice, cleared)
+
+        {:noreply,
+         socket
+         |> assign_subscription(reload_subscription(socket.assigns.subscription.uuid))
+         |> put_flash(
+           :info,
+           Helpers.ending_cleared_message(cleared) || cleared_message(socket.assigns.subscription)
+         )}
+
+      # Another charge became uncertain since the page was read: show that one.
+      {:error, reason} ->
+        {:noreply,
+         socket
+         |> assign_subscription(reload_subscription(socket.assigns.subscription.uuid))
+         |> put_flash(:error, Errors.message(reason))}
+    end
+  end
+
   # Helper functions for template
 
   @doc false
@@ -221,6 +251,15 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
   def days_until_renewal(%Subscription{current_period_end: period_end}) do
     Date.diff(DateTime.to_date(period_end), Date.utc_today())
+  end
+
+  # Whether the period's charge may still be running, or is still to be asked about:
+  # neither paid nor failed yet.
+  defp charge_waiting?(nil), do: false
+
+  defp charge_waiting?(invoice) do
+    invoice.status != "paid" and
+      SubscriptionCharge.charge_in_progress?(PhoenixKitBilling.Invoice.payment_uncertain(invoice))
   end
 
   def grace_period_remaining(%Subscription{grace_period_end: nil}), do: nil
@@ -267,32 +306,27 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
     end
   end
 
-  # The box is the admin's statement that the provider took no money.
+  # The box is the admin's statement that the provider took no money. The button also
+  # asks for the charge again, which a subscription set to cancel does not get: the
+  # invoice page clears the flag without it.
   defp gated_event("confirm_no_payment", %{"checked" => "true"}, socket) do
+    stored = reload_subscription(socket.assigns.subscription.uuid)
+
     case socket.assigns.period_invoice do
       %PhoenixKitBilling.Invoice{} = invoice ->
-        case LockWait.short(fn -> Billing.confirm_no_payment_taken(invoice) end) do
-          {:ok, _invoice} ->
-            log_subscription(
-              socket,
-              "billing.payment_uncertain_cleared",
-              socket.assigns.subscription,
-              %{
-                "invoice_uuid" => invoice.uuid
-              }
-            )
-
+        case stored do
+          %{status: "cancelled"} ->
             {:noreply,
-             socket
-             |> assign_subscription(reload_subscription(socket.assigns.subscription.uuid))
-             |> put_flash(:info, cleared_message(socket.assigns.subscription))}
+             refused(socket, gettext("This subscription has ended: nothing is charged for it."))}
 
-          # Another charge became uncertain since the page was read: show that one.
-          {:error, reason} ->
-            {:noreply,
-             socket
-             |> assign_subscription(reload_subscription(socket.assigns.subscription.uuid))
-             |> put_flash(:error, Errors.message(reason))}
+          %{cancel_at_period_end: true} ->
+            message =
+              gettext("This subscription will cancel at the end of the current billing period.")
+
+            {:noreply, refused(socket, message)}
+
+          _ ->
+            retry_checked_charge(socket, invoice)
         end
 
       nil ->

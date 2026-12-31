@@ -2972,6 +2972,7 @@ msgstr "У этого клиента нет платёжного профиля.
 msgid "This profile will be used by default for new orders"
 msgstr "Этот профиль будет использоваться по умолчанию для новых заказов"
 
+#: lib/phoenix_kit_billing/web/subscription_detail.ex
 #: lib/phoenix_kit_billing/web/subscription_detail.html.heex:259
 #, elixir-autogen, elixir-format
 msgid "This subscription will cancel at the end of the current billing period."
@@ -5977,6 +5978,58 @@ msgid "I checked the payment at the provider: void the invoice anyway"
 msgstr "Я проверил платёж у провайдера: всё равно аннулировать счёт"
 
 #, elixir-autogen, elixir-format
+msgid "The payment provider did not say whether the refund was made. Check there before refunding again."
+msgstr "Платёжный провайдер не сообщил, сделан ли возврат. Проверьте у провайдера, прежде чем возвращать снова."
+
+#, elixir-autogen, elixir-format
+msgid "An earlier refund on this invoice has no clear outcome yet. Settle it first: it is shown on the invoice page."
+msgstr "Предыдущий возврат по этому счёту ещё без ясного исхода. Сначала разберитесь с ним: он показан на странице счёта."
+
+#, elixir-autogen, elixir-format
+msgid "A refund of %{amount} %{currency} through %{provider} has no confirmed outcome"
+msgstr "Возврат %{amount} %{currency} через %{provider}: исход не подтверждён"
+
+#, elixir-autogen, elixir-format
+msgid "The provider made it, but it could not be recorded on the invoice."
+msgstr "Провайдер его выполнил, но записать на счёт не удалось."
+
+#, elixir-autogen, elixir-format
+msgid "The provider did not say whether the refund was made."
+msgstr "Провайдер не сообщил, сделан ли возврат."
+
+#, elixir-autogen, elixir-format
+msgid "No other refund is sent for this invoice until this one is settled. If the money was returned, record the refund instead, with the provider chosen."
+msgstr "Пока с ним не разобрались, другие возвраты по счёту не отправляются. Если деньги вернулись, запишите возврат вручную, выбрав этого провайдера."
+
+#, elixir-autogen, elixir-format
+msgid "Refunding the same amount again repeats this request without paying twice."
+msgstr "Повторный возврат той же суммы повторяет этот запрос и не платит дважды."
+
+#, elixir-autogen, elixir-format
+msgid "I checked at the provider: the refund did not go through"
+msgstr "Я проверил у провайдера: возврат не прошёл"
+
+#, elixir-autogen, elixir-format
+msgid "Clear and allow refunding again"
+msgstr "Снять и разрешить возврат снова"
+
+#, elixir-autogen, elixir-format
+msgid "Tick the box once you have checked the provider: the refund did not go through."
+msgstr "Отметьте, когда проверите у провайдера: возврат не прошёл."
+
+#, elixir-autogen, elixir-format
+msgid "Cleared: the invoice can be refunded again."
+msgstr "Снято: по счёту снова можно сделать возврат."
+
+#, elixir-autogen, elixir-format
+msgid "The refund was made: I recorded it by hand, or it needs no record here"
+msgstr "Возврат сделан: я записал его вручную, или запись здесь не нужна"
+
+#, elixir-autogen, elixir-format
+msgid "Tick the box once you have dealt with it."
+msgstr "Отметьте, когда разберётесь с ним."
+
+#, elixir-autogen, elixir-format
 msgid "The checkout of this invoice may have been paid: %{provider} could not be asked in time. Check the provider before charging again."
 msgstr "Этот счёт, возможно, уже оплачен на странице оплаты: %{provider} не удалось спросить вовремя. Проверьте у провайдера перед повторным списанием."
 
@@ -6383,3 +6436,105 @@ msgstr "Валюта процессингового счёта EveryPay, как 
 #, elixir-autogen, elixir-format
 msgid "Unknown"
 msgstr "Неизвестна"
+
+#, elixir-autogen, elixir-format
+msgid "%{done} of %{requested} %{currency} refunded, %{left} remain."
+msgstr "Возвращено %{done} из %{requested} %{currency}, осталось %{left}."
+
+#, elixir-autogen, elixir-format
+msgid "The request was sent at %{time} and no answer has been noted."
+msgstr "Запрос отправлен %{time}, ответ не получен."
+
+#, elixir-autogen, elixir-format
+msgid "The refund of %{amount} %{currency} is recorded."
+msgstr "Возврат %{amount} %{currency} записан."
+
+#, elixir-autogen, elixir-format
+msgid "A refund of %{amount} %{currency} was recorded at %{time}."
+msgstr "Возврат %{amount} %{currency} записан %{time}."
+
+#, elixir-autogen, elixir-format
+msgid "Another refund was recorded on this invoice after the request was sent."
+msgstr "После отправки запроса на счёте записан другой возврат."
+
+#, elixir-autogen, elixir-format
+msgid "This is one more refund"
+msgstr "Это ещё один возврат"
+
+#, elixir-autogen, elixir-format
+msgid "Send it again anyway"
+msgstr "Всё равно повторить"
+
+#, elixir-autogen, elixir-format
+msgid "A refund of %{amount} is already recorded on this invoice. Nothing was sent: confirm that this is one more refund."
+msgstr "Возврат %{amount} на этом счёте уже записан. Ничего не отправлено: подтвердите, что это ещё один возврат."
+
+#, elixir-autogen, elixir-format
+msgid "Another refund was recorded after this request was sent. Nothing was sent: confirm before sending it again."
+msgstr "После отправки этого запроса записан другой возврат. Ничего не отправлено: подтвердите перед повторной отправкой."
+
+#, elixir-autogen, elixir-format
+msgid "This idempotency key belongs to a refund of another amount."
+msgstr "Этот ключ идемпотентности относится к возврату на другую сумму."
+
+#, elixir-autogen, elixir-format
+msgid "The refund under this key failed at the payment provider: use a new key."
+msgstr "Возврат с этим ключом не прошёл у платёжного провайдера: нужен новый ключ."
+
+#, elixir-autogen, elixir-format
+msgid "The payment provider shows a refund that is not recorded here: record it on the invoice."
+msgstr "У платёжного провайдера есть возврат, не записанный здесь: запишите его на счёте."
+
+#, elixir-autogen, elixir-format
+msgid "%{amount} remain to be refunded."
+msgstr "Осталось вернуть %{amount}."
+
+#, elixir-autogen, elixir-format
+msgid "Reload the page after %{time} to say that it did not go through."
+msgstr "Чтобы отметить, что возврат не прошёл, обновите страницу после %{time}."
+
+#: lib/phoenix_kit_billing/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider did not answer. The subscription is past due and the same payment is asked again every hour; it will not be taken twice."
+msgstr "Платёжный провайдер не ответил. Подписка просрочена, и тот же платёж повторяется каждый час; дважды деньги списаны не будут."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
+msgstr "Платёжный провайдер не ответил на последнее списание. Тот же запрос повторяется каждый час до %{time} и не может списать деньги дважды. Пока ничего делать не нужно."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the subscription has ended, so the invoice is voided."
+msgstr "Отметка снята: подписка завершена, поэтому счёт аннулирован."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the invoice is not charged again, the subscription is set to cancel."
+msgstr "Отметка снята: по счёту больше не спишут, подписка будет отменена."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the subscription has ended, but the invoice could not be voided and is still open."
+msgstr "Отметка снята: подписка завершена, но счёт не удалось аннулировать, он остаётся открытым."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear and void the invoice"
+msgstr "Снять отметку и аннулировать счёт"
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear the mark"
+msgstr "Снять отметку"
+
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider has not answered the last charge: the invoice can be voided after %{time}, or sooner if the charge is settled first."
+msgstr "Платёжный провайдер не ответил на последнее списание: счёт можно аннулировать после %{time} или раньше, если списание выяснится раньше."
+
+#: lib/phoenix_kit_billing/web/subscription_detail.ex
+#, elixir-autogen, elixir-format
+msgid "This subscription has ended: nothing is charged for it."
+msgstr "Эта подписка завершена: по ней ничего не списывается."

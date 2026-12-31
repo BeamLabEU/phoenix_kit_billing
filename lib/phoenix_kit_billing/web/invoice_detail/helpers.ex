@@ -6,7 +6,66 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
   and other template-callable utilities.
   """
 
+  use Gettext, backend: PhoenixKitBilling.Gettext
+
+  alias PhoenixKit.Utils.Date, as: UtilsDate
+  alias PhoenixKitBilling, as: Billing
+  alias PhoenixKitBilling.Activity
+  alias PhoenixKitBilling.Subscription
   alias PhoenixKitBilling.Web.InvoiceDetail.TimelineEvent
+
+  @doc """
+  `:ended` when the invoice's subscription is cancelled, `:ending` when it is set to
+  cancel at the period end, `nil` otherwise: neither is charged again.
+  """
+  def subscription_end(%{subscription_uuid: uuid}) when is_binary(uuid) do
+    case Billing.get_subscription(uuid) do
+      %{status: "cancelled"} -> :ended
+      %Subscription{} = subscription -> if Subscription.cancelling?(subscription), do: :ending
+      nil -> nil
+    end
+  end
+
+  def subscription_end(_invoice), do: nil
+
+  @doc """
+  What to say after "no payment was taken" when nothing will charge the invoice:
+  `nil` when the usual message holds.
+  """
+  def ending_cleared_message(invoice) do
+    case {subscription_end(invoice), invoice.status} do
+      {nil, _} ->
+        nil
+
+      {:ended, "void"} ->
+        gettext("Cleared: the subscription has ended, so the invoice is voided.")
+
+      {:ended, _} ->
+        gettext(
+          "Cleared: the subscription has ended, but the invoice could not be voided and is still open."
+        )
+
+      {:ending, _} ->
+        gettext("Cleared: the invoice is not charged again, the subscription is set to cancel.")
+    end
+  end
+
+  @doc """
+  The activity row for the void that "no payment was taken" made of an ended
+  subscription's invoice.
+  """
+  def log_void_on_clearing(socket, %{status: before}, %{status: "void"} = voided)
+      when before != "void" do
+    Activity.log("billing.invoice_voided",
+      actor_uuid: Activity.actor_uuid(socket),
+      actor_role: Activity.actor_role(socket),
+      resource_type: "invoice",
+      resource_uuid: voided.uuid,
+      metadata: %{"invoice_number" => voided.invoice_number, "status" => voided.status}
+    )
+  end
+
+  def log_void_on_clearing(_socket, _before, _cleared), do: :ok
 
   @doc """
   Gets the default email address from invoice billing details or user.
@@ -228,8 +287,8 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
     paid? = Decimal.positive?(invoice.paid_amount || Decimal.new(0))
 
     case not paid? && open_record(invoice, fn _ -> true end) do
-      %{"provider" => provider} when is_binary(provider) ->
-        if PhoenixKitBilling.Providers.closes_checkout?(provider),
+      %{"provider" => provider, "provider_session_id" => id} when is_binary(provider) ->
+        if PhoenixKitBilling.Providers.closes_checkout?(provider, id),
           do: {:closed, provider},
           else: {:left_open, provider}
 
@@ -291,6 +350,31 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
       _ -> paid
     end
   end
+
+  @doc "Why the outcome of an unresolved refund is not known."
+  def refund_pending_reason(%{"state" => "not_recorded"}),
+    do: gettext("The provider made it, but it could not be recorded on the invoice.")
+
+  def refund_pending_reason(%{"state" => "sending"} = pending),
+    do:
+      gettext("The request was sent at %{time} and no answer has been noted.",
+        time: shown_time(pending["last_sent_at"])
+      )
+
+  def refund_pending_reason(_pending),
+    do: gettext("The provider did not say whether the refund was made.")
+
+  @doc "A stored ISO 8601 time or a `DateTime`, in the site's format."
+  def shown_time(%DateTime{} = at), do: UtilsDate.format_datetime_full_with_user_format(at)
+
+  def shown_time(at) when is_binary(at) do
+    case DateTime.from_iso8601(at) do
+      {:ok, time, _offset} -> shown_time(time)
+      _ -> at
+    end
+  end
+
+  def shown_time(_at), do: "-"
 
   @doc """
   Formats payment method name for display.

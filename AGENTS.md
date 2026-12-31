@@ -251,7 +251,7 @@ lib/phoenix_kit_billing/
 ├── compat/                              # Legacy PhoenixKit.Modules.Billing delegates
 ├── mix_tasks/                           # phoenix_kit_billing.install
 ├── plugs/cache_body_reader.ex           # Raw-body cache for webhook signatures
-├── providers/                           # Provider behaviour (12 callbacks; `detach_payment_method/1`, `expire_checkout_session/1` and `refunded_total/1` optional), registry, 4 impls, types
+├── providers/                           # Provider behaviour (15 callbacks; `detach_payment_method/1`, `expire_checkout_session/1`, `closable_checkout_session?/1`, `refunded_total/1` and `/2`, and `refund_made?/2` optional), registry, 4 impls, types
 ├── schemas/                             # 11 Ecto schemas
 ├── utils/                               # IBAN data, webhook_processor.ex
 ├── workers/                             # Oban: subscription renewal, dunning, invoice and order events; subscription_charge.ex is what signup and the two subscription workers share
@@ -296,7 +296,9 @@ void with `void_under_review: true` goes through), with
 (`close_checkout: false` skips the step) and, three days past a session's expiry, with
 `:payment_under_review`, the invoice flagged (`void_under_review: true` overrides). A
 provider that cannot close sessions voids as before; a session recorded meanwhile goes
-round again (three rounds, then `:checkout_reopened`). A refund that voids a part-paid
+round again (three rounds, then `:checkout_reopened`). A void that is refused, before the
+lock or under it, records as closed the sessions the provider confirmed closed
+(`"closed_reason": "void_refused"`). A refund that voids a part-paid
 invoice closes its recorded sessions after the commit; the refund stands whatever
 they answer, and one paid through (or unanswered for three days past its expiry) is
 flagged on the invoice for an admin.
@@ -328,7 +330,15 @@ payment (`confirm_no_payment_taken/1`), a session still payable is closed at the
 provider first: while it does not answer for one, the confirmation is refused
 (`{:error, {:checkout_still_open, until}}`, at most until the page expires), and one that
 turns out paid flags the invoice again. The records are then closed here, past-expiry
-ones without asking, so that nothing waits for them again.
+ones without asking, so that nothing waits for them again. The provider's own
+`checkout.expired` (Stripe's `checkout.session.expired`; an expired session takes no
+more money) ends a `:checkout_unanswered` wait too (`checkout_session_expired/2`), once
+no session on record is open or unaccounted for - one at a provider that cannot close
+sessions stays open and keeps the wait (one a later page replaced is marked replaced and
+keeps nothing, though it can still be paid). It is noted in
+`metadata["payment_uncertain_lifted"]` and the activity `billing.checkout_flag_lifted`,
+and what follows "no payment was taken" follows. A flag of another reason stays, and so
+does one when the event is about a session settled before (delivered again, or replaced).
 The invoice is read again under its row lock before anything is flagged: a payment
 the webhook booked, held or failed meanwhile leaves no flag. After a recorded payment
 or a hold the sessions are closed outside any transaction, each waiting 5 s at most
@@ -342,8 +352,15 @@ the provider cannot say about one, no new link is made: the live one is handed o
 again if it still asks for what is due (`"amount_due"`, `"currency"` on the record),
 else `:payment_service_unanswered`; three days past its expiry the invoice goes to an
 admin. One the keys do not know, or whose provider is switched off or gone, does not stop
-the link: it stays on record beside the new one, and a charge still asks about it. A call made inside a caller's transaction closes nothing. A provider without
-`expire_checkout_session/1` is charged as before. No new session is recorded on an
+the link: it stays on record beside the new one, and a charge still asks about it. A call
+made inside a caller's transaction closes nothing. A provider without
+`expire_checkout_session/1` is charged as before.
+Razorpay's session is a payment link: its id is recorded and the link is cancelled
+to close it (a paid or part-paid link answers `:checkout_completed`, one the keys do
+not know `:checkout_not_found`; a session recorded as an order id answers
+`:not_supported`). Razorpay's `order.paid` names
+the link's own order, not the link, so a paid link is closed by one more cancel
+and read after the payment is booked. No new session is recorded on an
 invoice under review, and `void_invoice/3` refuses one (`:payment_under_review`)
 unless `void_under_review: true`.
 
@@ -356,9 +373,67 @@ it) with an idempotency key, then books the refund under its own id with
 the webhook's running total already booked is not booked again, and vice versa; a
 refund Stripe answers a retried key with (`Idempotent-Replayed`) is booked up to the
 charge's running total (`refunded_total/1`), since the webhook may have booked it
-between the attempts. PayPal gets the key as `PayPal-Request-Id`; EveryPay takes none.
+between the attempts. PayPal gets the key as `PayPal-Request-Id`; EveryPay takes none. Razorpay gets its
+SHA-256 as `X-Refund-Idempotency` and, the first 40 characters, as the refund's
+`receipt`; a 400 there reads the payment's refunds back for that receipt before it
+counts as a refusal, and is unknown when the list cannot be read in full, or says
+the receipt is used while it is not in the list. An answer that does not say whether the refund was made is
+`{:error, {:outcome_unknown, _}}`, from every provider: only an answer that says
+no money moved is a plain error.
+
+**Has this been refunded already** (`RefundHistory`, decided in `ProviderRefunds`
+under the invoice lock, before anything is sent). The ledger rows are the answer:
+each keeps the request's key and whose it is (`"request_key"`, `"key_source"`), the
+part sent and the whole asked for; a row booked by the webhook or by hand that
+settles an unresolved refund is stamped with them. A caller's own key found there
+sends nothing (the recorded refund, `{:partially_refunded, [], {:remaining, _}}`,
+`:refund_key_reused`, `:refund_failed_use_new_key` once every part of it failed).
+Without one, or from the admin
+dialog, an amount equal to a recorded refund's row, part or whole, however old,
+sends nothing until `confirmed_another:` names the rows seen; a refund of
+everything left is not held. Rows put back (`reversed_by_uuid`) count nowhere.
+
+**A refund of unknown outcome** is marked on the invoice before the provider is
+asked (`metadata["refund_pending"]`, `Invoice.refund_pending/1`; billing's own).
+While the mark is there no other refund is sent (`:refund_unresolved`); the same
+amount, part or whole, is the same request again, with the description and reason
+and under the key already sent, and a caller's own key must be the stored one. It is
+not sent: at EveryPay; at PayPal past 44 days; at Stripe past 23 hours unless the
+charge's running total shows nothing the ledger does not name; for more than is still
+paid, or on a void invoice; after another refund was recorded, until
+`confirmed_repeat:` names the rows seen. It goes when the refund is on the ledger,
+when a request sent once is refused, or an admin confirms on the invoice page that it
+did not go through (`confirm_no_refund_made/2`: not within five minutes of the last
+request, and not when the provider shows a refund the ledger lacks - by the running
+total at Stripe and EveryPay, by `refund_made?/2` at Razorpay, where a failed refund is
+not one; activity `billing.refund_not_made_confirmed`). By a total, "shows" means both
+that it differs from what the ledger holds and that it is at least the part above the
+rows that name the payment. EveryPay's total is the listed refunds or `initial_amount`
+less `standing_amount`, the larger, in the payment's currency, else
+`billing_everypay_account_currency`, else (for this check) the invoice's; without the
+amounts it is unknown and the admin's word is taken. A repeat answered with a refund the
+ledger already counts gets no row: the request is kept in `refunds_dismissed`, so the
+next one under its key is not sent - unless a row already carries that key for the
+payment, or, for a request without a key, has the refund's id or appeared during the
+call with at least the amount sent. A caller's key stays when its request is called not made
+(an entry `"not_made"` in `metadata["refunds_dismissed"]`, which counts as a refund
+nowhere): asked again after another refund was recorded, before or after the
+confirmation, it sends nothing until `confirmed_repeat:` (or take a new key).
+The key of a request without one is the payment, what the ledger holds against it
+and the amount, plus a count of the provider's refunds that figure does not see (by
+hand with no payment named, or dismissed), so a later refund of the same size is a
+new one. With none to count it is the key earlier releases made.
+A failed Razorpay refund keeps its receipt, which the key makes: the same key is
+answered `:refund_failed_use_new_key`, and a request without a key of its own gets
+that too until the ledger changes (the dialog has a key per opening).
+A refund that was made and would not go on the ledger is dismissed
+(`dismiss_unrecorded_refund/2`, activity `billing.unrecorded_refund_dismissed`) and
+kept in `metadata["refunds_dismissed"]`, read like a ledger row.
+`refund_at_provider/3` sends nothing inside a caller's transaction
+(`:in_transaction`).
 The admin refund dialog takes this path for a provider method with a payment on
 the invoice, unless "Already refunded at the provider — only record it" is ticked.
+A refused refund gives the open dialog a new idempotency key; an unresolved one keeps it.
 A refund that names no payment (recorded by hand) counts once, through
 `paid_amount`, not against each payment (the webhooks' running-total
 reconciliation still counts it against the charge). A refund the provider fails
@@ -374,8 +449,10 @@ books what the ledger lacks; a failed read-back fails the event for a redelivery
 A currency with more than two decimal places is refused for provider refunds and
 new invoices (`:currency_too_precise`): the ledger columns are `numeric(15,2)`.
 `metadata["void"]`, `["pay_link_generation"]`, `["voided_by_refund"]`,
-`["refund_failures"]`, `["unbooked_payments"]` and `["payment_uncertain"]` are
-billing's own: `Invoice.changeset/2` keeps them.
+`["refund_failures"]`, `["unbooked_payments"]`, `["payment_uncertain"]`,
+`["payment_uncertain_lifted"]`, `["charge_keys_spent"]`, `["refund_pending"]` and
+`["refunds_dismissed"]` are billing's
+own: `Invoice.changeset/2` keeps them.
 
 **Payments not booked, and charges that may have gone through.** A provider
 payment in another currency than the invoice's, a second payment on a paid
@@ -386,7 +463,9 @@ webhook answers handled; an admin marks one dealt with
 (`resolve_unbooked_payment/3`). A charge on a provider without idempotency keys
 (everything but Stripe) that is neither a success nor a refusal sets
 `metadata["payment_uncertain"]` and stops dunning for it; `confirm_no_payment_taken/1`
-clears it and queues a retry. A provider module that knows no money moved says so:
+clears it and queues a retry, or, on a cancelled subscription's invoice, voids it. A
+payment the webhook records for a cancelled subscription's invoice is also reported to
+admins (`:subscription_ended`), to be refunded at the provider. A provider module that knows no money moved says so:
 `{:error, {:not_charged, reason}}` when the payment call itself was refused
 (Razorpay's 400 `BAD_REQUEST_ERROR`) — a refusal, so a first charge ends the
 subscription as with any other provider — and
@@ -398,6 +477,35 @@ one) or a held payment (looked at again the next day). While a payment is held o
 charge is uncertain (`Invoice.payment_under_review?/1`, second payments excepted),
 `create_checkout_session/3` refuses `:payment_under_review` and the pay pages show no
 pay button.
+
+**A Stripe charge with no clear answer** (`SubscriptionCharge`). Stripe saved-card
+charges are marked before the request too, and the mark keeps the request
+(`metadata["payment_uncertain"]["request"]`: key, amount, currency, card,
+description, first send). The provider returns `{:error, {:outcome_unknown, _}}` for
+a lost connection, a 5xx, a 409 and a payment with no final status. That request is
+then repeated word for word under the same key, every hour (a dunning job) for 23
+hours from the first send, by the daily run too when the job was lost or the process
+died; no attempt is counted, the attempts cap and the grace period wait, and no alert
+goes out. A repeat is settled only by an answer about the payment (success,
+`requires_action`, a declined or expired card); Stripe switched off or a rejected
+request leaves it waiting. A key Stripe holds for a request with other parameters
+(`idempotency_error` other than a 409) goes to an admin at once
+(`:idempotency_key_reused`). Otherwise an admin gets it (`:charge_interrupted`) after
+23 hours, when the first send is dated more than five minutes ahead of the clock, or
+when the request no longer fits (card changed or unusable, another amount due,
+subscription cancelled, paused or set to cancel);
+`confirm_no_payment_taken/1` then moves the next key on
+(`metadata["charge_keys_spent"]`). The key of a first attempt is dated from the invoice,
+not from this send: the release before may have used it and left no mark. While it waits the admin pages say so, the flag
+cannot be cleared and the invoice cannot be voided (`:subscription_busy`).
+
+**Set to cancel at the period end.** A charge pays for the period that starts at
+`current_period_end` (at signup, the first one), so with `cancel_at_period_end`
+nothing is sent or charged, whether or not that date has come: no repeat, no dunning,
+no charge after an admin found no payment. A request with no answer goes to an admin,
+dunning waits, one job a day, neither the cap nor the grace period ends the
+subscription, and the daily run does on its date. Only the first send at signup
+(`first_charge/1`) does not look at the flag.
 
 **Guest invoices.** `create_guest_invoice/2` (no `user_uuid`, details in
 `billing_details`); `InvoiceLinks` signs `Phoenix.Token`s over the invoice uuid with
@@ -497,7 +605,16 @@ and skips an invoice of it that is in the trash, making a new one.
   share. A period has one invoice, found by `subscription_uuid` and
   `metadata["period_end"]`, which also records the billing length the period moves
   by (`metadata["interval"]`, `["interval_count"]`), committed before the provider call so no counter waits on
-  a charge and a retry finds it. A period paid some other way is not charged again. A
+  a charge and a retry finds it. A period paid some other way is not charged again,
+  nor is one whose invoice a full refund voided (`metadata["voided_by_refund"]`, no
+  other invoice of the period standing): the subscription moves on without a charge,
+  unless it is set to cancel. A card is asked only under the run's own mark: an
+  invoice claimed without one (closed by a full refund, under a flag) that has become
+  chargeable by the second transaction (the refund failed, the flag was lifted by
+  `checkout.expired` or "no payment was taken") is left to the next run (`:skipped`),
+  which marks it before the charge.
+  With no plan to move the period by, a refunded one is dunned like any other, so the
+  attempts cap and the grace period end it; a paid one is not ended over that. A
   decline is a handled outcome, never `{:error, _}` from `perform/1`: Oban would
   retry it within seconds and use up the dunning attempts. A charge the ledger refused
   (`:charged_not_recorded`) is not retried at all.

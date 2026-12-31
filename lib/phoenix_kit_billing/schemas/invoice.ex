@@ -189,14 +189,21 @@ defmodule PhoenixKitBilling.Invoice do
   # input can neither forge them nor wipe them. A new invoice has none; a stored
   # one keeps what it has.
   # `metadata["unbooked_payments"]` and `metadata["payment_uncertain"]` are the money
-  # trail of payments not booked and of charges that may have gone through.
+  # trail of payments not booked and of charges that may have gone through,
+  # `metadata["charge_keys_spent"]` moves Stripe's idempotency key on after one, and
+  # `metadata["refund_pending"]` of a refund whose outcome is unknown.
+  # `metadata["payment_uncertain_lifted"]` says the provider, not an admin, ended a wait.
   @billing_owned_metadata [
     "void",
     "pay_link_generation",
     "voided_by_refund",
     "refund_failures",
     "unbooked_payments",
-    "payment_uncertain"
+    "payment_uncertain",
+    "payment_uncertain_lifted",
+    "charge_keys_spent",
+    "refund_pending",
+    "refunds_dismissed"
   ]
   # An atom key is cast as it is and stored under its string: dropped as well, or
   # `%{voided_by_refund: ...}` would forge the trail on a new invoice.
@@ -594,6 +601,16 @@ defmodule PhoenixKitBilling.Invoice do
   @spec payment_uncertain(t()) :: map() | nil
   def payment_uncertain(%__MODULE__{metadata: %{"payment_uncertain" => %{} = flag}}), do: flag
   def payment_uncertain(%__MODULE__{}), do: nil
+
+  @doc """
+  The refund sent to the provider whose outcome is not known yet, or nil: `"amount"`,
+  `"currency"`, `"provider"`, `"requested"` (the whole asked for), `"first_sent_at"`,
+  `"last_sent_at"`, `"state"` (`"sending"`, `"unknown"` or `"not_recorded"`: made,
+  not on the ledger) and `"key"`, its idempotency key.
+  """
+  @spec refund_pending(t()) :: map() | nil
+  def refund_pending(%__MODULE__{metadata: %{"refund_pending" => %{} = pending}}), do: pending
+  def refund_pending(%__MODULE__{}), do: nil
 
   @doc """
   Whether a payment for this invoice is waiting for an admin: a payment held because

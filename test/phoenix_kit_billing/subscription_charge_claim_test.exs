@@ -329,13 +329,14 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
                Invoice.unbooked_payments(invoice(subscription))
     end
 
-    test "carries no mark at Stripe, which answers a repeat with the same payment" do
+    test "is marked at Stripe too, with the request to repeat" do
       subscription = due!("stripe")
       provider(subscription, stripe_succeeded())
 
       renew(subscription)
 
-      assert asked() == [nil]
+      assert [%{"reason" => ":charge_started", "request" => %{"amount" => "5.00"}}] = asked()
+      assert mark(subscription) == nil
       assert invoice(subscription).status == "paid"
     end
   end
@@ -493,6 +494,38 @@ defmodule PhoenixKitBilling.SubscriptionChargeClaimTest do
 
       assert taken_up["id"] == noted["id"]
       assert taken_up["at"] == aged["at"]
+    end
+  end
+
+  # A rollback of the caller's transaction would take the period's invoice and the
+  # mark with it, and the next run would bill and charge the same period afresh.
+  describe "a charge inside a caller's transaction" do
+    test "run/2 refuses, with nothing written and the provider not asked" do
+      subscription = due!()
+
+      assert {:ok, {:error, :in_transaction}} =
+               Repo.transaction(fn ->
+                 SubscriptionCharge.run(subscription,
+                   description: "Subscription renewal",
+                   due?: fn _ -> true end,
+                   declined: fn _, reason -> {:error, reason} end
+                 )
+               end)
+
+      assert invoice(subscription) == nil
+      assert asked() == []
+    end
+
+    test "first_charge/1 refuses and leaves the subscription as it was" do
+      subscription = due!()
+
+      assert {:ok, {:error, :in_transaction}} =
+               Repo.transaction(fn -> SubscriptionCharge.first_charge(subscription) end)
+
+      assert stored(subscription).status == "active"
+      assert stored(subscription).renewal_attempts == subscription.renewal_attempts
+      assert invoice(subscription) == nil
+      assert asked() == []
     end
   end
 

@@ -85,6 +85,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
             |> assign(:show_payment_modal, false)
             |> assign(:show_refund_modal, false)
             |> assign(:refund_record_only, false)
+            |> assign(:refund_held, nil)
             |> assign(:refund_provider_id, "")
             |> assign(:show_void_modal, false)
             |> assign(:void_checkout_unreachable, false)
@@ -138,13 +139,42 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
   def handle_info({:transaction_refunded, %{invoice_uuid: invoice_uuid}}, socket)
       when not is_nil(invoice_uuid) do
     if socket.assigns[:invoice] && socket.assigns.invoice.uuid == invoice_uuid do
-      {:noreply, refresh_invoice(socket)}
+      {:noreply, socket |> refresh_invoice() |> note_settled(socket.assigns.invoice)}
     else
       {:noreply, socket}
     end
   end
 
   def handle_info(_msg, socket), do: {:noreply, socket}
+
+  # The page showed a refund with no clear outcome, and it is on the ledger now: the
+  # message saying nobody knows gives way to one saying it is recorded. The mark also
+  # goes when an admin clears it, so the row that settled it has to be there.
+  defp note_settled(socket, before) do
+    with %{} = pending <- Invoice.refund_pending(before),
+         nil <- Invoice.refund_pending(socket.assigns.invoice),
+         true <- Enum.any?(socket.assigns.transactions, &settles?(&1, pending)) do
+      socket
+      |> clear_flash(:error)
+      |> put_flash(
+        :info,
+        gettext("The refund of %{amount} %{currency} is recorded.",
+          amount: pending["amount"],
+          currency: pending["currency"]
+        )
+      )
+    else
+      _ -> socket
+    end
+  end
+
+  defp settles?(transaction, pending) do
+    data = transaction.provider_data || %{}
+
+    transaction.uuid not in pending["rows_before"] and
+      data["part_amount"] == pending["amount"] and
+      data["part_payment_uuid"] == pending["payment_uuid"]
+  end
 
   defp refresh_invoice(%{assigns: %{invoice: %{uuid: uuid}}} = socket) do
     case Billing.get_invoice(uuid, preload: [:order, :transactions, :user]) do
@@ -162,6 +192,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
     |> assign(:invoice, invoice)
     |> assign(:transactions, invoice.transactions)
     |> assign(:trashed_by, trashed_by_email(invoice))
+    |> assign(:subscription_end, subscription_end(invoice))
     |> assign(:can_manage_invoices, Authz.can?(socket, :manage_invoices))
   end
 
@@ -190,9 +221,11 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
      |> assign(:show_refund_modal, true)
      # One provider idempotency key per opening of the dialog (with the amount):
      # a submit that reaches the server twice gets the refund already made back.
-     |> assign(:refund_idempotency_key, "pkb-admin-refund:" <> Ecto.UUID.generate())
+     # A refused refund gets a new one (`Actions`).
+     |> assign(:refund_idempotency_key, Actions.new_refund_key())
      # Each refund decides afresh whether it is only recorded.
      |> assign(:refund_record_only, false)
+     |> assign(:refund_held, nil)
      |> assign(:refund_provider_id, "")
      |> assign(:refund_amount, "")
      |> assign(:refund_description, "")}
@@ -328,6 +361,15 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
 
   @impl true
   def handle_event("update_refund_form", params, socket) do
+    # What was asked about was this amount through this method.
+    changed? =
+      Enum.any?(
+        [{"amount", :refund_amount}, {"payment_method", :selected_refund_payment_method}],
+        fn {name, key} -> params[name] && params[name] != socket.assigns[key] end
+      )
+
+    socket = if changed?, do: assign(socket, :refund_held, nil), else: socket
+
     socket =
       socket
       |> assign(:refund_amount, params["amount"] || socket.assigns.refund_amount)
@@ -463,6 +505,18 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
   end
 
   @impl true
+  def handle_event("confirm_no_refund", params, socket) do
+    Authz.authorize(socket, :manage_invoices, fn ->
+      gated_event("confirm_no_refund", params, socket)
+    end)
+  end
+
+  def handle_event("dismiss_unrecorded_refund", params, socket) do
+    Authz.authorize(socket, :manage_invoices, fn ->
+      gated_event("dismiss_unrecorded_refund", params, socket)
+    end)
+  end
+
   def handle_event("confirm_no_payment", params, socket) do
     Authz.authorize(socket, :manage_invoices, fn ->
       gated_event("confirm_no_payment", params, socket)
@@ -470,6 +524,25 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
   end
 
   defp gated_event("record_payment", _params, socket), do: Actions.record_payment(socket)
+
+  defp gated_event("confirm_no_refund", %{"checked" => "true", "key" => key}, socket),
+    do: Actions.confirm_no_refund(socket, key)
+
+  defp gated_event("dismiss_unrecorded_refund", %{"checked" => "true", "key" => key}, socket),
+    do: Actions.dismiss_unrecorded_refund(socket, key)
+
+  defp gated_event("dismiss_unrecorded_refund", _params, socket),
+    do:
+      {:noreply, put_flash(socket, :error, gettext("Tick the box once you have dealt with it."))}
+
+  defp gated_event("confirm_no_refund", _params, socket) do
+    {:noreply,
+     put_flash(
+       socket,
+       :error,
+       gettext("Tick the box once you have checked the provider: the refund did not go through.")
+     )}
+  end
 
   defp gated_event("resolve_unbooked_payment", %{"index" => index}, socket) do
     case Integer.parse(to_string(index)) do
@@ -495,7 +568,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
   defp gated_event("pay_with_provider", %{"provider" => provider}, socket),
     do: Actions.pay_with_provider(socket, provider)
 
-  defp gated_event("record_refund", _params, socket), do: Actions.record_refund(socket)
+  defp gated_event("record_refund", params, socket), do: Actions.record_refund(socket, params)
 
   defp gated_event("send_invoice", _params, socket), do: Actions.send_invoice(socket)
 

@@ -285,19 +285,40 @@ config :phoenix, :filter_parameters, ["password", "token"]
 
 ### Voiding an invoice with an open checkout
 
-`void_invoice/3` first closes a checkout session recorded on the invoice that has
-not expired (Stripe: the session is expired through the API), so the customer
-cannot pay a void invoice through a link they still hold. When the customer
-already paid through it, the void is refused with `:checkout_completed`; when the
-provider cannot be reached, with `{:checkout_not_closed, reason}`, and
+`void_invoice/3` first closes every checkout session recorded on the invoice that
+is not marked closed, past its expiry too (Stripe: the session is expired through
+the API), so the customer cannot pay a void invoice through a link they still
+hold. When the customer already paid through one, the void is refused with
+`:checkout_completed`; while the provider cannot say (unreachable, switched off,
+keys that do not know the session), with `{:checkout_not_closed, reason}`, and
 `close_checkout: false` voids anyway (the admin void dialog then offers "Void
-anyway"). A provider without
-`expire_checkout_session/1`, or one no longer configured, voids as before (logged); a payment that still lands is kept
-on the invoice's void trail for a refund. An invoice keeps one session. Billing
-asks the provider to close the previous session when replacing it, and to close
-the current session when a refund voids the invoice. If closure fails or the
-provider has no closure API, a previously issued hosted URL can remain payable
-until it expires.
+anyway"). Three days past a session's expiry that refusal becomes
+`:payment_under_review`, with the invoice flagged (`void_under_review: true`
+overrides). A provider without `expire_checkout_session/1` voids as before; a
+payment that still lands is kept on the invoice's void trail for a refund. The
+invoice records the session handed out last, and keeps beside it earlier ones
+that could not be closed. Before a new session is made, billing asks the provider
+to close the recorded ones: one paid through stops the link, and while the
+provider cannot say about one, no new link is made (one the keys do not know, or
+whose provider is switched off or gone, does not stop it). A refund that voids
+the invoice closes every recorded session. If closure fails or the provider has
+no closure API, a previously issued hosted URL can remain payable until it
+expires. Subscribe the Stripe endpoint to `checkout.session.expired`: it ends a
+wait for a session Stripe could not answer for.
+
+### Delayed payment methods (SEPA, ACH, Bacs)
+
+Delayed payment methods are not fully supported yet. An invoice's payment page
+offers whatever is enabled in the Stripe dashboard, so one can be switched on
+there without any change in code. Before you do:
+
+- While a payment is on its way, do not confirm "I checked: no payment was taken"
+  for it. Billing can flag such an invoice as if the payment were in doubt and
+  alert admins; confirming lets it be charged or paid again, and the money can
+  then be taken twice.
+- The webhook endpoint has to receive `checkout.session.async_payment_succeeded`
+  and `checkout.session.async_payment_failed`. Without them a settled payment is
+  not booked and a failed one leaves the invoice waiting.
 
 ### Testing Stripe locally
 

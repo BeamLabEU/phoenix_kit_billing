@@ -174,15 +174,15 @@ defmodule PhoenixKitBilling.Providers.PayPal do
     with {:ok, refund_amount} <- maybe_format_refund_amount(amount, opts),
          {:ok, token} <- get_access_token(),
          {:ok, refund} <- do_create_refund(token, provider_transaction_id, refund_amount, opts) do
-      {:ok,
-       %RefundResult{
-         id: refund["id"],
-         provider_refund_id: refund["id"],
-         status: refund["status"],
-         amount: amount
-       }}
+      refund_result(refund, amount)
     end
   end
+
+  defp refund_result(%{"id" => id} = refund, amount) when is_binary(id) do
+    {:ok, %RefundResult{id: id, provider_refund_id: id, status: refund["status"], amount: amount}}
+  end
+
+  defp refund_result(_not_a_refund, _amount), do: {:error, {:outcome_unknown, :invalid_response}}
 
   @impl true
   def get_payment_method_details(provider_payment_method_id) do
@@ -348,7 +348,8 @@ defmodule PhoenixKitBilling.Providers.PayPal do
       end
 
     request(:post, "/v2/payments/captures/#{capture_id}/refund", token, body,
-      request_id: request_id_for(opts[:idempotency_key])
+      request_id: request_id_for(opts[:idempotency_key]),
+      moves_money: true
     )
   end
 
@@ -547,13 +548,24 @@ defmodule PhoenixKitBilling.Providers.PayPal do
 
       {:ok, %{status: status, body: body}} ->
         Logger.error("PayPal API error: #{status}, #{brief(body)}#{debug_id(body)}")
-        error_message = get_in(body, ["details", Access.at(0), "description"]) || "API error"
-        {:error, error_message}
+        error_message = error_description(body)
+        {:error, maybe_unknown(error_message, status, request_opts)}
 
       {:error, reason} ->
         Logger.error("PayPal request failed: #{brief(reason)}")
-        {:error, :request_failed}
+        {:error, maybe_unknown(:request_failed, nil, request_opts)}
     end
+  end
+
+  # An error page from in front of PayPal is not JSON.
+  defp error_description(%{"details" => [%{"description" => description} | _]}), do: description
+  defp error_description(_body), do: "API error"
+
+  # For a request that moves money: only these statuses say that none moved.
+  defp maybe_unknown(error, status, request_opts) do
+    if request_opts[:moves_money] && status not in [400, 401, 403, 404, 422, 429],
+      do: {:outcome_unknown, error},
+      else: error
   end
 
   # What PayPal asks for when a refusal is taken up with them.

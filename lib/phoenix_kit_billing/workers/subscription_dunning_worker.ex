@@ -13,12 +13,20 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
      (see `SubscriptionCharge`), so the money reaches the ledger
   4. If payment succeeds → status = `active`
   5. If max attempts reached or grace period ends → status = `cancelled`, and the
-     invoice is voided: nothing is owed for a period that was not given — unless the
-     period's invoice was paid some other way (*Mark paid*): that is looked at first,
-     and moves the period on while it stays paid. Refunded meanwhile, the run retries
-     without counting an attempt. A checkout of that invoice which was paid through,
-     or cannot be asked about, keeps the subscription past due and flags the invoice
-     for an admin instead
+     invoice is voided: nothing is owed for a period that was not given. Looked at
+     before that:
+     - a period whose invoice is paid (*Mark paid*, a late webhook), or was voided by
+       a full refund with no other invoice of it standing, moves on with no charge,
+       whatever the attempts or the grace period say. With no plan to move it by, a
+       refunded one is dunned like any other; a paid one is not ended. Where that
+       invoice is voided by hand or trashed meanwhile, the run charges as usual and
+       does not count a decline;
+     - a checkout of that invoice which was paid through, or cannot be asked about,
+       keeps the subscription past due and flags the invoice for an admin instead
+  6. A subscription set to cancel at the period end is not charged, and neither the
+     cap nor the grace period ends it: the daily run does, on its date. It is looked at
+     again every day until then, so a cancellation taken back is charged
+     (`cancel_at_period_end`)
 
   A declined retry is a handled outcome, not a failed job. Returned as an error, Oban
   would retry it within seconds: each try counts, so one decline would use up every
@@ -111,7 +119,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
     cond do
       # Paid some other way (bank transfer marked paid): the period moves on, whatever
       # the attempts or the grace period say. Nothing is charged for a paid invoice.
-      SubscriptionCharge.period_paid?(subscription) ->
+      SubscriptionCharge.period_settleable?(subscription) ->
         settle_paid_period(subscription)
 
       # A charge is in progress, or its process died: `SubscriptionCharge` waits for it
@@ -131,6 +139,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
       # tomorrow, when the admin may have dealt with it.
       SubscriptionCharge.period_payment_held?(subscription) ->
         wait_for_review(subscription)
+
+      # Set to cancel: nothing is charged for a period the customer does not want. The
+      # daily run ends it on its date; looked at again daily, in case that is taken back.
+      Subscription.cancelling?(subscription) ->
+        wait_for_period_end(subscription)
 
       # Cancel BEFORE attempting if this attempt would push us past the
       # configured cap. `renewal_attempts` is the number of completed
@@ -179,12 +192,22 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
       :charge_in_progress ->
         {:snooze, 600}
 
+      # Stripe is asked again with the request on the invoice, before the attempts cap
+      # and the grace period are looked at: the money may already be there.
+      :resend ->
+        retry_charge(subscription)
+
       :interrupted ->
         {:ok, :payment_uncertain}
 
+      # Paid while this waited for the charge: the period moves now.
       :none ->
-        schedule_next_retry(subscription)
-        {:ok, :charge_ended}
+        if SubscriptionCharge.period_settleable?(subscription) do
+          settle_paid_period(subscription)
+        else
+          schedule_next_retry(subscription)
+          {:ok, :charge_ended}
+        end
     end
   end
 
@@ -236,6 +259,12 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
     {:ok, :payment_under_review}
   end
 
+  defp wait_for_period_end(%Subscription{} = subscription) do
+    Logger.info("Subscription #{subscription.uuid} is set to cancel: not charged")
+    schedule_next_retry(subscription)
+    {:ok, :cancelling}
+  end
+
   defp wait_for_provider_check(%Subscription{} = subscription) do
     Logger.info(
       "Subscription #{subscription.uuid} has a charge that may have gone through: " <>
@@ -245,10 +274,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
     {:ok, :payment_uncertain}
   end
 
-  # Paid when looked at, so under the locks `SubscriptionCharge` finds it paid and moves
-  # the period on without a charge. Refunded in between, it is a retry like any other,
-  # except that a decline is not counted: the attempts cap is for a card that keeps
-  # being refused, and this subscriber had paid.
+  # Paid (or closed by a full refund) when looked at, so under the locks
+  # `SubscriptionCharge` moves the period on without a charge. An invoice voided by hand
+  # or trashed in between makes it a retry like any other, except that a decline is not
+  # counted: the attempts cap is for a card that keeps being refused, and this
+  # subscriber had paid.
   defp settle_paid_period(%Subscription{} = subscription) do
     retry_charge(subscription, fn locked, reason ->
       Logger.warning("Subscription #{locked.uuid} period is no longer paid: #{brief(reason)}")
@@ -264,7 +294,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
         description: "Subscription renewal (dunning retry)",
         due?: fn locked ->
           Subscription.past_due?(locked) and
-            DateTime.compare(locked.current_period_end, subscription.current_period_end) == :eq
+            DateTime.compare(locked.current_period_end, subscription.current_period_end) == :eq and
+            to_be_run?(locked)
         end,
         declined: declined
       )
@@ -292,8 +323,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
         schedule_next_retry(subscription)
         {:ok, :checkout_open}
 
-      # Nothing charged: paid or gone meanwhile, or a webhook overtook what the
-      # provider had just answered. The next run sees what it became.
+      # Nothing charged: paid or gone meanwhile, a webhook overtook what the provider
+      # had just answered, or the invoice became chargeable with no mark made for it
+      # (`SubscriptionCharge`). The next run sees what it became.
       {:ok, :skipped} ->
         schedule_next_retry(subscription)
         {:ok, :skipped}
@@ -301,6 +333,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
       other ->
         other
     end
+  end
+
+  # Cancelled since it was read: nothing to charge. A period already paid still moves on.
+  defp to_be_run?(%Subscription{} = locked) do
+    not Subscription.cancelling?(locked) or SubscriptionCharge.period_paid?(locked)
   end
 
   # The retry may have gone through (a provider without idempotency keys): counted,
@@ -343,20 +380,22 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
   # try or the end. Stopping here on the last attempt left the subscription past due
   # for good, and `active?/1` counts that as in service.
   #
-  # States are the worker's own without `:executing`. The retry
-  # queued when the period's invoice is paid is inserted and runs at once, and this
-  # schedules the next day while that job is still executing. Counting `:executing`
-  # drops the insert: the running job conflicts with itself, and when it was the only
-  # one queued the subscription stays past due. A job that is waiting, held or already
-  # finished still keeps the slot, so a second retry is not queued beside it.
+  # Only a job that is still to run keeps the slot, and keeps it however long it has
+  # waited (the worker's own period is an hour), so a second next day is not queued
+  # beside it.
+  # Not `:executing`: a retry queued to run at once (the period's invoice paid, a wait
+  # ended) schedules the next day while it is still executing, would conflict with
+  # itself, and leave the subscription past due with nothing queued.
+  # Not `:completed`: the job that flagged the invoice finished within the hour before
+  # `checkout.session.expired` or "no payment was taken", and would do the same.
   defp schedule_next_retry(%Subscription{} = subscription) do
-    states = [:available, :scheduled, :retryable, :completed]
+    states = [:available, :scheduled, :retryable]
 
     %{
       subscription_uuid: subscription.uuid,
       period_end: DateTime.to_iso8601(subscription.current_period_end)
     }
-    |> __MODULE__.new(schedule_in: 86_400, unique: [states: states])
+    |> __MODULE__.new(schedule_in: 86_400, unique: [period: :infinity, states: states])
     |> Oban.insert()
     |> case do
       {:ok, _job} ->

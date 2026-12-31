@@ -31,7 +31,7 @@ defmodule PhoenixKitBilling.Providers.Stripe do
     method (SEPA Debit, ACH, Bacs) settled or failed after the session completed
     unpaid
   - `checkout.session.expired` - Session expired (the invoice's recorded session is
-    marked closed)
+    marked closed, and a wait for an answer about it ends)
   - `payment_intent.succeeded` - Payment succeeded (for saved cards)
   - `payment_intent.payment_failed` - Payment failed
   - `charge.refunded` - Refund processed
@@ -329,8 +329,16 @@ defmodule PhoenixKitBilling.Providers.Stripe do
           |> maybe_merge_invoice_metadata(opts)
       }
 
-      case stripe_request(:post, "/payment_intents", params, config, idempotency_headers(opts)) do
-        {:ok, %{"id" => id, "status" => "succeeded", "latest_charge" => charge_id}} ->
+      case stripe_response(
+             :post,
+             "/payment_intents",
+             params,
+             config,
+             idempotency_headers(opts),
+             [],
+             &charge_failure/2
+           ) do
+        {:ok, %{"id" => id, "status" => "succeeded", "latest_charge" => charge_id}, _response} ->
           {:ok,
            %ChargeResult{
              id: id,
@@ -341,11 +349,17 @@ defmodule PhoenixKitBilling.Providers.Stripe do
              metadata: %{payment_intent_id: id}
            }}
 
-        {:ok, %{"status" => "requires_action"}} ->
+        {:ok, %{"status" => "requires_action"}, _response} ->
           {:error, :requires_action}
 
-        {:ok, %{"status" => "requires_payment_method"}} ->
+        {:ok, %{"status" => "requires_payment_method"}, _response} ->
           {:error, :card_declined}
+
+        # A payment still processing, or an answer this does not know: the money may move.
+        {:ok, unexpected, _response} ->
+          status = if is_map(unexpected), do: unexpected["status"]
+          Logger.error("Stripe charge has no final answer (status #{provider_id(status)})")
+          {:error, {:outcome_unknown, :unexpected_response}}
 
         {:error, %{"code" => "card_declined"}} ->
           {:error, :card_declined}
@@ -465,11 +479,19 @@ defmodule PhoenixKitBilling.Providers.Stripe do
   def create_refund(provider_transaction_id, amount, opts) do
     with {:ok, config} <- ensure_configured(),
          {:ok, params} <- build_refund_params(provider_transaction_id, amount, opts) do
-      case stripe_response(:post, "/refunds", params, config, idempotency_headers(opts)) do
+      case stripe_response(
+             :post,
+             "/refunds",
+             params,
+             config,
+             idempotency_headers(opts),
+             [],
+             &money_failure/2
+           ) do
         {:ok,
          %{"id" => id, "amount" => amount_cents, "currency" => currency, "status" => status} =
              refund, response} ->
-          with {:ok, refunded_amount} <- MinorUnits.from_minor_units(amount_cents, currency) do
+          with {:ok, refunded_amount} <- from_refund_units(amount_cents, currency) do
             {:ok,
              %RefundResult{
                id: id,
@@ -498,7 +520,7 @@ defmodule PhoenixKitBilling.Providers.Stripe do
             "Stripe refund response missing an expected field (refund #{provider_id(id)})"
           )
 
-          {:error, :unexpected_response}
+          {:error, {:outcome_unknown, :unexpected_response}}
 
         {:error, %{"code" => "charge_already_refunded"}} ->
           {:error, :already_refunded}
@@ -509,6 +531,36 @@ defmodule PhoenixKitBilling.Providers.Stripe do
       end
     end
   end
+
+  # Stripe made the refund; only its amount cannot be read.
+  defp from_refund_units(amount_cents, currency) when is_integer(amount_cents) do
+    with {:error, reason} <- MinorUnits.from_minor_units(amount_cents, currency),
+         do: {:error, {:outcome_unknown, reason}}
+  end
+
+  defp from_refund_units(_amount, _currency),
+    do: {:error, {:outcome_unknown, :unexpected_response}}
+
+  # For a charge, the two ways a key can be in the way are not the same. Still in use
+  # by this request (409): ask again. Held for a request with other parameters: no
+  # repeat brings that payment back, and once Stripe has forgotten the key a repeat
+  # would be a new payment.
+  defp charge_failure(%{"code" => "idempotency_key_in_use"} = error, _status),
+    do: {:outcome_unknown, error}
+
+  defp charge_failure(%{"type" => "idempotency_error"}, status) when status != 409,
+    do: {:outcome_unknown, :idempotency_key_reused}
+
+  defp charge_failure(error, status), do: money_failure(error, status)
+
+  # The statuses that say no money moved. Anything else (a server error, a key still
+  # in use, no answer) leaves that open, and so does a key already used with other
+  # parameters: a request under it got through before.
+  defp money_failure(%{"type" => "idempotency_error"} = error, _status),
+    do: {:outcome_unknown, error}
+
+  defp money_failure(error, status) when status in [400, 401, 402, 403, 404, 429], do: error
+  defp money_failure(error, _status), do: {:outcome_unknown, error}
 
   defp replayed?(response),
     do: Req.Response.get_header(response, "idempotent-replayed") == ["true"]
@@ -685,7 +737,17 @@ defmodule PhoenixKitBilling.Providers.Stripe do
   end
 
   # `stripe_request/5` with the response, for a caller that reads a header.
-  defp stripe_response(method, path, body, config, extra_headers, req_options \\ []) do
+  # `req_options` are added to the request; `on_error` gets an error with its HTTP
+  # status (nil when no answer came).
+  defp stripe_response(
+         method,
+         path,
+         body,
+         config,
+         extra_headers,
+         req_options,
+         on_error \\ &error_only/2
+       ) do
     url = "https://api.stripe.com/v1#{path}"
 
     headers =
@@ -717,16 +779,18 @@ defmodule PhoenixKitBilling.Providers.Stripe do
       {:ok, %{status: status, body: response_body} = response} when status in 200..299 ->
         {:ok, response_body, response}
 
-      {:ok, %{status: _status, body: %{"error" => error}}} ->
-        {:error, error}
+      {:ok, %{status: status, body: %{"error" => error}}} ->
+        {:error, on_error.(error, status)}
 
       {:ok, %{status: status, body: body}} ->
-        {:error, %{"status" => status, "body" => body}}
+        {:error, on_error.(%{"status" => status, "body" => body}, status)}
 
       {:error, reason} ->
-        {:error, reason}
+        {:error, on_error.(reason, nil)}
     end
   end
+
+  defp error_only(error, _status), do: error
 
   defp encode_body(map) when is_map(map) do
     map

@@ -69,6 +69,7 @@ defmodule PhoenixKitBilling do
   alias PhoenixKitBilling.Order
   alias PhoenixKitBilling.OrderEvents
   alias PhoenixKitBilling.PaymentOption
+  alias PhoenixKitBilling.ProviderRefunds
   alias PhoenixKitBilling.Providers
   alias PhoenixKitBilling.Providers.MinorUnits
   alias PhoenixKitBilling.TaxRate
@@ -5577,12 +5578,14 @@ defmodule PhoenixKitBilling do
   `{:error, :payment_under_review}`, and its checkout is left alone. Voided, it
   would be out of the way of a new invoice for the same money, and a subscription
   period would be billed and charged again. Pass `void_under_review: true` once the
-  payment has been checked at the provider.
+  payment has been checked at the provider. While a charge may still be running, or
+  Stripe is still to be asked about one again, that is refused too:
+  `{:error, :subscription_busy}`.
 
   ## An open checkout is closed first
 
   An invoice with a hosted checkout session recorded on it (`metadata["checkout"]`,
-  written by `create_checkout_session/3`) that has not expired or been closed has
+  written by `create_checkout_session/3`) that is not marked closed has
   that session closed at its provider BEFORE the void
   (`Providers.expire_checkout_session/2`), so the customer cannot pay a void invoice
   through a link they still hold. The provider call is made before the invoice row
@@ -5592,12 +5595,16 @@ defmodule PhoenixKitBilling do
     session is marked closed on it (`"closed_at"`, `"closed_reason" => "voided"`);
   - the customer has already paid through it: `{:error, :checkout_completed}` and
     nothing changes - the payment is on its way to the ledger;
-  - a provider that cannot close sessions (no `expire_checkout_session/1`), or one
-    that is no longer configured here: voided as before (logged); a payment that
-    still lands is kept on the void trail for a refund;
-  - the provider could not be reached or refused: `{:error, {:checkout_not_closed,
-    reason}}` and nothing changes, since the link would still take money.
+  - a provider that cannot close sessions (no `expire_checkout_session/1`): voided
+    as before; a payment that still lands is kept on the void trail for a refund;
+  - the provider could not say (unreachable, refused, switched off or gone):
+    `{:error, {:checkout_not_closed, reason}}` and nothing changes, since the link
+    would still take money.
     `close_checkout: false` voids anyway, as before this check existed.
+
+  A void that is refused after the provider confirmed one of several sessions closed
+  records that one as closed (`"closed_reason" => "void_refused"`), so its dead page is
+  not handed out again.
 
   Every session still recorded without `"closed_at"` is asked about, past its expiry
   too: one paid before it expired may not have been reported yet. Three days past its
@@ -5609,7 +5616,7 @@ defmodule PhoenixKitBilling do
   Returns `{:ok, invoice}` with `:order` and `:user` loaded (as `send_invoice/2`
   does; the `{:invoice_voided, invoice}` event carries the same),
   `{:error, :invoice_not_voidable}`, `{:error, :invoice_has_payments}`,
-  `{:error, :payment_under_review}`,
+  `{:error, :payment_under_review}`, `{:error, :subscription_busy}`,
   `{:error, :checkout_completed}`, `{:error, {:checkout_not_closed, reason}}`,
   `{:error, :invoice_trashed}` for an invoice in the trash, `{:error, :invoice_not_found}` when the invoice is gone, or
   `{:error, changeset}`. Refusals are returned, not rolled
@@ -5629,8 +5636,6 @@ defmodule PhoenixKitBilling do
 
   # Closes the open checkout session (outside any lock), then voids under the
   # lock - provided no other session was opened in between, which goes round again.
-  defp void_closing_checkout(_invoice, _reason, _opts, 0), do: {:error, :checkout_reopened}
-
   defp void_closing_checkout(invoice, reason, opts, rounds) do
     with {:ok, handled} <- close_open_checkout(invoice, opts) do
       # A transaction so the durable event commits with the void.
@@ -5640,8 +5645,15 @@ defmodule PhoenixKitBilling do
       end
 
       case unwrap_transaction(void) do
-        {:error, :checkout_reopened} -> void_closing_checkout(invoice, reason, opts, rounds - 1)
-        result -> result
+        {:error, :checkout_reopened} when rounds > 1 ->
+          void_closing_checkout(invoice, reason, opts, rounds - 1)
+
+        {:error, _} = refusal ->
+          CheckoutClosing.keep_closed(invoice.uuid, handled)
+          refusal
+
+        voided ->
+          voided
       end
     end
   end
@@ -5655,8 +5667,9 @@ defmodule PhoenixKitBilling do
          # A part-paid invoice is refused under the lock below; its customer's
          # checkout for the rest must not be closed by a void that cannot happen.
          false <- Decimal.positive?(stored.paid_amount || Decimal.new(0)),
-         # Nor one a payment under review refuses.
-         false <- refused_for_review?(stored, opts) do
+         # Nor one a payment under review, or a charge still under way, refuses.
+         false <- refused_for_review?(stored, opts),
+         false <- charge_under_way?(stored) do
       CheckoutClosing.before_void(stored, Keyword.get(opts, :void_under_review, false))
     else
       _ -> {:ok, %{}}
@@ -5668,6 +5681,11 @@ defmodule PhoenixKitBilling do
   defp refused_for_review?(%Invoice{} = invoice, opts),
     do:
       not Keyword.get(opts, :void_under_review, false) and Invoice.payment_under_review?(invoice)
+
+  # A charge that may still be running, or a request still to be repeated: voided now,
+  # the period would be billed and charged again while that one can still take the money.
+  defp charge_under_way?(%Invoice{} = invoice),
+    do: SubscriptionCharge.charge_in_progress?(Invoice.payment_uncertain(invoice))
 
   # The checkout session recorded on an invoice, while it can still be paid: not
   # closed by billing and not past the expiry the provider gave it.
@@ -5708,6 +5726,7 @@ defmodule PhoenixKitBilling do
           not Invoice.voidable?(locked) -> {:error, :invoice_not_voidable}
           Decimal.positive?(locked.paid_amount) -> {:error, :invoice_has_payments}
           refused_for_review?(locked, opts) -> {:error, :payment_under_review}
+          charge_under_way?(locked) -> {:error, :subscription_busy}
           checkout_reopened?(locked, handled, opts) -> {:error, :checkout_reopened}
           true -> void_locked(locked, reason, opts, handled)
         end
@@ -5794,6 +5813,55 @@ defmodule PhoenixKitBilling do
   end
 
   def mark_checkout_session_closed(_invoice_uuid, _session_id, _closed_reason), do: :ok
+
+  @doc false
+  # The provider's own word that a checkout session expired: nothing was taken through
+  # it. Its record is marked, and a wait that no answer about it put on the invoice
+  # (`:checkout_unanswered`) ends once no other session is open or unaccounted for.
+  # `metadata["payment_uncertain_lifted"]` keeps that the provider ended it, not an
+  # admin, and what follows is what follows "no payment was taken". `{:lifted, before,
+  # after}` then (`after` is void for an ended subscription), `:ok` otherwise.
+  def checkout_session_expired(invoice_uuid, session_id) when is_binary(session_id) do
+    with true <- is_binary(invoice_uuid) and UUIDUtils.valid?(invoice_uuid),
+         {:lifted, invoice} <-
+           unwrap_transaction(fn ->
+             LockWait.limit(repo())
+             expire_locked_session(invoice_uuid, session_id)
+           end) do
+      {:lifted, invoice, retry_or_void(invoice)}
+    else
+      _ -> :ok
+    end
+  end
+
+  def checkout_session_expired(_invoice_uuid, _session_id), do: :ok
+
+  defp expire_locked_session(invoice_uuid, session_id) do
+    with %Invoice{} = locked <- fetch_locked_invoice(%Invoice{uuid: invoice_uuid}),
+         {:ok, metadata} <- CheckoutClosing.expire_record(locked.metadata, session_id) do
+      flag = Invoice.payment_uncertain(locked)
+
+      lifted? =
+        CheckoutClosing.unanswered?(flag) and CheckoutClosing.nothing_awaited?(metadata)
+
+      metadata = if lifted?, do: lifted_by_provider(metadata, flag, session_id), else: metadata
+      stored = locked |> Ecto.Changeset.change(metadata: metadata) |> repo().update!()
+
+      if lifted?, do: {:lifted, stored}, else: :kept
+    end
+  end
+
+  defp lifted_by_provider(metadata, flag, session_id) do
+    metadata
+    |> flag_cleared(flag)
+    |> Map.put("payment_uncertain_lifted", %{
+      "by" => "provider",
+      "reason" => "checkout_expired",
+      "provider" => flag["provider"],
+      "session_id" => session_id,
+      "at" => now_iso()
+    })
+  end
 
   @doc """
   Keeps, on a void invoice, a provider charge that arrived after the void.
@@ -6033,12 +6101,19 @@ defmodule PhoenixKitBilling do
   end
 
   defp flag_cleared(metadata, flag) do
-    metadata = Map.delete(metadata, "payment_uncertain")
+    metadata = metadata |> Map.delete("payment_uncertain") |> spend_charge_key(flag)
 
     if CheckoutClosing.waits_for_checkout?(flag),
       do: CheckoutClosing.settled(metadata),
       else: metadata
   end
+
+  # The request of this mark was sent to Stripe, which may still hold its answer under
+  # that key: the next charge of the invoice gets a key of its own.
+  defp spend_charge_key(metadata, %{"request" => %{}}),
+    do: Map.update(metadata, "charge_keys_spent", 1, &(&1 + 1))
+
+  defp spend_charge_key(metadata, _flag), do: metadata
 
   @doc """
   What an admin does after checking at the provider that a charge flagged
@@ -6047,6 +6122,10 @@ defmodule PhoenixKitBilling do
   dunning retry now. That retry follows the usual rules (attempts, grace period).
   When the money WAS taken, record the payment on the invoice instead. A flag that was
   already cleared queues nothing.
+
+  An ended subscription is owed nothing for the period, so its invoice is voided here,
+  as ending the subscription voids it; the invoice returned is the voided one. A void
+  that is refused (a payment held on it) leaves the invoice as it is.
 
   A flag that waited for a checkout session also needs that session's page to take no
   more money: the sessions that can still be paid are closed at the provider first. One
@@ -6061,7 +6140,11 @@ defmodule PhoenixKitBilling do
          {:ok, {cleared?, stored}} <- take_payment_uncertain(invoice) do
       stored = if cleared?, do: flag_paid_checkouts(stored, paid), else: stored
       # One that turned out paid after all has flagged it again: nothing to retry.
-      _ = if cleared? and !Invoice.payment_uncertain(stored), do: queue_retry_after_check(stored)
+      stored =
+        if cleared? and !Invoice.payment_uncertain(stored),
+          do: retry_or_void(stored),
+          else: stored
+
       {:ok, stored}
     end
   end
@@ -6092,6 +6175,38 @@ defmodule PhoenixKitBilling do
          do: queue_retry_after_check(stored)
 
     :ok
+  end
+
+  # Nothing is charged for an ended subscription, and nothing is to be paid to it.
+  defp retry_or_void(%Invoice{subscription_uuid: uuid} = invoice) when is_binary(uuid) do
+    case repo().get(PhoenixKitBilling.Subscription, uuid) do
+      %{status: "cancelled"} ->
+        void_of_ended_subscription(invoice)
+
+      _ ->
+        _ = queue_retry_after_check(invoice)
+        invoice
+    end
+  end
+
+  defp retry_or_void(invoice), do: invoice
+
+  # Voided already, by a full refund: nothing left to do, and nothing to warn about.
+  defp void_of_ended_subscription(%Invoice{status: "void"} = invoice), do: invoice
+
+  defp void_of_ended_subscription(%Invoice{} = invoice) do
+    case void_invoice(invoice, "Subscription ended") do
+      {:ok, voided} ->
+        voided
+
+      {:error, reason} ->
+        Logger.warning(
+          "Invoice #{invoice.invoice_number} left open on ended subscription " <>
+            "#{invoice.subscription_uuid}: #{brief(reason)}"
+        )
+
+        invoice
+    end
   end
 
   defp queue_retry_after_check(%Invoice{subscription_uuid: uuid, metadata: metadata})
@@ -7464,7 +7579,15 @@ defmodule PhoenixKitBilling do
   - `:provider` - refund only payments of this provider
   - `:transaction_uuid` - refund only this payment
   - `:idempotency_key` - your own key for the provider calls (one per payment is
-    derived from it)
+    derived from it). It is kept on the ledger row: asked again under it, nothing is
+    sent. Without one a key is derived from what the ledger holds and the amount;
+    Stripe keeps a refusal under such a key for 24 hours, so a refund it refused is
+    refused again until then
+  - `:confirmed_another` - the `seen` of `{:refund_already_recorded, held}`: an equal
+    refund is on the invoice, and this is one more
+  - `:confirmed_repeat` - the ids of `{:refund_repeat_unconfirmed, seen}`: send the
+    unresolved refund again, or the one under a key that was called not made,
+    although another refund was recorded since
 
   `admin_user` (a user, a scope or nil) is who the ledger rows are attributed to.
   Results and errors: `PhoenixKitBilling.ProviderRefunds`. A full refund voids
@@ -7479,7 +7602,33 @@ defmodule PhoenixKitBilling do
       {:ok, _results} = Billing.refund_at_provider(invoice, %{}, nil)
   """
   def refund_at_provider(%Invoice{} = invoice, attrs \\ %{}, admin_user \\ nil),
-    do: PhoenixKitBilling.ProviderRefunds.refund(invoice, attrs, admin_user)
+    do: ProviderRefunds.refund(invoice, attrs, admin_user)
+
+  @doc """
+  What an admin does after checking at the provider that the unresolved refund
+  (`Invoice.refund_pending/1`) was not made: clears it, so that the invoice can be
+  refunded again. `key` is that mark's `"key"`, the one checked. When the refund
+  WAS made, record it on the invoice instead.
+
+  `{:ok, invoice, cleared}`, `cleared` being the mark removed (nil when there was
+  none any more), or `{:error, :refund_unresolved}`: another refund is waiting
+  now, the request may still be running, or the provider did make it (its state is
+  `"not_recorded"`: see `dismiss_unrecorded_refund/2`).
+  """
+  @spec confirm_no_refund_made(Invoice.t(), String.t()) ::
+          {:ok, Invoice.t(), map() | nil} | {:error, term()}
+  def confirm_no_refund_made(%Invoice{} = invoice, key),
+    do: ProviderRefunds.confirm_not_made(invoice, key)
+
+  @doc """
+  Clears the mark of a refund the provider made and the ledger would not take
+  (state `"not_recorded"`), once an admin has recorded it by hand or settled that
+  it needs no record. Returns what `confirm_no_refund_made/2` does.
+  """
+  @spec dismiss_unrecorded_refund(Invoice.t(), String.t()) ::
+          {:ok, Invoice.t(), map() | nil} | {:error, term()}
+  def dismiss_unrecorded_refund(%Invoice{} = invoice, key),
+    do: ProviderRefunds.dismiss_unrecorded(invoice, key)
 
   @doc """
   What `refund_at_provider/3` could refund on `invoice` right now, through
@@ -7487,7 +7636,7 @@ defmodule PhoenixKitBilling do
   recorded against them, capped by `paid_amount`.
   """
   def provider_refundable_amount(%Invoice{} = invoice, provider \\ nil),
-    do: PhoenixKitBilling.ProviderRefunds.refundable_amount(invoice, provider)
+    do: ProviderRefunds.refundable_amount(invoice, provider)
 
   defp do_record_transaction(invoice, amount_or_fun, attrs, admin_user) do
     result =
@@ -7564,6 +7713,9 @@ defmodule PhoenixKitBilling do
         # leaving the column out of step with the ledger.
         invoice_broadcasts = apply_transaction_to_invoice(locked, amount, transaction)
         if Decimal.positive?(amount), do: close_booked_charge(locked, transaction)
+        # A refund now on the ledger may be the one whose outcome was unknown.
+        if Decimal.negative?(amount),
+          do: ProviderRefunds.settle_booked(fetch_locked_invoice(locked), transaction)
 
         transaction_broadcast =
           if Decimal.negative?(amount),
