@@ -102,50 +102,46 @@
           </div>
 
           <%= if Enum.empty?(@recent_orders) do %>
-            <div class="text-center py-8 text-base-content/50">
-              <.icon
-                name="hero-clipboard-document-list"
-                class="w-12 h-12 mx-auto mb-2 opacity-50"
-              />
-              <p>{gettext("No orders yet")}</p>
+            <.empty_state
+              icon="hero-clipboard-document-list"
+              title={gettext("No orders yet")}
+              class="py-8"
+            >
               <.link
                 navigate={Paths.order_new()}
                 class="btn btn-primary btn-sm mt-4"
               >
                 {gettext("Create First Order")}
               </.link>
-            </div>
+            </.empty_state>
           <% else %>
-            <div class="overflow-x-auto">
-              <table class="table table-sm">
-                <thead>
-                  <tr>
-                    <th>{gettext("Order #")}</th>
-                    <th>{gettext("Status")}</th>
-                    <th>{gettext("Total")}</th>
-                    <th>{gettext("Date")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <%= for order <- @recent_orders do %>
-                    <tr
-                      class="hover cursor-pointer"
-                      phx-click="view_order"
-                      phx-value-uuid={order.uuid}
-                    >
-                      <td class="font-mono text-sm">{order.order_number}</td>
-                      <td><.order_status_badge status={order.status} /></td>
-                      <td>
-                        <.currency_compact amount={order.total} currency={order.currency} />
-                      </td>
-                      <td class="text-sm text-base-content/60">
-                        <.time_ago datetime={order.inserted_at} />
-                      </td>
-                    </tr>
-                  <% end %>
-                </tbody>
-              </table>
-            </div>
+            <.table_default id="billing-recent-orders" size="sm" fit>
+              <.table_default_header>
+                <.table_default_row>
+                  <.table_default_header_cell lead>{gettext("Order #")}</.table_default_header_cell>
+                  <.table_default_header_cell priority={1}>{gettext("Status")}</.table_default_header_cell>
+                  <.table_default_header_cell priority={2}>{gettext("Total")}</.table_default_header_cell>
+                  <.table_default_header_cell priority={3}>{gettext("Date")}</.table_default_header_cell>
+                </.table_default_row>
+              </.table_default_header>
+              <.table_default_body>
+                <.table_default_row
+                  :for={order <- @recent_orders}
+                  class="cursor-pointer"
+                  phx-click="view_order"
+                  phx-value-uuid={order.uuid}
+                >
+                  <.table_default_cell lead class="font-mono text-sm">{order.order_number}</.table_default_cell>
+                  <.table_default_cell><.order_status_badge status={order.status} /></.table_default_cell>
+                  <.table_default_cell>
+                    <.currency_compact amount={order.total} currency={order.currency} />
+                  </.table_default_cell>
+                  <.table_default_cell class="text-sm text-base-content/60">
+                    <.time_ago datetime={order.inserted_at} />
+                  </.table_default_cell>
+                </.table_default_row>
+              </.table_default_body>
+            </.table_default>
           <% end %>
         </div>
       </div>
@@ -164,46 +160,44 @@
           </div>
 
           <%= if Enum.empty?(@recent_invoices) do %>
-            <div class="text-center py-8 text-base-content/50">
-              <.icon name="hero-document-text" class="w-12 h-12 mx-auto mb-2 opacity-50" />
-              <p>{gettext("No invoices yet")}</p>
-              <p class="text-sm mt-2">{gettext("Create an order first to generate invoices")}</p>
-            </div>
+            <.empty_state
+              icon="hero-document-text"
+              title={gettext("No invoices yet")}
+              description={gettext("Create an order first to generate invoices")}
+              class="py-8"
+            />
           <% else %>
-            <div class="overflow-x-auto">
-              <table class="table table-sm">
-                <thead>
-                  <tr>
-                    <th>{gettext("Invoice #")}</th>
-                    <th>{gettext("Status")}</th>
-                    <th>{gettext("Total")}</th>
-                    <th>{gettext("Due Date")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <%= for invoice <- @recent_invoices do %>
-                    <tr
-                      class="hover cursor-pointer"
-                      phx-click="view_invoice"
-                      phx-value-uuid={invoice.uuid}
-                    >
-                      <td class="font-mono text-sm">{invoice.invoice_number}</td>
-                      <td><.invoice_status_badge status={invoice.status} /></td>
-                      <td>
-                        <.currency_compact amount={invoice.total} currency={invoice.currency} />
-                      </td>
-                      <td class="text-sm text-base-content/60">
-                        <%= if invoice.due_date do %>
-                          {Calendar.strftime(invoice.due_date, "%b %d, %Y")}
-                        <% else %>
-                          <span class="text-base-content/40">-</span>
-                        <% end %>
-                      </td>
-                    </tr>
-                  <% end %>
-                </tbody>
-              </table>
-            </div>
+            <.table_default id="billing-recent-invoices" size="sm" fit>
+              <.table_default_header>
+                <.table_default_row>
+                  <.table_default_header_cell lead>{gettext("Invoice #")}</.table_default_header_cell>
+                  <.table_default_header_cell priority={1}>{gettext("Status")}</.table_default_header_cell>
+                  <.table_default_header_cell priority={2}>{gettext("Total")}</.table_default_header_cell>
+                  <.table_default_header_cell priority={3}>{gettext("Due Date")}</.table_default_header_cell>
+                </.table_default_row>
+              </.table_default_header>
+              <.table_default_body>
+                <.table_default_row
+                  :for={invoice <- @recent_invoices}
+                  class="cursor-pointer"
+                  phx-click="view_invoice"
+                  phx-value-uuid={invoice.uuid}
+                >
+                  <.table_default_cell lead class="font-mono text-sm">{invoice.invoice_number}</.table_default_cell>
+                  <.table_default_cell><.invoice_status_badge status={invoice.status} /></.table_default_cell>
+                  <.table_default_cell>
+                    <.currency_compact amount={invoice.total} currency={invoice.currency} />
+                  </.table_default_cell>
+                  <.table_default_cell class="text-sm text-base-content/60">
+                    <%= if invoice.due_date do %>
+                      {PhoenixKit.Utils.Date.strftime(invoice.due_date, "%b %d, %Y")}
+                    <% else %>
+                      <span class="text-base-content/40">-</span>
+                    <% end %>
+                  </.table_default_cell>
+                </.table_default_row>
+              </.table_default_body>
+            </.table_default>
           <% end %>
         </div>
       </div>

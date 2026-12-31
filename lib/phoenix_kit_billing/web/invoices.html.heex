@@ -44,45 +44,38 @@
           </div>
         <% else %>
           <%= if Enum.empty?(@invoices) do %>
-            <div
-              :if={@trash_view and (@search != "" or @status_filter != "all")}
-              id="invoices-trash-no-match"
-              class="text-center py-12"
-            >
-              <.icon name="hero-trash" class="w-16 h-16 mx-auto mb-4 text-base-content/30" />
-              <h3 class="text-xl font-semibold mb-2">{gettext("No invoices found")}</h3>
-              <p class="text-base-content/60 mb-4">
-                {gettext("Try adjusting your filters or search terms")}
-              </p>
-              <button
-                type="button"
-                id="invoices-empty-clear-filters"
-                phx-click="clear_filters"
-                class="btn btn-ghost"
+            <div :if={@trash_view and (@search != "" or @status_filter != "all")} id="invoices-trash-no-match">
+              <.empty_state
+                icon="hero-trash"
+                title={gettext("No invoices found")}
+                description={gettext("Try adjusting your filters or search terms")}
+                class="py-12"
               >
-                {gettext("Clear Filters")}
-              </button>
+                <button
+                  type="button"
+                  id="invoices-empty-clear-filters"
+                  phx-click="clear_filters"
+                  class="btn btn-ghost"
+                >
+                  {gettext("Clear Filters")}
+                </button>
+              </.empty_state>
             </div>
-            <div :if={@trash_view and not (@search != "" or @status_filter != "all")} id="invoices-trash-empty" class="text-center py-12">
-              <.icon name="hero-trash" class="w-16 h-16 mx-auto mb-4 text-base-content/30" />
-              <h3 class="text-xl font-semibold mb-2">{gettext("The trash is empty")}</h3>
-              <p class="text-base-content/60">
-                {gettext("Invoices you move to the trash are kept here until you restore them")}
-              </p>
-            </div>
-            <div :if={!@trash_view} class="text-center py-12">
-              <.icon
-                name="hero-document-text"
-                class="w-16 h-16 mx-auto mb-4 text-base-content/30"
+            <div :if={@trash_view and not (@search != "" or @status_filter != "all")} id="invoices-trash-empty">
+              <.empty_state
+                icon="hero-trash"
+                title={gettext("The trash is empty")}
+                description={gettext("Invoices you move to the trash are kept here until you restore them")}
+                class="py-12"
               />
-              <h3 class="text-xl font-semibold mb-2">{gettext("No invoices found")}</h3>
-              <p class="text-base-content/60 mb-4">
-                <%= if @search != "" or @status_filter != "all" do %>
-                  {gettext("Try adjusting your filters or search terms")}
-                <% else %>
-                  {gettext("Invoices are generated from orders")}
-                <% end %>
-              </p>
+            </div>
+            <.empty_state
+              :if={!@trash_view}
+              icon="hero-document-text"
+              title={gettext("No invoices found")}
+              description={if(@search != "" or @status_filter != "all", do: gettext("Try adjusting your filters or search terms"), else: gettext("Invoices are generated from orders"))}
+              class="py-12"
+            >
               <button
                 :if={@search != "" or @status_filter != "all"}
                 type="button"
@@ -98,7 +91,7 @@
               >
                 {gettext("View Orders")}
               </.link>
-            </div>
+            </.empty_state>
           <% else %>
             <.table_default
               id="invoices-table"
@@ -123,7 +116,7 @@
                       label: gettext("Due Date"),
                       value:
                         if(invoice.due_date,
-                          do: Calendar.strftime(invoice.due_date, "%b %d, %Y"),
+                          do: PhoenixKit.Utils.Date.strftime(invoice.due_date, "%b %d, %Y"),
                           else: "-"
                         )
                     }
@@ -145,14 +138,16 @@
                     class="input input-sm w-full md:w-56"
                     phx-debounce="300"
                   />
-                  <select name="status" class="select select-sm">
-                    <option value="all" selected={@status_filter == "all"}>{gettext("All Statuses")}</option>
-                    <option value="draft" selected={@status_filter == "draft"}>{gettext("Draft")}</option>
-                    <option value="sent" selected={@status_filter == "sent"}>{gettext("Sent")}</option>
-                    <option value="paid" selected={@status_filter == "paid"}>{gettext("Paid")}</option>
-                    <option value="void" selected={@status_filter == "void"}>{gettext("Voided")}</option>
-                    <option value="overdue" selected={@status_filter == "overdue"}>{gettext("Overdue")}</option>
-                  </select>
+                  <label class="select select-sm">
+                    <select name="status">
+                      <option value="all" selected={@status_filter == "all"}>{gettext("All Statuses")}</option>
+                      <option value="draft" selected={@status_filter == "draft"}>{gettext("Draft")}</option>
+                      <option value="sent" selected={@status_filter == "sent"}>{gettext("Sent")}</option>
+                      <option value="paid" selected={@status_filter == "paid"}>{gettext("Paid")}</option>
+                      <option value="void" selected={@status_filter == "void"}>{gettext("Voided")}</option>
+                      <option value="overdue" selected={@status_filter == "overdue"}>{gettext("Overdue")}</option>
+                    </select>
+                  </label>
                   <button type="button" phx-click="clear_filters" class="btn btn-ghost btn-sm">
                     {gettext("Clear Filters")}
                   </button>
@@ -251,7 +246,7 @@
                             do: "text-error font-medium",
                             else: "text-base-content/60"
                         }>
-                          {Calendar.strftime(invoice.due_date, "%b %d, %Y")}
+                          {PhoenixKit.Utils.Date.strftime(invoice.due_date, "%b %d, %Y")}
                         </span>
                       <% else %>
                         <span class="text-base-content/40">-</span>

@@ -16,6 +16,7 @@ defmodule PhoenixKitBilling.Web.Invoices do
   import PhoenixKitWeb.Components.Core.TableRowMenu
   import PhoenixKitBilling.Web.Components.CurrencyDisplay
   import PhoenixKitWeb.Components.Core.TimeDisplay
+  import PhoenixKitWeb.Components.Core.EmptyState
   import PhoenixKitBilling.Web.Components.InvoiceStatusBadge
   import PhoenixKitBilling.Web.Components.TrashMark, only: [trashed_by_emails: 1]
 

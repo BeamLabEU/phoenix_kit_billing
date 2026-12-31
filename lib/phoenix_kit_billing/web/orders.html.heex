@@ -52,45 +52,38 @@
           </div>
         <% else %>
           <%= if Enum.empty?(@orders) do %>
-            <div
-              :if={@trash_view and (@search != "" or @status_filter != "all")}
-              id="orders-trash-no-match"
-              class="text-center py-12"
-            >
-              <.icon name="hero-trash" class="w-16 h-16 mx-auto mb-4 text-base-content/30" />
-              <h3 class="text-xl font-semibold mb-2">{gettext("No orders found")}</h3>
-              <p class="text-base-content/60 mb-4">
-                {gettext("Try adjusting your filters or search terms")}
-              </p>
-              <button
-                type="button"
-                id="orders-empty-clear-filters"
-                phx-click="clear_filters"
-                class="btn btn-ghost"
+            <div :if={@trash_view and (@search != "" or @status_filter != "all")} id="orders-trash-no-match">
+              <.empty_state
+                icon="hero-trash"
+                title={gettext("No orders found")}
+                description={gettext("Try adjusting your filters or search terms")}
+                class="py-12"
               >
-                {gettext("Clear Filters")}
-              </button>
+                <button
+                  type="button"
+                  id="orders-empty-clear-filters"
+                  phx-click="clear_filters"
+                  class="btn btn-ghost"
+                >
+                  {gettext("Clear Filters")}
+                </button>
+              </.empty_state>
             </div>
-            <div :if={@trash_view and not (@search != "" or @status_filter != "all")} id="orders-trash-empty" class="text-center py-12">
-              <.icon name="hero-trash" class="w-16 h-16 mx-auto mb-4 text-base-content/30" />
-              <h3 class="text-xl font-semibold mb-2">{gettext("The trash is empty")}</h3>
-              <p class="text-base-content/60">
-                {gettext("Orders you move to the trash are kept here until you restore them")}
-              </p>
-            </div>
-            <div :if={!@trash_view} class="text-center py-12">
-              <.icon
-                name="hero-clipboard-document-list"
-                class="w-16 h-16 mx-auto mb-4 text-base-content/30"
+            <div :if={@trash_view and not (@search != "" or @status_filter != "all")} id="orders-trash-empty">
+              <.empty_state
+                icon="hero-trash"
+                title={gettext("The trash is empty")}
+                description={gettext("Orders you move to the trash are kept here until you restore them")}
+                class="py-12"
               />
-              <h3 class="text-xl font-semibold mb-2">{gettext("No orders found")}</h3>
-              <p class="text-base-content/60 mb-4">
-                <%= if @search != "" or @status_filter != "all" do %>
-                  {gettext("Try adjusting your filters or search terms")}
-                <% else %>
-                  {gettext("Get started by creating your first order")}
-                <% end %>
-              </p>
+            </div>
+            <.empty_state
+              :if={!@trash_view}
+              icon="hero-clipboard-document-list"
+              title={gettext("No orders found")}
+              description={if(@search != "" or @status_filter != "all", do: gettext("Try adjusting your filters or search terms"), else: gettext("Get started by creating your first order"))}
+              class="py-12"
+            >
               <button
                 :if={@search != "" or @status_filter != "all"}
                 type="button"
@@ -106,7 +99,7 @@
               >
                 <.icon name="hero-plus" class="w-4 h-4" /> {gettext("Create Order")}
               </.link>
-            </div>
+            </.empty_state>
           <% else %>
             <.table_default
               id="orders-table"
@@ -148,19 +141,21 @@
                     class="input input-sm w-full md:w-56"
                     phx-debounce="300"
                   />
-                  <select name="status" class="select select-sm">
-                    <option value="all" selected={@status_filter == "all"}>{gettext("All Statuses")}</option>
-                    <option value="draft" selected={@status_filter == "draft"}>{gettext("Draft")}</option>
-                    <option value="pending" selected={@status_filter == "pending"}>{gettext("Pending")}</option>
-                    <option value="confirmed" selected={@status_filter == "confirmed"}>
-                      {gettext("Confirmed")}
-                    </option>
-                    <option value="paid" selected={@status_filter == "paid"}>{gettext("Paid")}</option>
-                    <option value="cancelled" selected={@status_filter == "cancelled"}>
-                      {gettext("Cancelled")}
-                    </option>
-                    <option value="refunded" selected={@status_filter == "refunded"}>{gettext("Refunded")}</option>
-                  </select>
+                  <label class="select select-sm">
+                    <select name="status">
+                      <option value="all" selected={@status_filter == "all"}>{gettext("All Statuses")}</option>
+                      <option value="draft" selected={@status_filter == "draft"}>{gettext("Draft")}</option>
+                      <option value="pending" selected={@status_filter == "pending"}>{gettext("Pending")}</option>
+                      <option value="confirmed" selected={@status_filter == "confirmed"}>
+                        {gettext("Confirmed")}
+                      </option>
+                      <option value="paid" selected={@status_filter == "paid"}>{gettext("Paid")}</option>
+                      <option value="cancelled" selected={@status_filter == "cancelled"}>
+                        {gettext("Cancelled")}
+                      </option>
+                      <option value="refunded" selected={@status_filter == "refunded"}>{gettext("Refunded")}</option>
+                    </select>
+                  </label>
                   <button type="button" phx-click="clear_filters" class="btn btn-ghost btn-sm">
                     {gettext("Clear Filters")}
                   </button>

@@ -15,6 +15,7 @@ defmodule PhoenixKitBilling.Web.Orders do
   import PhoenixKitWeb.Components.Core.TableDefault
   import PhoenixKitWeb.Components.Core.TableRowMenu
   import PhoenixKitWeb.Components.Core.TimeDisplay
+  import PhoenixKitWeb.Components.Core.EmptyState
   import PhoenixKitBilling.Web.Components.CurrencyDisplay
   import PhoenixKitBilling.Web.Components.OrderStatusBadge
   import PhoenixKitBilling.Web.Components.TrashMark, only: [trashed_by_emails: 1]

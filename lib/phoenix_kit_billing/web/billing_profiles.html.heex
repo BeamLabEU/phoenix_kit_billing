@@ -27,16 +27,12 @@
           </div>
         <% else %>
           <%= if Enum.empty?(@profiles) do %>
-            <div class="text-center py-12">
-              <.icon name="hero-user-circle" class="w-16 h-16 mx-auto mb-4 text-base-content/30" />
-              <h3 class="text-xl font-semibold mb-2">{gettext("No billing profiles found")}</h3>
-              <p class="text-base-content/60">
-                <%= if @search != "" or @type_filter != "all" do %>
-                  {gettext("Try adjusting your filters or search terms")}
-                <% else %>
-                  {gettext("Billing profiles are created by users")}
-                <% end %>
-              </p>
+            <.empty_state
+              icon="hero-user-circle"
+              title={gettext("No billing profiles found")}
+              description={if(@search != "" or @type_filter != "all", do: gettext("Try adjusting your filters or search terms"), else: gettext("Billing profiles are created by users"))}
+              class="py-12"
+            >
               <button
                 :if={@search != "" or @type_filter != "all"}
                 type="button"
@@ -46,7 +42,7 @@
               >
                 {gettext("Clear Filters")}
               </button>
-            </div>
+            </.empty_state>
           <% else %>
             <.table_default
               id="billing-profiles-table"
@@ -87,13 +83,15 @@
                     class="input input-sm w-full md:w-56"
                     phx-debounce="300"
                   />
-                  <select name="type" class="select select-sm">
-                    <option value="all" selected={@type_filter == "all"}>{gettext("All Types")}</option>
-                    <option value="individual" selected={@type_filter == "individual"}>
-                      {gettext("Individual")}
-                    </option>
-                    <option value="company" selected={@type_filter == "company"}>{gettext("Company")}</option>
-                  </select>
+                  <label class="select select-sm">
+                    <select name="type">
+                      <option value="all" selected={@type_filter == "all"}>{gettext("All Types")}</option>
+                      <option value="individual" selected={@type_filter == "individual"}>
+                        {gettext("Individual")}
+                      </option>
+                      <option value="company" selected={@type_filter == "company"}>{gettext("Company")}</option>
+                    </select>
+                  </label>
                   <button type="button" phx-click="clear_filters" class="btn btn-ghost btn-sm">
                     {gettext("Clear Filters")}
                   </button>

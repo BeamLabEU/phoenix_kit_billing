@@ -9,6 +9,8 @@ defmodule PhoenixKitBilling.Web.Components.OrderStatusBadge do
   use Phoenix.Component
   use Gettext, backend: PhoenixKitBilling.Gettext
 
+  import PhoenixKitWeb.Components.Core.Badge, only: [status_badge: 1]
+
   @doc """
   Renders an order status badge with appropriate styling.
 
@@ -37,9 +39,14 @@ defmodule PhoenixKitBilling.Web.Components.OrderStatusBadge do
 
   def order_status_badge(assigns) do
     ~H"""
-    <span class={["badge", status_class(@status), size_class(@size), @class]}>
-      {format_status(@status)}
-    </span>
+    <.status_badge
+      status={to_string(@status)}
+      label={format_status(@status)}
+      color={status_class(@status)}
+      size={@size}
+      wrap={false}
+      class={@class}
+    />
     """
   end
 
@@ -78,10 +85,4 @@ defmodule PhoenixKitBilling.Web.Components.OrderStatusBadge do
     do: status |> Atom.to_string() |> format_status()
 
   defp format_status(_status), do: ""
-
-  # Size classes
-  defp size_class(:xs), do: "badge-xs"
-  defp size_class(:sm), do: "badge-sm"
-  defp size_class(:md), do: "badge-md"
-  defp size_class(:lg), do: "badge-lg"
 end
