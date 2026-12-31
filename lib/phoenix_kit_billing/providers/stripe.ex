@@ -31,7 +31,7 @@ defmodule PhoenixKitBilling.Providers.Stripe do
     method (SEPA Debit, ACH, Bacs) settled or failed after the session completed
     unpaid
   - `checkout.session.expired` - Session expired (the invoice's recorded session is
-    marked closed)
+    marked closed, and a wait for an answer about it ends)
   - `payment_intent.succeeded` - Payment succeeded (for saved cards)
   - `payment_intent.payment_failed` - Payment failed
   - `charge.refunded` - Refund processed

@@ -124,6 +124,35 @@ defmodule PhoenixKitBilling.CheckoutClosing do
     })
   end
 
+  @doc """
+  `metadata` with the record of `session_id` marked expired on the provider's word,
+  where that answers a question: the session was open, or closed because nobody could
+  say what became of it. `:unchanged` otherwise - not on record, or settled already, as
+  for an event delivered again or one about a session replaced long ago.
+  """
+  @spec expire_record(map() | nil, String.t()) :: {:ok, map()} | :unchanged
+  def expire_record(metadata, session_id) do
+    case Enum.find(records(metadata), &(&1["provider_session_id"] == session_id)) do
+      %{"closed_reason" => "unanswered"} ->
+        {:ok, update_record(metadata, session_id, &Map.put(&1, "closed_reason", "expired"))}
+
+      %{} = record ->
+        if is_binary(record["closed_at"]),
+          do: :unchanged,
+          else: {:ok, update_record(metadata, session_id, &closed(&1, "expired"))}
+
+      nil ->
+        :unchanged
+    end
+  end
+
+  @doc "Whether no recorded session can still turn out to have taken money."
+  @spec nothing_awaited?(map() | nil) :: boolean()
+  def nothing_awaited?(metadata) do
+    unclosed(metadata) == [] and
+      not Enum.any?(records(metadata), &(&1["closed_reason"] in @unsettled))
+  end
+
   # When the session stops taking money, or nil when the record does not say.
   defp ends_at(record) do
     parse(record["expires_at"]) ||

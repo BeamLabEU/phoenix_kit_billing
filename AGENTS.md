@@ -328,7 +328,14 @@ payment (`confirm_no_payment_taken/1`), a session still payable is closed at the
 provider first: while it does not answer for one, the confirmation is refused
 (`{:error, {:checkout_still_open, until}}`, at most until the page expires), and one that
 turns out paid flags the invoice again. The records are then closed here, past-expiry
-ones without asking, so that nothing waits for them again.
+ones without asking, so that nothing waits for them again. The provider's own
+`checkout.expired` (Stripe's `checkout.session.expired`; an expired session takes no
+more money) ends a `:checkout_unanswered` wait too (`checkout_session_expired/2`), once
+no session on record is open or unaccounted for - one at a provider that cannot close
+sessions stays open and keeps the wait. It is noted in
+`metadata["payment_uncertain_lifted"]` and the activity `billing.checkout_flag_lifted`,
+and what follows "no payment was taken" follows. A flag of another reason stays, and so
+does one when the event is about a session settled before (delivered again, or replaced).
 The invoice is read again under its row lock before anything is flagged: a payment
 the webhook booked, held or failed meanwhile leaves no flag. After a recorded payment
 or a hold the sessions are closed outside any transaction, each waiting 5 s at most
@@ -440,7 +447,8 @@ A currency with more than two decimal places is refused for provider refunds and
 new invoices (`:currency_too_precise`): the ledger columns are `numeric(15,2)`.
 `metadata["void"]`, `["pay_link_generation"]`, `["voided_by_refund"]`,
 `["refund_failures"]`, `["unbooked_payments"]`, `["payment_uncertain"]`,
-`["charge_keys_spent"]`, `["refund_pending"]` and `["refunds_dismissed"]` are billing's
+`["payment_uncertain_lifted"]`, `["charge_keys_spent"]`, `["refund_pending"]` and
+`["refunds_dismissed"]` are billing's
 own: `Invoice.changeset/2` keeps them.
 
 **Payments not booked, and charges that may have gone through.** A provider
