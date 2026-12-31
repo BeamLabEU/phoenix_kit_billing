@@ -369,6 +369,8 @@ def handle_info({:order_created, order}, socket) do
 end
 ```
 
+`Events.subscribe_subscriptions/0` (or `subscribe_user_subscriptions/1`) follows subscriptions: `:subscription_created`, `:subscription_renewed`, `:subscription_status_changed` (with the old and the new status), `:subscription_type_changed` and `:subscription_cancelled`, whether a person, the daily renewal run or a dunning retry made the change. The `Events` moduledoc says what each one means. A change made inside your own transaction is not announced as renewed or as a change of status; call `Events.broadcast_subscription_change/2` after the commit.
+
 ### Durable Events
 
 PubSub is a notification, not a delivery: a listener that is restarting never

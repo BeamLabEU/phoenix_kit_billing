@@ -683,6 +683,15 @@ per-user form with a `:user:<user_uuid>` suffix (nothing is sent there for a rec
 without a user). One invoice's events, and its transactions', also go to
 `phoenix_kit:billing:invoices:invoice:<uuid>` (`Events.subscribe_invoice/1`).
 
+A subscription's change of period or status goes out through
+`Events.broadcast_subscription_change/2`, which compares the row before and after the
+write: `:subscription_renewed` when the period ends later, `:subscription_status_changed`
+when the status is another (a cancellation now sends it beside `:subscription_cancelled`).
+It sends nothing inside a transaction and never raises. `SubscriptionCharge` notes what
+its transaction wrote and announces it once that one is committed; code that writes a
+subscription's status or period anywhere else calls it after the commit. A sign-up is
+`:subscription_created` alone, unless its payment was confirmed late (`Events` moduledoc).
+
 Trashing announces `{:order_trashed, order}` / `{:order_restored, order}` and
 `{:invoice_trashed, invoice}` / `{:invoice_restored, invoice}` on the order and
 invoice topics - and nothing else with them: not `:order_updated`, `:order_cancelled`

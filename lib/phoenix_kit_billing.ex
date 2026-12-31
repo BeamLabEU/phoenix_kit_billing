@@ -8302,7 +8302,7 @@ defmodule PhoenixKitBilling do
     result =
       if Keyword.get(opts, :if_unchanged, false),
         do: write_if_unchanged(subscription, cancel),
-        else: subscription |> cancel.() |> repo().update()
+        else: write_as_given(subscription, cancel)
 
     case result do
       {:ok, cancelled_subscription} ->
@@ -8313,6 +8313,22 @@ defmodule PhoenixKitBilling do
         error
     end
   end
+
+  # The struct may be stale, so what the status was is read from the row.
+  defp write_as_given(%Subscription{} = shown, build) do
+    stored = repo().get(Subscription, shown.uuid)
+
+    with {:ok, updated} <- shown |> build.() |> repo().update(),
+         do: announce_change({:ok, {stored, updated}})
+  end
+
+  # After the commit. `Events` sends nothing while the caller's transaction is open.
+  defp announce_change({:ok, {stored, updated}}) do
+    Events.broadcast_subscription_change(stored, updated)
+    {:ok, updated}
+  end
+
+  defp announce_change(refused), do: refused
 
   @doc """
   Moves the end of the current period `days` later, as the given struct shows it.
@@ -8457,17 +8473,25 @@ defmodule PhoenixKitBilling do
           {:error, :not_found}
 
         allowed?.(stored) ->
-          case Subscription.__schema__(:associations)
-               |> Enum.reduce(stored, &carry_association(&1, &2, subscription))
-               |> build.() do
-            %Ecto.Changeset{} = changeset -> repo().update(changeset)
-            {:error, _reason} = refusal -> refusal
-          end
+          write_transition(stored, subscription, build)
 
         true ->
           {:error, refusal}
       end
     end)
+    |> announce_change()
+  end
+
+  # `build` returns a changeset, or an error that is returned as it is.
+  defp write_transition(%Subscription{} = stored, %Subscription{} = shown, build) do
+    change =
+      Subscription.__schema__(:associations)
+      |> Enum.reduce(stored, &carry_association(&1, &2, shown))
+      |> build.()
+
+    with %Ecto.Changeset{} <- change,
+         {:ok, updated} <- repo().update(change),
+         do: {:ok, {stored, updated}}
   end
 
   # Fields the generic `update_subscription/2` is allowed to touch.

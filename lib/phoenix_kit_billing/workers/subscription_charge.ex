@@ -170,6 +170,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     SubscriptionType
   }
 
+  alias PhoenixKitBilling.Events
   alias PhoenixKitBilling.Workers.SubscriptionDunningWorker
 
   require Logger
@@ -221,16 +222,23 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   # running it (a bad key, a rate limit).
   @settling [:card_declined, :payment_method_expired, :requires_action]
 
+  # The subscription before and after what the current transaction wrote, kept until it
+  # is committed: only then is the change announced (`Events`).
+  @changed {__MODULE__, :changed}
+
   @typedoc """
   `:description` is sent to the provider and put on the ledger row. `:due?` is asked
   on the locked subscription, before each transaction: `false` leaves everything
   alone. `:declined` runs under the lock when the invoice could not be made or the
-  card was refused, and its return value is returned.
+  card was refused, and its return value is returned. `:signup` is `true` for the first
+  payment of a subscription: `:subscription_created` announces that one, not
+  `:subscription_renewed`.
   """
   @type opts :: [
           description: String.t(),
           due?: (Subscription.t() -> boolean()),
-          declined: (Subscription.t(), term() -> term())
+          declined: (Subscription.t(), term() -> term()),
+          signup: boolean()
         ]
 
   @doc """
@@ -986,7 +994,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       run(subscription,
         description: "Subscription first payment",
         due?: &first_charge_due?(&1, period_end),
-        declined: fn _locked, reason -> {:declined, reason} end
+        declined: fn _locked, reason -> {:declined, reason} end,
+        signup: true
       )
 
     case result do
@@ -1009,36 +1018,32 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         end
 
       {:error, {:charged_not_recorded, _reason}} = error ->
-        case mark_past_due_after_charge(subscription) do
-          # The provider's webhook booked it meanwhile: paid after all.
-          {:ok, %Subscription{status: "active"} = paid} -> {:ok, paid}
-          _past_due -> error
-        end
+        subscription |> mark_past_due_after_charge(signup: true) |> unless_paid(error)
 
       # The charge could not be noted: the money may be gone, and the caller must not
       # offer to try again (the form leaves on this shape).
       {:ok, waiting} when waiting in [:payment_uncertain, :payment_under_review] ->
-        {:ok, _past_due} = mark_past_due(subscription)
-        {:error, {:payment_uncertain, waiting}}
+        subscription
+        |> mark_past_due(signup: true)
+        |> unless_paid({:error, {:payment_uncertain, waiting}})
 
       # The open checkout could not be closed: nothing was asked of the card.
       {:ok, :checkout_open} ->
         retry_first_charge(subscription, :checkout_open)
 
-      # Stripe gave no clear answer: past due already, the retry queued.
+      # Stripe gave no clear answer: past due already, the retry queued. No attempt is
+      # counted: nothing has failed yet.
       {:ok, :charge_unanswered} ->
-        unanswered_first_charge(subscription)
+        subscription
+        |> mark_past_due(count_attempt: false, signup: true)
+        |> unless_paid({:error, {:first_charge_retrying, :charge_unanswered}})
     end
   end
 
-  # Its webhook may have booked the payment by now. No attempt is counted: nothing
-  # has failed yet.
-  defp unanswered_first_charge(%Subscription{} = subscription) do
-    case mark_past_due(subscription, count_attempt: false) do
-      {:ok, %Subscription{status: "active"} = paid} -> {:ok, paid}
-      _past_due -> {:error, {:first_charge_retrying, :charge_unanswered}}
-    end
-  end
+  # What marking a sign-up past due gave: still active, the provider's webhook has booked
+  # the payment meanwhile, and it went through after all.
+  defp unless_paid({:ok, %Subscription{status: "active"} = paid}, _error), do: {:ok, paid}
+  defp unless_paid(_past_due, error), do: error
 
   # Not a refusal (a timeout, a provider outage, a configuration problem): the card may
   # well be good, so the subscription is not ended. It goes past due with the invoice
@@ -1047,7 +1052,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   # A provider's webhook may book the charge before this: `mark_past_due/2` then starts
   # the next period, and the signup succeeded.
   defp retry_first_charge(%Subscription{} = subscription, reason) do
-    case mark_past_due(subscription) do
+    case mark_past_due(subscription, signup: true) do
       {:ok, %Subscription{status: "active"} = paid} -> {:ok, paid}
       {:ok, past_due} -> await_first_payment(past_due, reason)
     end
@@ -1195,7 +1200,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         do: ~w(active trialing past_due paused),
         else: ~w(active trialing past_due)
 
-    case under_lock(subscription, &write_past_due(&1, subscription, from, opts)) do
+    case under_lock(subscription, &write_past_due(&1, subscription, from, opts), opts) do
       :skipped -> {:error, :not_found}
       result -> result
     end
@@ -1204,10 +1209,10 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   @doc false
   # After money was taken and not recorded: past due, so nothing charges the period
   # again. Never raises, as a failed job is retried and charges again.
-  @spec mark_past_due_after_charge(Subscription.t()) ::
+  @spec mark_past_due_after_charge(Subscription.t(), keyword()) ::
           {:ok, Subscription.t() | :charged_not_recorded}
-  def mark_past_due_after_charge(%Subscription{} = subscription) do
-    case mark_past_due(subscription, also_paused: true) do
+  def mark_past_due_after_charge(%Subscription{} = subscription, opts \\ []) do
+    case mark_past_due(subscription, [also_paused: true] ++ opts) do
       {:ok, _stored} = marked -> marked
       {:error, reason} -> not_marked(subscription, reason)
     end
@@ -1245,6 +1250,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         |> Subscription.past_due_changeset(DateTime.add(UtilsDate.utc_now(), grace_days(), :day))
         |> counting(Keyword.get(opts, :count_attempt, true))
         |> RepoHelper.repo().update()
+        |> note_change(stored)
     end
   end
 
@@ -1283,8 +1289,10 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     end)
   end
 
-  defp under_lock(%Subscription{} = subscription, fun) do
+  defp under_lock(%Subscription{} = subscription, fun, opts \\ []) do
     repo = RepoHelper.repo()
+    # What a transaction that was rolled back left.
+    unless repo.in_transaction?(), do: Process.delete(@changed)
 
     {:ok, result} =
       repo.transaction(fn ->
@@ -1294,8 +1302,33 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         end
       end)
 
+    announce_change(opts)
     result
   end
+
+  defp note_change({:ok, %Subscription{} = now} = written, %Subscription{} = before) do
+    Process.put(@changed, {before, now})
+    written
+  end
+
+  defp note_change(refused, _before), do: refused
+
+  # After a commit. Inside another transaction nothing is final yet: when that one is
+  # the charge's (`:declined` marks the subscription there), `settle/5` announces the
+  # change; when it is the caller's, nobody does.
+  defp announce_change(opts) do
+    with false <- RepoHelper.repo().in_transaction?(),
+         {before, now} <- Process.delete(@changed) do
+      before |> before_signup(now, opts[:signup]) |> Events.broadcast_subscription_change(now)
+    end
+  end
+
+  # `:subscription_created` announces the first period, so only a change of status is
+  # left to tell: one already announced as past due is active after all.
+  defp before_signup(before, %Subscription{status: "active"} = now, true),
+    do: %{before | current_period_end: now.current_period_end}
+
+  defp before_signup(before, _now, _signup), do: before
 
   defp lock_subscription(%Subscription{uuid: uuid}, repo) do
     from(s in Subscription,
@@ -1413,6 +1446,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         )
       end)
 
+    if match?({:ok, _committed}, result), do: announce_change(opts)
     conclude(result, Process.delete(@charged), invoice, mark)
   end
 
@@ -1886,6 +1920,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     subscription
     |> Subscription.activate_changeset(DateTime.new!(next, ~T[00:00:00], "Etc/UTC"))
     |> repo.update()
+    |> note_change(subscription)
   end
 
   @doc false
