@@ -8,6 +8,8 @@ defmodule PhoenixKitBilling.Web.Components.InvoiceStatusBadge do
 
   use Phoenix.Component
 
+  import PhoenixKitWeb.Components.Core.Badge
+
   alias PhoenixKitBilling.Web.Components.PrintDocument
 
   @doc """
@@ -37,9 +39,14 @@ defmodule PhoenixKitBilling.Web.Components.InvoiceStatusBadge do
 
   def invoice_status_badge(assigns) do
     ~H"""
-    <span class={["badge", status_class(@status), size_class(@size), @class]}>
-      {format_status(@status)}
-    </span>
+    <.status_badge
+      status={to_string(@status)}
+      label={format_status(@status)}
+      color={status_class(@status)}
+      size={@size}
+      wrap={false}
+      class={@class}
+    />
     """
   end
 
@@ -61,10 +68,4 @@ defmodule PhoenixKitBilling.Web.Components.InvoiceStatusBadge do
   # The "invoice status" labels the printed documents use: "Void" and "Sent"
   # are statuses there, where the plain msgids are a button and a filter.
   defp format_status(status), do: PrintDocument.status_label(status)
-
-  # Size classes
-  defp size_class(:xs), do: "badge-xs"
-  defp size_class(:sm), do: "badge-sm"
-  defp size_class(:md), do: "badge-md"
-  defp size_class(:lg), do: "badge-lg"
 end

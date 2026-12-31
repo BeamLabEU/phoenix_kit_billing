@@ -412,11 +412,13 @@ defmodule PhoenixKitBilling.Migrations do
 
   use Ecto.Migration
 
-  alias PhoenixKit.Migrations.Postgres.Helpers
+  alias PhoenixKit.Migrations.ModuleChain
 
   @current_version 8
   @marker_prefix "pkb_schema:"
   @version_table "phoenix_kit_payment_provider_configs"
+  # A namespaced marker; a table without one (or with a foreign comment) reads 0.
+  @marker [marker_prefix: @marker_prefix]
 
   @spec current_version() :: pos_integer()
   def current_version, do: @current_version
@@ -430,36 +432,19 @@ defmodule PhoenixKitBilling.Migrations do
   migration (the protocol shape core's update task calls — `opts` with
   `:prefix`): the `pkb_schema:<N>` marker when present; a marker-less or
   foreign-comment table reads as `0` (core-baseline shape — V1 is purely
-  adoptive, there is no pre-chain content to defend).
+  adoptive, there is no pre-chain content to defend). Read through core's
+  `PhoenixKit.Migrations.ModuleChain`: a catalog that cannot be read raises,
+  never answers `0`.
   """
-  def migrated_version_runtime(opts \\ []) do
-    prefix = validated_prefix(opts)
-
-    case PhoenixKit.RepoHelper.repo().query(marker_query(), [prefix]) do
-      {:ok, %{rows: rows}} -> marker_to_version(rows)
-      _ -> 0
-    end
-  rescue
-    # An invalid prefix must surface as the validation error, not be
-    # swallowed into 0 ("not installed") — that misleads the operator AND
-    # lets the unvalidated string reach interpolated SQL in callers'
-    # fallback paths.
-    e in ArgumentError ->
-      reraise e, __STACKTRACE__
-
-    _ ->
-      0
-  end
+  def migrated_version_runtime(opts \\ []),
+    do: ModuleChain.migrated_version_runtime(@version_table, opts, @marker)
 
   @doc """
   The chain version read from INSIDE a migration (the migration's repo), the
   same marker `migrated_version_runtime/1` reads.
   """
-  def migrated_version(opts \\ []) do
-    prefix = validated_prefix(opts)
-    %{rows: rows} = repo().query!(marker_query(), [prefix])
-    marker_to_version(rows)
-  end
+  def migrated_version(opts \\ []),
+    do: ModuleChain.migrated_version(@version_table, opts, @marker)
 
   @doc """
   Applies every chain version up to `target` (`:version` in `opts`, default
@@ -472,7 +457,7 @@ defmodule PhoenixKitBilling.Migrations do
   it.
   """
   def up(opts \\ []) do
-    prefix = validated_prefix(opts)
+    prefix = ModuleChain.prefix!(opts)
     target = target_version(opts, @current_version)
 
     # Built before the guard, so a target this code has no step for is
@@ -492,7 +477,7 @@ defmodule PhoenixKitBilling.Migrations do
 
   @doc "Rolls back to `target` (`:version` in `opts`). Never drops a core-created table — see the moduledoc."
   def down(opts \\ []) do
-    prefix = validated_prefix(opts)
+    prefix = ModuleChain.prefix!(opts)
     target = target_version(opts, 0)
 
     prefix
@@ -523,7 +508,7 @@ defmodule PhoenixKitBilling.Migrations do
 
   def up_statements(prefix, target) when is_integer(target) and target >= 0 do
     validate_target!(target)
-    prefix = validated_prefix(prefix: prefix)
+    prefix = ModuleChain.prefix!(prefix: prefix)
     p = "#{prefix}."
 
     if target == 0 do
@@ -1480,7 +1465,7 @@ defmodule PhoenixKitBilling.Migrations do
 
   def down_statements(prefix, target) when is_integer(target) and target >= 0 do
     validate_target!(target)
-    prefix = validated_prefix(prefix: prefix)
+    prefix = ModuleChain.prefix!(prefix: prefix)
     p = "#{prefix}."
 
     # Refuses rather than deletes: see the moduledoc's V5 section.
@@ -1563,29 +1548,6 @@ defmodule PhoenixKitBilling.Migrations do
     drop_v8 ++ drop_v7 ++ drop_v5 ++ drop_v3 ++ drop_v2 ++ [marker]
   end
 
-  # classoid anchors the description join to pg_class (the projects/
-  # legal chains' convention).
-  defp marker_query do
-    """
-    SELECT d.description
-    FROM pg_class c
-    JOIN pg_namespace n ON n.oid = c.relnamespace
-    LEFT JOIN pg_description d
-      ON d.objoid = c.oid AND d.objsubid = 0 AND d.classoid = 'pg_class'::regclass
-    WHERE n.nspname = $1 AND c.relname = '#{@version_table}' AND c.relkind = 'r'
-    """
-  end
-
-  defp marker_to_version([[@marker_prefix <> n]]), do: parse_version(n)
-  defp marker_to_version(_rows), do: 0
-
-  defp parse_version(n) do
-    case Integer.parse(n) do
-      {v, ""} when v >= 0 -> v
-      _ -> 0
-    end
-  end
-
   # The marker is what every later run reads to decide whether it has
   # anything to do, and nothing downstream sanity-checks the number: a
   # marker of `pkb_schema:999` makes core's `classify/2` answer
@@ -1605,7 +1567,7 @@ defmodule PhoenixKitBilling.Migrations do
   defp validate_target!(_target), do: :ok
 
   # `:version` is read from a keyword list AND from a map, because
-  # `validated_prefix/1` accepts both — and a shape it accepts must not
+  # `ModuleChain.prefix!/1` accepts both — and a shape it accepts must not
   # silently lose the version. Core codegens a keyword list, so the map
   # path is not exercised in production; that is exactly why it was able
   # to sit here defaulting to `@current_version` while `up/1`'s own @doc
@@ -1617,25 +1579,4 @@ defmodule PhoenixKitBilling.Migrations do
 
   defp target_version(%{} = opts, default), do: Map.get(opts, :version, default)
   defp target_version(_opts, default), do: default
-
-  defp validated_prefix(opts) do
-    prefix =
-      case opts do
-        opts when is_list(opts) -> Keyword.get(opts, :prefix) || "public"
-        %{prefix: prefix} when is_binary(prefix) -> prefix
-        _ -> "public"
-      end
-
-    # The prefix rules are CORE's, borrowed rather than restated. This
-    # chain embeds the prefix directly into index NAMES (V2's default-
-    # currency index, V4's `pn`-mangled indexes), and Postgres silently
-    # TRUNCATES an identifier past 63 bytes instead of rejecting it — so a
-    # prefix core would refuse produces index names that differ from
-    # core's while every command still exits 0, breaking the one contract
-    # adoption rests on: core's exact object names.
-    # Core's validator ships with every core this package admits (>= 3.15.0).
-    Helpers.validate_prefix!(prefix)
-
-    prefix
-  end
 end

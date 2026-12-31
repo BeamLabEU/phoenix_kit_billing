@@ -16,6 +16,8 @@ defmodule PhoenixKitBilling.Web.Subscriptions do
   import PhoenixKitWeb.Components.Core.TableDefault
   import PhoenixKitWeb.Components.Core.TableRowMenu
   import PhoenixKitWeb.Components.Core.TimeDisplay
+  import PhoenixKitWeb.Components.Core.Badge
+  import PhoenixKitWeb.Components.Core.NavTabs
   import PhoenixKitBilling.Web.Components.CurrencyDisplay
   import PhoenixKitBilling.Web.Components.SubscriptionHelpers
 
@@ -115,6 +117,10 @@ defmodule PhoenixKitBilling.Web.Subscriptions do
   end
 
   @impl true
+  # The status tabs (`<.nav_tabs>`) send the status as `tab`.
+  def handle_event("filter_status", %{"tab" => status}, socket),
+    do: handle_event("filter_status", %{"status" => status}, socket)
+
   def handle_event("filter_status", %{"status" => status}, socket) do
     {:noreply,
      push_patch(socket,

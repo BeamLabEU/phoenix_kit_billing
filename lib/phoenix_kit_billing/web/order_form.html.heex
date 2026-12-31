@@ -36,22 +36,23 @@
               <label class="label">
                 <span class="fieldset-legend">{gettext("Select Customer")}</span>
               </label>
-              <select
-                name="user_uuid"
-                class="select"
-                phx-change="select_user"
-                required={is_nil(@order)}
-              >
-                <option value="">{gettext("Select a customer...")}</option>
-                <%= for user <- @users do %>
-                  <option
-                    value={user.uuid}
-                    selected={to_string(@selected_user_uuid) == to_string(user.uuid)}
-                  >
-                    {user.email}
-                  </option>
-                <% end %>
-              </select>
+              <label class="select">
+                <select
+                  name="user_uuid"
+                  phx-change="select_user"
+                  required={is_nil(@order)}
+                >
+                  <option value="">{gettext("Select a customer...")}</option>
+                  <%= for user <- @users do %>
+                    <option
+                      value={user.uuid}
+                      selected={to_string(@selected_user_uuid) == to_string(user.uuid)}
+                    >
+                      {user.email}
+                    </option>
+                  <% end %>
+                </select>
+              </label>
             </div>
 
             <%= if @selected_user_uuid do %>
@@ -63,35 +64,36 @@
                       <span :if={is_nil(@order)} class="text-error">*</span>
                     </span>
                   </label>
-                  <select
-                    name="order[billing_profile_uuid]"
-                    class="select"
-                    phx-change="select_billing_profile"
-                    required={is_nil(@order)}
-                  >
-                    <option
-                      :if={unlisted_profile?(@billing_profiles, @selected_billing_profile_uuid)}
-                      value=""
-                      selected
+                  <label class="select">
+                    <select
+                      name="order[billing_profile_uuid]"
+                      phx-change="select_billing_profile"
+                      required={is_nil(@order)}
                     >
-                      {gettext("Select a billing profile...")}
-                    </option>
-                    <%= for profile <- @billing_profiles do %>
                       <option
-                        value={profile.uuid}
-                        selected={
-                          to_string(@selected_billing_profile_uuid) == to_string(profile.uuid)
-                        }
+                        :if={unlisted_profile?(@billing_profiles, @selected_billing_profile_uuid)}
+                        value=""
+                        selected
                       >
-                        <%= if profile.type == "company" do %>
-                          {profile.company_name}
-                        <% else %>
-                          {profile.first_name} {profile.last_name}
-                        <% end %>
-                        {if profile.is_default, do: gettext("(Default)")}
+                        {gettext("Select a billing profile...")}
                       </option>
-                    <% end %>
-                  </select>
+                      <%= for profile <- @billing_profiles do %>
+                        <option
+                          value={profile.uuid}
+                          selected={
+                            to_string(@selected_billing_profile_uuid) == to_string(profile.uuid)
+                          }
+                        >
+                          <%= if profile.type == "company" do %>
+                            {profile.company_name}
+                          <% else %>
+                            {profile.first_name} {profile.last_name}
+                          <% end %>
+                          {if profile.is_default, do: gettext("(Default)")}
+                        </option>
+                      <% end %>
+                    </select>
+                  </label>
                 </div>
               <% else %>
                 <%!-- Warning: No billing profiles - block order creation --%>

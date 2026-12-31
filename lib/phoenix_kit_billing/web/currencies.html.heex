@@ -44,15 +44,12 @@
           </div>
         <% else %>
           <%= if Enum.empty?(@currencies) do %>
-            <div class="text-center py-12">
-              <.icon
-                name="hero-currency-dollar"
-                class="w-16 h-16 mx-auto mb-4 text-base-content/30"
-              />
-              <h3 class="text-xl font-semibold mb-2">{gettext("No currencies configured")}</h3>
-              <p class="text-base-content/60 mb-4">
-                {gettext("Add currencies manually or import from the ISO 4217 library")}
-              </p>
+            <.empty_state
+              icon="hero-currency-dollar"
+              title={gettext("No currencies configured")}
+              description={gettext("Add currencies manually or import from the ISO 4217 library")}
+              class="py-12"
+            >
               <div class="flex justify-center gap-2">
                 <button phx-click="show_add_form" class="btn btn-primary btn-sm">
                   <.icon name="hero-plus" class="w-4 h-4" /> {gettext("Add Currency")}
@@ -61,7 +58,7 @@
                   <.icon name="hero-arrow-down-tray" class="w-4 h-4" /> {gettext("Import")}
                 </button>
               </div>
-            </div>
+            </.empty_state>
           <% else %>
             <.table_default
               id="currencies-table"
@@ -287,240 +284,232 @@
   </div>
 
   <%!-- Currency Form Modal --%>
-  <%= if @show_form do %>
-    <div class="modal modal-open">
-      <div class="modal-box">
-        <h3 class="font-bold text-lg mb-4">
-          {if @editing_currency, do: gettext("Edit Currency"), else: gettext("Add Currency")}
-        </h3>
-        <.form for={@form} id="currency-form" phx-change="validate" phx-submit="save">
-          <div class="space-y-4">
-            <%!-- Code --%>
-            <div class="fieldset">
-              <label class="label"><span class="fieldset-legend">{gettext("Currency Code")}</span></label>
-              <input
-                type="text"
-                name="currency[code]"
-                value={@form[:code].value}
-                maxlength="3"
-                placeholder="USD"
-                disabled={@editing_currency != nil}
-                class={"input w-full uppercase #{if @form[:code].errors != [], do: "input-error"}"}
-              />
-              <%= if @form[:code].errors != [] do %>
-                <label class="label">
-                  <span class="fieldset-label text-error">
-                    {error_to_string(@form[:code].errors)}
-                  </span>
-                </label>
-              <% end %>
-              <%= if @editing_currency do %>
-                <input type="hidden" name="currency[code]" value={@editing_currency.code} />
-              <% end %>
-            </div>
+  <.modal show={@show_form} on_close="close_form">
+    <:title>{if @editing_currency, do: gettext("Edit Currency"), else: gettext("Add Currency")}</:title>
 
-            <%!-- Name --%>
-            <div class="fieldset">
-              <label class="label"><span class="fieldset-legend">{gettext("Name")}</span></label>
-              <input
-                type="text"
-                name="currency[name]"
-                value={@form[:name].value}
-                placeholder={gettext("US Dollar")}
-                class={"input w-full #{if @form[:name].errors != [], do: "input-error"}"}
-              />
-              <%= if @form[:name].errors != [] do %>
-                <label class="label">
-                  <span class="fieldset-label text-error">
-                    {error_to_string(@form[:name].errors)}
-                  </span>
-                </label>
-              <% end %>
-            </div>
-
-            <%!-- Symbol --%>
-            <div class="fieldset">
-              <label class="label"><span class="fieldset-legend">{gettext("Symbol")}</span></label>
-              <input
-                type="text"
-                name="currency[symbol]"
-                value={@form[:symbol].value}
-                placeholder="$"
-                maxlength="5"
-                class={"input w-full #{if @form[:symbol].errors != [], do: "input-error"}"}
-              />
-              <%= if @form[:symbol].errors != [] do %>
-                <label class="label">
-                  <span class="fieldset-label text-error">
-                    {error_to_string(@form[:symbol].errors)}
-                  </span>
-                </label>
-              <% end %>
-            </div>
-
-            <div class="grid grid-cols-2 gap-4">
-              <%!-- Decimal Places --%>
-              <div class="fieldset">
-                <label class="label"><span class="fieldset-legend">{gettext("Decimal Places")}</span></label>
-                <input
-                  type="number"
-                  name="currency[decimal_places]"
-                  value={@form[:decimal_places].value}
-                  min="0"
-                  max="4"
-                  class="input w-full"
-                />
-              </div>
-
-              <%!-- Exchange Rate --%>
-              <div class="fieldset">
-                <label class="label"><span class="fieldset-legend">{gettext("Exchange Rate")}</span></label>
-                <.decimal_input
-                  id="currency-exchange-rate"
-                  name="currency[exchange_rate]"
-                  value={@form[:exchange_rate].value}
-                  placeholder="1.0"
-                  class="w-full"
-                />
-              </div>
-            </div>
-
-            <%!-- Rounding rule (§5): applied to CONVERTED display prices and
-                 cart snapshots only; the base currency is never rounded. --%>
-            <div class="fieldset">
-              <label class="label">
-                <span class="fieldset-legend">{gettext("Rounding rule")}</span>
-              </label>
-              <select id="currency-rounding-rule" name="currency[rounding_rule]" class="select w-full">
-                <%= for {value, label} <- rounding_rule_options() do %>
-                  <option
-                    value={value}
-                    selected={to_string(@form[:rounding_rule].value || "exact") == value}
-                  >
-                    {label}
-                  </option>
-                <% end %>
-              </select>
-              <%= if @form[:rounding_rule].errors != [] do %>
-                <label class="label">
-                  <span class="fieldset-label text-error">
-                    {error_to_string(@form[:rounding_rule].errors)}
-                  </span>
-                </label>
-              <% end %>
-              <p class="text-xs text-base-content/60 mt-1">
-                {gettext(
-                  "Applies to prices converted into this currency and to cart snapshots — never to the base currency."
-                )}
-              </p>
-            </div>
-
-            <%!-- Sort Order --%>
-            <div class="fieldset">
-              <label class="label"><span class="fieldset-legend">{gettext("Sort Order")}</span></label>
-              <input
-                type="number"
-                name="currency[sort_order]"
-                value={@form[:sort_order].value}
-                min="0"
-                class="input w-full"
-              />
-            </div>
-
-            <%!-- Enabled --%>
-            <div class="fieldset">
-              <.checkbox field={@form[:enabled]} label={gettext("Enabled")} />
-            </div>
-          </div>
-
-          <div class="modal-action">
-            <button type="button" phx-click="close_form" class="btn">{gettext("Cancel")}</button>
-            <button type="submit" class="btn btn-primary">
-              {if @editing_currency, do: gettext("Update"), else: gettext("Create")}
-            </button>
-          </div>
-        </.form>
-      </div>
-      <div class="modal-backdrop" phx-click="close_form"></div>
-    </div>
-  <% end %>
-
-  <%!-- Import Modal --%>
-  <%= if @show_import do %>
-    <div class="modal modal-open">
-      <div class="modal-box max-w-3xl">
-        <h3 class="font-bold text-lg mb-4">{gettext("Import Currencies")}</h3>
-
-        <%= if Enum.empty?(@available_currencies) do %>
-          <div class="text-center py-8">
-            <.icon name="hero-check-circle" class="w-12 h-12 mx-auto mb-3 text-success" />
-            <p class="text-base-content/60">{gettext("All available currencies have already been added")}</p>
-          </div>
-        <% else %>
-          <div class="flex items-center justify-between mb-4">
-            <span class="text-sm text-base-content/60">
-              {gettext("%{selected} of %{total} selected", selected: MapSet.size(@selected_imports), total: length(@available_currencies))}
-            </span>
-            <div class="flex gap-2">
-              <button phx-click="select_all_imports" class="btn btn-ghost btn-xs">
-                {gettext("Select All")}
-              </button>
-              <button phx-click="deselect_all_imports" class="btn btn-ghost btn-xs">
-                {gettext("Deselect All")}
-              </button>
-            </div>
-          </div>
-
-          <div class="overflow-y-auto max-h-96 border border-base-300 rounded-lg">
-            <table class="table table-sm">
-              <thead class="sticky top-0 bg-base-200">
-                <tr>
-                  <th class="w-10"></th>
-                  <th>{gettext("Code")}</th>
-                  <th>{gettext("Name")}</th>
-                  <th>{gettext("Symbol")}</th>
-                  <th>{gettext("Decimals")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <%= for cur <- @available_currencies do %>
-                  <tr
-                    phx-click="toggle_import_selection"
-                    phx-value-code={cur.code}
-                    class={"hover cursor-pointer #{if MapSet.member?(@selected_imports, cur.code), do: "bg-primary/10"}"}
-                  >
-                    <td>
-                      <input
-                        type="checkbox"
-                        class="checkbox checkbox-primary checkbox-sm"
-                        checked={MapSet.member?(@selected_imports, cur.code)}
-                        tabindex="-1"
-                      />
-                    </td>
-                    <td class="font-mono font-bold">{cur.code}</td>
-                    <td>{cur.name}</td>
-                    <td class="text-lg">{cur.symbol_native}</td>
-                    <td>{cur.decimal_digits}</td>
-                  </tr>
-                <% end %>
-              </tbody>
-            </table>
-          </div>
-        <% end %>
-
-        <div class="modal-action">
-          <button type="button" phx-click="close_import" class="btn">{gettext("Cancel")}</button>
-          <%= unless Enum.empty?(@available_currencies) do %>
-            <button
-              phx-click="import_selected"
-              disabled={MapSet.size(@selected_imports) == 0}
-              class="btn btn-primary"
-            >
-              {gettext("Import %{count} Currencies", count: MapSet.size(@selected_imports))}
-            </button>
+    <.form for={@form} id="currency-form" phx-change="validate" phx-submit="save">
+      <div class="space-y-4">
+        <%!-- Code --%>
+        <div class="fieldset">
+          <label class="label"><span class="fieldset-legend">{gettext("Currency Code")}</span></label>
+          <input
+            type="text"
+            name="currency[code]"
+            value={@form[:code].value}
+            maxlength="3"
+            placeholder="USD"
+            disabled={@editing_currency != nil}
+            class={"input w-full uppercase #{if @form[:code].errors != [], do: "input-error"}"}
+          />
+          <%= if @form[:code].errors != [] do %>
+            <label class="label">
+              <span class="fieldset-label text-error">
+                {error_to_string(@form[:code].errors)}
+              </span>
+            </label>
+          <% end %>
+          <%= if @editing_currency do %>
+            <input type="hidden" name="currency[code]" value={@editing_currency.code} />
           <% end %>
         </div>
+
+        <%!-- Name --%>
+        <div class="fieldset">
+          <label class="label"><span class="fieldset-legend">{gettext("Name")}</span></label>
+          <input
+            type="text"
+            name="currency[name]"
+            value={@form[:name].value}
+            placeholder={gettext("US Dollar")}
+            class={"input w-full #{if @form[:name].errors != [], do: "input-error"}"}
+          />
+          <%= if @form[:name].errors != [] do %>
+            <label class="label">
+              <span class="fieldset-label text-error">
+                {error_to_string(@form[:name].errors)}
+              </span>
+            </label>
+          <% end %>
+        </div>
+
+        <%!-- Symbol --%>
+        <div class="fieldset">
+          <label class="label"><span class="fieldset-legend">{gettext("Symbol")}</span></label>
+          <input
+            type="text"
+            name="currency[symbol]"
+            value={@form[:symbol].value}
+            placeholder="$"
+            maxlength="5"
+            class={"input w-full #{if @form[:symbol].errors != [], do: "input-error"}"}
+          />
+          <%= if @form[:symbol].errors != [] do %>
+            <label class="label">
+              <span class="fieldset-label text-error">
+                {error_to_string(@form[:symbol].errors)}
+              </span>
+            </label>
+          <% end %>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <%!-- Decimal Places --%>
+          <div class="fieldset">
+            <label class="label"><span class="fieldset-legend">{gettext("Decimal Places")}</span></label>
+            <input
+              type="number"
+              name="currency[decimal_places]"
+              value={@form[:decimal_places].value}
+              min="0"
+              max="4"
+              class="input w-full"
+            />
+          </div>
+
+          <%!-- Exchange Rate --%>
+          <div class="fieldset">
+            <label class="label"><span class="fieldset-legend">{gettext("Exchange Rate")}</span></label>
+            <.decimal_input
+              id="currency-exchange-rate"
+              name="currency[exchange_rate]"
+              value={@form[:exchange_rate].value}
+              placeholder="1.0"
+              class="w-full"
+            />
+          </div>
+        </div>
+
+        <%!-- Rounding rule (§5): applied to CONVERTED display prices and
+             cart snapshots only; the base currency is never rounded. --%>
+        <div class="fieldset">
+          <label class="label">
+            <span class="fieldset-legend">{gettext("Rounding rule")}</span>
+          </label>
+          <label class="select w-full">
+            <select id="currency-rounding-rule" name="currency[rounding_rule]">
+              <%= for {value, label} <- rounding_rule_options() do %>
+                <option
+                  value={value}
+                  selected={to_string(@form[:rounding_rule].value || "exact") == value}
+                >
+                  {label}
+                </option>
+              <% end %>
+            </select>
+          </label>
+          <%= if @form[:rounding_rule].errors != [] do %>
+            <label class="label">
+              <span class="fieldset-label text-error">
+                {error_to_string(@form[:rounding_rule].errors)}
+              </span>
+            </label>
+          <% end %>
+          <p class="text-xs text-base-content/60 mt-1">
+            {gettext(
+              "Applies to prices converted into this currency and to cart snapshots — never to the base currency."
+            )}
+          </p>
+        </div>
+
+        <%!-- Sort Order --%>
+        <div class="fieldset">
+          <label class="label"><span class="fieldset-legend">{gettext("Sort Order")}</span></label>
+          <input
+            type="number"
+            name="currency[sort_order]"
+            value={@form[:sort_order].value}
+            min="0"
+            class="input w-full"
+          />
+        </div>
+
+        <%!-- Enabled --%>
+        <div class="fieldset">
+          <.checkbox field={@form[:enabled]} label={gettext("Enabled")} />
+        </div>
       </div>
-      <div class="modal-backdrop" phx-click="close_import"></div>
+
+      <div class="modal-action">
+        <button type="button" phx-click="close_form" class="btn">{gettext("Cancel")}</button>
+        <button type="submit" class="btn btn-primary">
+          {if @editing_currency, do: gettext("Update"), else: gettext("Create")}
+        </button>
+      </div>
+    </.form>
+  </.modal>
+
+  <%!-- Import Modal --%>
+  <.modal show={@show_import} on_close="close_import" max_width="3xl">
+    <:title>{gettext("Import Currencies")}</:title>
+
+    <%= if Enum.empty?(@available_currencies) do %>
+      <.empty_state
+        icon="hero-check-circle"
+        title={gettext("All available currencies have already been added")}
+        class="py-8"
+      />
+    <% else %>
+      <div class="flex items-center justify-between mb-4">
+        <span class="text-sm text-base-content/60">
+          {gettext("%{selected} of %{total} selected", selected: MapSet.size(@selected_imports), total: length(@available_currencies))}
+        </span>
+        <div class="flex gap-2">
+          <button phx-click="select_all_imports" class="btn btn-ghost btn-xs">
+            {gettext("Select All")}
+          </button>
+          <button phx-click="deselect_all_imports" class="btn btn-ghost btn-xs">
+            {gettext("Deselect All")}
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-y-auto max-h-96 border border-base-300 rounded-lg">
+        <table class="table table-sm">
+          <thead class="sticky top-0 bg-base-200">
+            <tr>
+              <th class="w-10"></th>
+              <th>{gettext("Code")}</th>
+              <th>{gettext("Name")}</th>
+              <th>{gettext("Symbol")}</th>
+              <th>{gettext("Decimals")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <%= for cur <- @available_currencies do %>
+              <tr
+                phx-click="toggle_import_selection"
+                phx-value-code={cur.code}
+                class={"hover cursor-pointer #{if MapSet.member?(@selected_imports, cur.code), do: "bg-primary/10"}"}
+              >
+                <td>
+                  <input
+                    type="checkbox"
+                    class="checkbox checkbox-primary checkbox-sm"
+                    checked={MapSet.member?(@selected_imports, cur.code)}
+                    tabindex="-1"
+                  />
+                </td>
+                <td class="font-mono font-bold">{cur.code}</td>
+                <td>{cur.name}</td>
+                <td class="text-lg">{cur.symbol_native}</td>
+                <td>{cur.decimal_digits}</td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% end %>
+
+    <div class="modal-action">
+      <button type="button" phx-click="close_import" class="btn">{gettext("Cancel")}</button>
+      <%= unless Enum.empty?(@available_currencies) do %>
+        <button
+          phx-click="import_selected"
+          disabled={MapSet.size(@selected_imports) == 0}
+          class="btn btn-primary"
+        >
+          {gettext("Import %{count} Currencies", count: MapSet.size(@selected_imports))}
+        </button>
+      <% end %>
     </div>
-  <% end %>
+  </.modal>

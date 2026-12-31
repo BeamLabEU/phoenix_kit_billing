@@ -35,6 +35,8 @@ defmodule PhoenixKitBilling.Web.ProjectBillingLive do
   use Phoenix.LiveView
   use Gettext, backend: PhoenixKitBilling.Gettext
 
+  import PhoenixKitWeb.Components.Core.TableDefault
+
   import PhoenixKitBilling.Web.Components.CurrencyDisplay
   import PhoenixKitBilling.Web.Components.InvoiceStatusBadge
 
@@ -104,43 +106,48 @@ defmodule PhoenixKitBilling.Web.ProjectBillingLive do
             </div>
           </div>
         <% else %>
-          <div class="overflow-x-auto rounded-lg border border-base-200">
-            <table class="table table-sm">
-              <thead>
-                <tr>
-                  <th>{gettext("Invoice")}</th>
-                  <th>{gettext("Status")}</th>
-                  <th class="text-right">{gettext("Total")}</th>
-                  <th>{gettext("Date")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr :for={invoice <- @invoices} class="hover:bg-base-200/40">
-                  <td>
-                    <.link
-                      navigate={Paths.invoice_detail(invoice.uuid)}
-                      class="link link-hover font-medium"
-                    >
-                      {invoice.invoice_number}
-                    </.link>
-                  </td>
-                  <td>
-                    <.invoice_status_badge status={invoice.status} />
-                  </td>
-                  <td class="text-right">
-                    <%= if invoice.total do %>
-                      <.currency_compact amount={invoice.total} currency={invoice.currency} />
-                    <% else %>
-                      <span class="opacity-60">—</span>
-                    <% end %>
-                  </td>
-                  <td class="text-xs opacity-60 whitespace-nowrap">
-                    {Calendar.strftime(invoice.inserted_at, "%b %-d, %Y")}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <.table_default
+            id="project-billing-invoices"
+            size="sm"
+            fit
+            wrapper_class="rounded-lg border border-base-200 overflow-x-auto overflow-y-clip"
+          >
+            <.table_default_header>
+              <.table_default_row>
+                <.table_default_header_cell lead>{gettext("Invoice")}</.table_default_header_cell>
+                <.table_default_header_cell priority={1}>{gettext("Status")}</.table_default_header_cell>
+                <.table_default_header_cell priority={2} class="text-right">
+                  {gettext("Total")}
+                </.table_default_header_cell>
+                <.table_default_header_cell priority={3}>{gettext("Date")}</.table_default_header_cell>
+              </.table_default_row>
+            </.table_default_header>
+            <.table_default_body>
+              <.table_default_row :for={invoice <- @invoices} class="hover:bg-base-200/40">
+                <.table_default_cell lead>
+                  <.link
+                    navigate={Paths.invoice_detail(invoice.uuid)}
+                    class="link link-hover font-medium"
+                  >
+                    {invoice.invoice_number}
+                  </.link>
+                </.table_default_cell>
+                <.table_default_cell>
+                  <.invoice_status_badge status={invoice.status} />
+                </.table_default_cell>
+                <.table_default_cell class="text-right">
+                  <%= if invoice.total do %>
+                    <.currency_compact amount={invoice.total} currency={invoice.currency} />
+                  <% else %>
+                    <span class="opacity-60">—</span>
+                  <% end %>
+                </.table_default_cell>
+                <.table_default_cell class="text-xs opacity-60 whitespace-nowrap">
+                  {PhoenixKit.Utils.Date.strftime(invoice.inserted_at, "%b %-d, %Y")}
+                </.table_default_cell>
+              </.table_default_row>
+            </.table_default_body>
+          </.table_default>
 
           <p :if={@truncated?} class="text-xs opacity-60 text-center">
             {gettext("Showing the %{count} most recent invoices.", count: invoices_limit())}

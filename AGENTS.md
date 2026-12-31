@@ -167,9 +167,6 @@ alone.
   `PhoenixKitBilling.get_config/0` and friends. Provider registration is automatic
   (`ApplicationIntegration.register/0` from `Supervisor.init/1`); a host configures
   nothing by hand.
-- **`CoreCompat` is the inventory of what core owes this package.** When core
-  moves an API, update the call sites and the `CoreCompat` list in the same commit.
-  Never delete an entry to make the suite green.
 - **The compat shim delegates in both directions.** `compat/billing.ex` redefines
   the legacy `PhoenixKit.Modules.Billing` namespace; core resolves callbacks with
   `function_exported?/3` against whichever module a host registered, so a delegate
@@ -233,7 +230,6 @@ lib/phoenix_kit_billing/
 ├── activity.ex                          # Activity-log wrapper (module key + actor role)
 ├── application_integration.ex           # Provider registration at boot
 ├── checkout_closing.ex                  # Closes an invoice's open checkout when money is taken another way
-├── core_compat.ex                       # Declared core API surface + boot report
 ├── document_branding.ex                 # Logo + footer text for printed documents and emails
 ├── email_defaults.ex                    # Default invoice/receipt email copy
 ├── errors.ex                            # Atom errors -> gettext strings
@@ -247,7 +243,7 @@ lib/phoenix_kit_billing/
 ├── order_events.ex                      # Durable paid/refunded/cancelled/reinstated hook for other modules (Oban)
 ├── paths.ex                             # Centralized URL helpers
 ├── provider_refunds.ex                  # refund_at_provider/3: refund at the provider, then book it
-├── supervisor.ex                        # Registers providers, logs the CoreCompat report
+├── supervisor.ex                        # Registers providers
 ├── compat/                              # Legacy PhoenixKit.Modules.Billing delegates
 ├── mix_tasks/                           # phoenix_kit_billing.install
 ├── plugs/cache_body_reader.ex           # Raw-body cache for webhook signatures
@@ -756,22 +752,9 @@ it fails if the pin is re-narrowed to a single minor (a three-segment `~> 3.15.0
 admits no 3.16), if it re-admits a core below the floor, or if a local
 `path:` override reaches a commit.
 
-That covers *which* core resolves, not whether it still exports what this package
-calls. `PhoenixKitBilling.CoreCompat` declares that surface in four lists —
-unguarded `runtime_calls/0`, `optional_calls/0` already behind
-`Code.ensure_loaded?/1`, `compile_time_modules/0` that are `use`d or `import`ed,
-and `sibling_calls/0` owned by another package — and:
-
-- `test/phoenix_kit_billing/core_api_contract_test.exs` fails with the missing
-  functions named, so `mix test` after a core bump reports exactly what moved. One
-  test re-derives the call list from billing's own AST, so a new call site nobody
-  declared fails the suite instead of escaping the inventory.
-- `Supervisor.init/1` logs the same report at boot: `:error` when unguarded calls
-  are missing, `:warning` when only guarded ones are.
-
-It does not cover semantics. A core that keeps `Settings.get_setting/2` and
-changes its return shape passes every check here; only running the suite against
-that core catches it (`PHOENIX_KIT_PATH`, above).
+That covers *which* core resolves. Whether that core still exports and behaves as
+this package expects is answered by running the suite against it
+(`PHOENIX_KIT_PATH`, above).
 
 ### Host integration
 

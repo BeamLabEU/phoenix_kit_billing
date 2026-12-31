@@ -100,74 +100,34 @@
             }
           >
             <:toolbar_title>
-              <div class="join">
-                <button
-                  phx-click="filter_status"
-                  phx-value-status="all"
-                  class={["join-item btn btn-sm", @status_filter == "all" && "btn-active"]}
-                >
-                  {gettext("All")}
-                </button>
-                <button
-                  phx-click="filter_status"
-                  phx-value-status="active"
-                  class={["join-item btn btn-sm", @status_filter == "active" && "btn-active"]}
-                >
-                  {gettext("Active")}
-                </button>
-                <button
-                  phx-click="filter_status"
-                  phx-value-status="trialing"
-                  class={["join-item btn btn-sm", @status_filter == "trialing" && "btn-active"]}
-                >
-                  {gettext("Trialing")}
-                </button>
-                <button
-                  phx-click="filter_status"
-                  phx-value-status="past_due"
-                  class={["join-item btn btn-sm", @status_filter == "past_due" && "btn-active"]}
-                >
-                  {gettext("Past Due")}
-                </button>
-                <button
-                  phx-click="filter_status"
-                  phx-value-status="cancelled"
-                  class={["join-item btn btn-sm", @status_filter == "cancelled" && "btn-active"]}
-                >
-                  {gettext("Cancelled")}
-                </button>
-              </div>
+              <.nav_tabs
+                id="subscriptions-status-tabs"
+                active_tab={@status_filter}
+                on_change="filter_status"
+                size={:sm}
+                tabs={[
+                  %{id: "all", label: gettext("All")},
+                  %{id: "active", label: gettext("Active")},
+                  %{id: "trialing", label: gettext("Trialing")},
+                  %{id: "past_due", label: gettext("Past Due")},
+                  %{id: "cancelled", label: gettext("Cancelled")}
+                ]}
+              />
             </:toolbar_title>
             <:toolbar_actions>
-              <form
+              <.search_toolbar
                 id="subscriptions-search-form"
-                phx-change="search"
-                phx-submit="search"
-                class="w-full md:w-auto"
-              >
-                <div class="join w-full md:w-64">
-                  <input
-                    type="text"
-                    name="search"
-                    value={@search}
-                    placeholder={gettext("Search by email...")}
-                    class="input input-sm join-item flex-1"
-                    phx-debounce="300"
-                  />
-                  <button type="submit" class="btn btn-sm join-item">
-                    <.icon name="hero-magnifying-glass" class="w-4 h-4" />
-                  </button>
-                </div>
-              </form>
+                value={@search}
+                placeholder={gettext("Search by email...")}
+                class="w-full md:w-64"
+              />
             </:toolbar_actions>
             <:card_header :let={sub}>
               <div class="flex items-center justify-between">
                 <span class="font-medium">
                   {if sub.subscription_type, do: sub.subscription_type.name, else: gettext("Subscription")}
                 </span>
-                <span class={["badge badge-sm h-auto", status_badge_class(sub.status)]}>
-                  {sub.status}
-                </span>
+                <.status_badge status={sub.status} color={status_badge_class(sub.status)} size={:sm} />
               </div>
             </:card_header>
             <:card_actions :let={sub}>
@@ -235,9 +195,7 @@
                     <% end %>
                   </.table_default_cell>
                   <.table_default_cell>
-                    <span class={["badge badge-sm h-auto", status_badge_class(sub.status)]}>
-                      {sub.status}
-                    </span>
+                    <.status_badge status={sub.status} color={status_badge_class(sub.status)} size={:sm} />
                     <%= if sub.cancel_at_period_end do %>
                       <span class="badge badge-warning badge-xs ml-1">{gettext("Cancels at end")}</span>
                     <% end %>

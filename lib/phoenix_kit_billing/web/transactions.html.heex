@@ -14,19 +14,12 @@
           </div>
         <% else %>
           <%= if Enum.empty?(@transactions) do %>
-            <div class="text-center py-12">
-              <.icon
-                name="hero-banknotes"
-                class="w-16 h-16 mx-auto mb-4 text-base-content/30"
-              />
-              <h3 class="text-xl font-semibold mb-2">{gettext("No transactions found")}</h3>
-              <p class="text-base-content/60 mb-4">
-                <%= if @search != "" or @type_filter != "all" or @payment_method_filter != "all" do %>
-                  {gettext("Try adjusting your filters or search terms")}
-                <% else %>
-                  {gettext("Transactions will appear here when payments or refunds are recorded")}
-                <% end %>
-              </p>
+            <.empty_state
+              icon="hero-banknotes"
+              title={gettext("No transactions found")}
+              description={if(@search != "" or @type_filter != "all" or @payment_method_filter != "all", do: gettext("Try adjusting your filters or search terms"), else: gettext("Transactions will appear here when payments or refunds are recorded"))}
+              class="py-12"
+            >
               <button
                 :if={@search != "" or @type_filter != "all" or @payment_method_filter != "all"}
                 type="button"
@@ -36,7 +29,7 @@
               >
                 {gettext("Clear Filters")}
               </button>
-            </div>
+            </.empty_state>
           <% else %>
             <.table_default
               id="transactions-table"
@@ -72,17 +65,21 @@
                     class="input input-sm w-full md:w-56"
                     phx-debounce="300"
                   />
-                  <select name="type" class="select select-sm">
-                    <option value="all" selected={@type_filter == "all"}>{gettext("All Types")}</option>
-                    <option value="payment" selected={@type_filter == "payment"}>{gettext("Payments")}</option>
-                    <option value="refund" selected={@type_filter == "refund"}>{gettext("Refunds")}</option>
-                  </select>
-                  <select name="payment_method" class="select select-sm">
-                    <option value="all" selected={@payment_method_filter == "all"}>{gettext("All Methods")}</option>
-                    <option value="bank" selected={@payment_method_filter == "bank"}>
-                      {gettext("Bank Transfer")}
-                    </option>
-                  </select>
+                  <label class="select select-sm">
+                    <select name="type">
+                      <option value="all" selected={@type_filter == "all"}>{gettext("All Types")}</option>
+                      <option value="payment" selected={@type_filter == "payment"}>{gettext("Payments")}</option>
+                      <option value="refund" selected={@type_filter == "refund"}>{gettext("Refunds")}</option>
+                    </select>
+                  </label>
+                  <label class="select select-sm">
+                    <select name="payment_method">
+                      <option value="all" selected={@payment_method_filter == "all"}>{gettext("All Methods")}</option>
+                      <option value="bank" selected={@payment_method_filter == "bank"}>
+                        {gettext("Bank Transfer")}
+                      </option>
+                    </select>
+                  </label>
                   <button type="button" phx-click="clear_filters" class="btn btn-ghost btn-sm">
                     {gettext("Clear Filters")}
                   </button>

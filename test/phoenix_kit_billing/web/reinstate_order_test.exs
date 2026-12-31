@@ -116,7 +116,8 @@ defmodule PhoenixKitBilling.Web.ReinstateOrderTest do
     {:ok, view, _html} = live(conn, "/en/admin/billing/orders/#{order.uuid}")
 
     view |> element("#reinstate-order-button") |> render_click()
-    view |> element("#reinstate-order-modal .modal-backdrop") |> render_click()
+    # The backdrop click reaches the server as PkDialog's close push.
+    view |> element("#reinstate-order-modal") |> render_hook("close_reinstate_modal", %{})
 
     refute has_element?(view, "#reinstate-order-modal")
     assert Billing.get_order!(order.uuid).status == "cancelled"

@@ -14,6 +14,7 @@ defmodule PhoenixKitBilling.Web.BillingProfiles do
   import PhoenixKitWeb.Components.Core.TableDefault
   import PhoenixKitWeb.Components.Core.TableRowMenu
   import PhoenixKitWeb.Components.Core.TimeDisplay
+  import PhoenixKitWeb.Components.Core.EmptyState
 
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Routes

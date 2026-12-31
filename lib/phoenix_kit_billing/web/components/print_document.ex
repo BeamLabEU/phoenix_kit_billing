@@ -244,8 +244,14 @@ defmodule PhoenixKitBilling.Web.Components.PrintDocument do
   @spec format_date(Date.t() | DateTime.t() | NaiveDateTime.t() | nil) :: String.t()
   def format_date(nil), do: "-"
 
+  # The month as a date writes it, which in many languages is not the
+  # nominative a calendar heading uses ("9 жовтня", not "9 жовтень").
   def format_date(%{day: day, month: month, year: year}) do
-    gettext("%{month} %{day}, %{year}", month: month_name(month), day: day, year: year)
+    gettext("%{month} %{day}, %{year}",
+      month: PhoenixKit.Utils.Date.month_name(month, :in_date),
+      day: day,
+      year: year
+    )
   end
 
   @doc "A date and time in the reader's language, or `\"-\"` for none."
@@ -281,21 +287,6 @@ defmodule PhoenixKitBilling.Web.Components.PrintDocument do
   def payment_method_label("paypal"), do: "PayPal"
   def payment_method_label("everypay"), do: "EveryPay"
   def payment_method_label(method) when is_binary(method), do: String.capitalize(method)
-
-  # Month names as a date writes them, which in many languages is not the
-  # nominative a calendar heading uses ("9 жовтня", not "9 жовтень").
-  defp month_name(1), do: pgettext("date", "January")
-  defp month_name(2), do: pgettext("date", "February")
-  defp month_name(3), do: pgettext("date", "March")
-  defp month_name(4), do: pgettext("date", "April")
-  defp month_name(5), do: pgettext("date", "May")
-  defp month_name(6), do: pgettext("date", "June")
-  defp month_name(7), do: pgettext("date", "July")
-  defp month_name(8), do: pgettext("date", "August")
-  defp month_name(9), do: pgettext("date", "September")
-  defp month_name(10), do: pgettext("date", "October")
-  defp month_name(11), do: pgettext("date", "November")
-  defp month_name(12), do: pgettext("date", "December")
 
   defp present?(value) when is_binary(value), do: String.trim(value) != ""
   defp present?(_value), do: false

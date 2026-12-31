@@ -21,6 +21,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionForm do
   import PhoenixKitBilling.Web.Components.CurrencyDisplay
   import PhoenixKitBilling.Web.Components.SubscriptionHelpers
   import PhoenixKitWeb.Components.Core.TimeDisplay
+  import PhoenixKitWeb.Components.Core.Badge
 
   alias PhoenixKit.Settings
   alias PhoenixKit.Users.Auth

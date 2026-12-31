@@ -108,7 +108,8 @@ defmodule PhoenixKitBilling.Web.VoidCancelModalsTest do
       {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
 
       view |> element("#void-invoice-button") |> render_click()
-      view |> element("#void-invoice-modal .modal-backdrop") |> render_click()
+      # The backdrop click reaches the server as PkDialog's close push.
+      view |> element("#void-invoice-modal") |> render_hook("close_void_modal", %{})
 
       refute has_element?(view, "#void-invoice-modal")
       assert Billing.get_invoice!(invoice.uuid).status == "sent"
@@ -230,7 +231,8 @@ defmodule PhoenixKitBilling.Web.VoidCancelModalsTest do
       {:ok, view, _html} = live(conn, "/en/admin/billing/orders/#{order.uuid}")
 
       view |> element("#cancel-order-button") |> render_click()
-      view |> element("#cancel-order-modal .modal-backdrop") |> render_click()
+      # The backdrop click reaches the server as PkDialog's close push.
+      view |> element("#cancel-order-modal") |> render_hook("close_cancel_modal", %{})
       assert Billing.get_order!(order.uuid).status == "draft"
 
       view |> element("#cancel-order-button") |> render_click()
