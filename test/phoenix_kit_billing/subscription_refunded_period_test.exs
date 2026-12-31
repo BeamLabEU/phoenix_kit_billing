@@ -14,7 +14,12 @@ defmodule PhoenixKitBilling.SubscriptionRefundedPeriodTest do
   alias PhoenixKitBilling.{Invoice, PaymentMethod, Subscription, Transaction}
   alias PhoenixKitBilling.Providers.Types.WebhookEventData
   alias PhoenixKitBilling.WebhookProcessor
-  alias PhoenixKitBilling.Workers.{SubscriptionDunningWorker, SubscriptionRenewalWorker}
+
+  alias PhoenixKitBilling.Workers.{
+    SubscriptionCharge,
+    SubscriptionDunningWorker,
+    SubscriptionRenewalWorker
+  }
 
   setup do
     start_supervised!({Oban, repo: Repo, testing: :manual})
@@ -469,6 +474,49 @@ defmodule PhoenixKitBilling.SubscriptionRefundedPeriodTest do
 
       assert charges() == 1
       assert Enum.map(invoices(subscription), & &1.status) == ["void", "paid"]
+    end
+
+    test "a closed period is not ended over the attempts cap or the grace period" do
+      subscription = due!()
+      stripe(declined())
+      renew(subscription)
+      capture_log(fn -> {:ok, _} = Billing.mark_invoice_paid(invoice(subscription)) end)
+      refund!(subscription)
+      over = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second)
+
+      stored(subscription)
+      |> Ecto.Changeset.change(renewal_attempts: 10, grace_period_end: over)
+      |> Repo.update!()
+
+      stripe(succeeded())
+
+      assert_closed(subscription)
+    end
+
+    test "a subscription set to cancel is not taken as paid, nor moved on by a charge run" do
+      subscription = due!()
+      stripe(declined())
+      renew(subscription)
+      capture_log(fn -> {:ok, _} = Billing.mark_invoice_paid(invoice(subscription)) end)
+      refund!(subscription)
+      assert SubscriptionCharge.period_paid?(stored(subscription))
+      capture_log(fn -> {:ok, _} = Billing.cancel_subscription(stored(subscription)) end)
+      current = stored(subscription)
+      stripe(succeeded())
+
+      refute SubscriptionCharge.period_paid?(current)
+
+      capture_log(fn ->
+        assert {:ok, :skipped} =
+                 SubscriptionCharge.run(current,
+                   description: "Subscription renewal",
+                   due?: fn _locked -> true end,
+                   declined: fn _locked, reason -> {:declined, reason} end
+                 )
+      end)
+
+      assert charges() == 0
+      assert stored(subscription).current_period_end == current.current_period_end
     end
 
     test "a subscription set to cancel is not moved on, and ends" do
