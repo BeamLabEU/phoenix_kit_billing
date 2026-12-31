@@ -2283,6 +2283,10 @@ defmodule PhoenixKitBilling do
 
   @doc """
   Sets a billing profile as default.
+
+  The flag is written even when the given struct already shows it: the stored row
+  may say otherwise by now. A profile that is gone is refused with
+  `{:error, changeset}`, and the current default stays.
   """
   def set_default_billing_profile(%BillingProfile{} = profile) do
     repo().transaction(fn ->
@@ -2291,10 +2295,16 @@ defmodule PhoenixKitBilling do
       |> where([bp], bp.user_uuid == ^profile.user_uuid and bp.is_default == true)
       |> repo().update_all(set: [is_default: false])
 
-      # Set new default
+      # The clear above reaches this row too, so an unchanged field must still be
+      # written, or the user is left with no default.
       profile
       |> BillingProfile.changeset(%{is_default: true})
-      |> repo().update!()
+      |> Ecto.Changeset.force_change(:is_default, true)
+      |> repo().update(stale_error_field: :uuid)
+      |> case do
+        {:ok, updated} -> updated
+        {:error, changeset} -> repo().rollback(changeset)
+      end
     end)
   end
 

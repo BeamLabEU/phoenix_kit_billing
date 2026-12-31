@@ -337,6 +337,50 @@ defmodule PhoenixKitBilling.Integration.ContextTest do
       assert default_uuids(other) == [others.uuid]
     end
 
+    test "a first profile created as default stays default" do
+      user = fixture_user()
+
+      assert {:ok, first} =
+               Billing.create_billing_profile(
+                 user,
+                 Map.put(profile_attrs("First"), "is_default", true)
+               )
+
+      assert first.is_default
+      assert default_uuids(user) == [first.uuid]
+    end
+
+    test "setting the default profile as default again keeps it" do
+      user = fixture_user()
+      {:ok, first} = Billing.create_billing_profile(user, profile_attrs("First"))
+
+      assert {:ok, %{is_default: true}} = Billing.set_default_billing_profile(first)
+      assert default_uuids(user) == [first.uuid]
+    end
+
+    # A page opened while the profile was the default, and another one is since.
+    test "a stale struct that says it is the default takes the default back" do
+      user = fixture_user()
+      {:ok, first} = Billing.create_billing_profile(user, profile_attrs("First"))
+      {:ok, second} = Billing.create_billing_profile(user, profile_attrs("Second"))
+      {:ok, _} = Billing.set_default_billing_profile(second)
+
+      assert {:ok, _} = Billing.set_default_billing_profile(first)
+      assert default_uuids(user) == [first.uuid]
+    end
+
+    test "a profile deleted meanwhile is refused and the default stays" do
+      user = fixture_user()
+      {:ok, first} = Billing.create_billing_profile(user, profile_attrs("First"))
+      {:ok, second} = Billing.create_billing_profile(user, profile_attrs("Second"))
+      Repo.delete!(second)
+
+      for stale <- [second, %{second | is_default: true}] do
+        assert {:error, %Ecto.Changeset{}} = Billing.set_default_billing_profile(stale)
+        assert default_uuids(user) == [first.uuid]
+      end
+    end
+
     test "a failed save as default keeps the current default" do
       user = fixture_user()
       {:ok, first} = Billing.create_billing_profile(user, profile_attrs("First"))
