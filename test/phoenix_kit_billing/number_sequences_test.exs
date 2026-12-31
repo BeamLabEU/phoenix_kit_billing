@@ -586,6 +586,126 @@ defmodule PhoenixKitBilling.NumberSequencesTest do
     end
   end
 
+  describe "the first invoice number of a year, once counters have been in use" do
+    setup do
+      Repo.insert_all(@sequences, [
+        %{scope: "order", year: year() - 1, last_value: 7, updated_at: DateTime.utc_now()}
+      ])
+
+      :ok
+    end
+
+    test "does not count invoices numbered with other prefixes", %{user: user} do
+      for n <- 1..3, do: {:ok, _} = standalone(user, %{invoice_number: number("AC", n)})
+      {:ok, _} = standalone(user, %{invoice_number: "OWN-1"})
+
+      assert {:ok, first} = standalone(user)
+      assert first.invoice_number == number("INV", 1)
+    end
+
+    test "carries on after a number of its own prefix made outside the counter", %{user: user} do
+      {:ok, _} = standalone(user, %{invoice_number: number("INV", 4)})
+      Repo.delete_all(from(s in @sequences, where: s.scope == "invoice"))
+
+      assert {:ok, first} = standalone(user)
+      assert first.invoice_number == number("INV", 5)
+    end
+
+    test "a supplied number lifts the year past its own prefix only", %{user: user} do
+      {:ok, _} = standalone(user, %{invoice_number: number("AC", 9)})
+      {:ok, _} = standalone(user, %{invoice_number: number("INV", 2)})
+
+      assert last_value("invoice") == 2
+    end
+
+    test "counts a number of its own prefix typed without the zeros", %{user: user} do
+      {:ok, _} = standalone(user, %{invoice_number: "INV-#{year()}-7"})
+
+      assert {:ok, first} = standalone(user)
+      assert first.invoice_number == number("INV", 8)
+    end
+
+    defp written_last_year(user, sequences, month) do
+      for n <- sequences, do: {:ok, _} = standalone(user, %{invoice_number: number("INV", n)})
+      Repo.delete_all(from(s in @sequences, where: s.scope == "invoice"))
+      before = DateTime.new!(Date.new!(year() - 1, month, 15), ~T[12:00:00])
+      Repo.update_all(Invoice, set: [inserted_at: before])
+    end
+
+    test "is not moved by a number of this year mistyped long before it", %{user: user} do
+      written_last_year(user, [150], 6)
+
+      assert {:ok, first} = standalone(user)
+      assert first.invoice_number == number("INV", 1)
+    end
+
+    test "steps over a long run of its own prefix written before the year", %{user: user} do
+      written_last_year(user, 1..21, 12)
+
+      assert {:ok, first} = standalone(user)
+      assert first.invoice_number == number("INV", 22)
+    end
+
+    test "takes the same number in two paddings for one", %{user: user} do
+      {:ok, _} = standalone(user, %{invoice_number: "INV-#{year()}-00001"})
+      written_last_year(user, 1..25, 12)
+
+      assert {:ok, first} = standalone(user)
+      assert first.invoice_number == number("INV", 26)
+    end
+
+    test "steps over a run that starts after the highest number of the year", %{user: user} do
+      written_last_year(user, [1 | Enum.to_list(11..40)], 12)
+      {:ok, _} = standalone(user, %{invoice_number: number("INV", 10)})
+      Repo.update_all(from(s in @sequences, where: s.scope == "invoice"), set: [last_value: 0])
+
+      assert {:ok, first} = standalone(user)
+      assert first.invoice_number == number("INV", 41)
+    end
+
+    test "steps over that run only, not up to a mistyped number after it", %{user: user} do
+      written_last_year(user, [1, 2, 150], 12)
+
+      assert {:ok, first} = standalone(user)
+      assert first.invoice_number == number("INV", 3)
+    end
+
+    test "orders still start after every order of the year", %{user: user} do
+      insert_order(user, number("AC", 3))
+      assert new_order(user).order_number == number("ORD", 4)
+    end
+
+    test "receipts still start after every receipt of the year", %{user: user} do
+      {:ok, _} = standalone(user, %{receipt_number: "OLD-#{year()}-0009"})
+      {:ok, invoice} = standalone(user)
+
+      assert {:ok, paid} = invoice |> sent() |> Billing.mark_invoice_paid()
+      assert paid.receipt_number == number("RCP", 10)
+    end
+
+    test "transactions still start after every transaction of the year", %{user: user} do
+      {:ok, invoice} = standalone(user)
+
+      Repo.insert!(%Transaction{
+        transaction_number: number("OLD", 9),
+        amount: Decimal.new("1.00"),
+        currency: "EUR",
+        payment_method: "bank",
+        invoice_uuid: invoice.uuid,
+        user_uuid: user.uuid
+      })
+
+      assert {:ok, payment} =
+               Billing.record_payment(
+                 sent(invoice),
+                 %{amount: Decimal.new("1.00"), payment_method: "bank"},
+                 nil
+               )
+
+      assert payment.transaction_number == number("TXN", 10)
+    end
+  end
+
   describe "receipts" do
     setup %{user: user} do
       order = new_order(user)

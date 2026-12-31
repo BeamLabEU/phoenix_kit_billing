@@ -6452,7 +6452,7 @@ defmodule PhoenixKitBilling do
   # queue up, a rolled-back insert gives its number back (no gap), and a
   # deleted row never frees one. A caller that supplied a number takes none.
   defp next_number(scope, prefix, year) do
-    sequence = next_sequence(scope, year)
+    sequence = next_sequence(scope, prefix, year)
     "#{prefix}-#{year}-#{String.pad_leading(to_string(sequence), 4, "0")}"
   end
 
@@ -6550,9 +6550,9 @@ defmodule PhoenixKitBilling do
   # undone, the number stays used up, and the next one is tried, up to
   # `@number_attempts` times. Any other error is returned as it is.
   #
-  # The first time a number is found taken, the counter is first lifted to the
-  # highest number of this year with the configured prefix, so a long run of
-  # numbers made outside the counter is stepped over at once, not 20 at a time.
+  # The first time a number is found taken, the counter is first lifted past
+  # what is known to be taken (`lift_past_taken/4`), so a long run of numbers
+  # made outside the counter is stepped over at once, not 20 at a time.
   #
   # Returns `{:ok, record}`, `{:error, changeset}`, or `{:exhausted, changeset}`
   # when every number tried was taken (with an error that says so).
@@ -6574,7 +6574,7 @@ defmodule PhoenixKitBilling do
                 "(#{attempt}/#{@number_attempts})"
             )
 
-            if attempt == 1, do: lift_to_highest_number(scope, prefix, year)
+            if attempt == 1, do: lift_past_taken(scope, prefix, year, number)
             insert_with_number(build, scope, prefix, field, year, attempt + 1)
 
           true ->
@@ -6583,9 +6583,37 @@ defmodule PhoenixKitBilling do
     end
   end
 
-  defp lift_to_highest_number(scope, prefix, year) do
-    highest = highest_number_of_year(scope, year, configured_number_pattern(prefix, year))
-    if highest > 0, do: lift_sequence(scope, year, highest)
+  # Lifts the counter to the highest number with the configured prefix on the
+  # rows of this year. Invoices of a year may also be written before it begins:
+  # from those only the unbroken run that starts there, or at the number just
+  # found taken when that is higher, is stepped over, so one mistyped number
+  # among them does not move the year.
+  defp lift_past_taken(scope, prefix, year, taken) do
+    pattern = configured_number_pattern(prefix, year)
+    highest = highest_number_of_year(scope, year, pattern)
+    floor = if scope == "invoice", do: end_of_run(pattern, taken, highest), else: highest
+    if floor > 0, do: lift_sequence(scope, prefix, year, floor)
+  end
+
+  # The last of the invoice numbers that follow each other from `taken` or
+  # `highest` on, whichever is higher, read from every row. Sorted, the numbers of
+  # the run keep the distance to their position; after the first gap it grows.
+  # `distinct`: `0001` and `00001` are one number.
+  defp end_of_run(pattern, taken, highest) do
+    [_, digits] = Regex.run(Regex.compile!(pattern), taken)
+    first = max(String.to_integer(digits), highest)
+
+    numbers =
+      from(i in Invoice, distinct: true, select: %{n: number_suffix(i.invoice_number, ^pattern)})
+
+    placed =
+      from(r in subquery(numbers),
+        where: r.n >= ^first,
+        select: %{n: r.n, distance: r.n - over(row_number(), order_by: r.n)}
+      )
+
+    repo().one(from(r in subquery(placed), where: r.distance == ^(first - 1), select: max(r.n))) ||
+      first
   end
 
   # What the changeset says when every number tried was taken, in place of the
@@ -6656,7 +6684,7 @@ defmodule PhoenixKitBilling do
   defp number_prefix("invoice"), do: setting_or_default("billing_invoice_prefix", "INV")
   defp number_prefix("receipt"), do: setting_or_default("billing_receipt_prefix", "RCP")
 
-  defp next_sequence(scope, year) do
+  defp next_sequence(scope, prefix, year) do
     bump =
       from(s in NumberSequence,
         where: s.scope == ^scope and s.year == ^year,
@@ -6680,7 +6708,7 @@ defmodule PhoenixKitBilling do
             ]
           )
 
-        insert_sequence(scope, year, sequence_seed(scope, year) + 1, conflict)
+        insert_sequence(scope, year, sequence_seed(scope, prefix, year) + 1, conflict)
     end
   end
 
@@ -6693,7 +6721,7 @@ defmodule PhoenixKitBilling do
     pattern = Regex.compile!(configured_number_pattern(prefix, year))
 
     case Regex.run(pattern, number) do
-      [_, digits] -> lift_sequence(scope, year, String.to_integer(digits))
+      [_, digits] -> lift_sequence(scope, prefix, year, String.to_integer(digits))
       nil -> :ok
     end
   end
@@ -6702,10 +6730,10 @@ defmodule PhoenixKitBilling do
 
   # `PREFIX-YEAR-NNNN` as this counter writes it: the digits are zero-padded to
   # at least four, so a shorter run (`ORD-2026-7`) is not a number it hands out.
-  defp configured_number_pattern(prefix, year),
-    do: "^#{Regex.escape(prefix)}-#{year}-([0-9]{4,15})$"
+  defp configured_number_pattern(prefix, year, digits \\ "{4,15}"),
+    do: "^#{Regex.escape(prefix)}-#{year}-([0-9]#{digits})$"
 
-  defp lift_sequence(scope, year, floor) do
+  defp lift_sequence(scope, prefix, year, floor) do
     lift = fn value ->
       from(s in NumberSequence,
         update: [
@@ -6726,7 +6754,7 @@ defmodule PhoenixKitBilling do
 
       {0, _} ->
         # No row yet: it starts at the rows already numbered, or the floor.
-        value = max(sequence_seed(scope, year), floor)
+        value = max(sequence_seed(scope, prefix, year), floor)
         insert_sequence(scope, year, value, lift.(value))
         :ok
     end
@@ -6750,9 +6778,27 @@ defmodule PhoenixKitBilling do
   end
 
   # What is already numbered, so an install that predates the counter carries
-  # on from where it was.
-  defp sequence_seed(scope, year),
-    do: max(rows_of_year(scope, year), highest_number_of_year(scope, year))
+  # on from where it was: the rows of the year, whatever their numbers look like.
+  #
+  # An invoice counter that is not the first of its install has nothing of that
+  # kind behind it, so it only looks at numbers of its own prefix, those typed
+  # without the zeros (`INV-2026-7`) included. The other scopes read everything:
+  # receipts because no unique index would catch a number issued twice, orders and
+  # transactions because a gap in their numbers is not worth a second rule.
+  defp sequence_seed(scope, prefix, year) do
+    if own_numbers_only?(scope, year) do
+      highest_number_of_year(scope, year, configured_number_pattern(prefix, year, "{1,15}"))
+    else
+      max(rows_of_year(scope, year), highest_number_of_year(scope, year))
+    end
+  end
+
+  # A counter row of an earlier year, of any scope, says that numbers came from
+  # counters before this year began.
+  defp own_numbers_only?("invoice", year),
+    do: repo().exists?(from(s in NumberSequence, where: s.year < ^year))
+
+  defp own_numbers_only?(_scope, _year), do: false
 
   # Counted on the raw column with a half-open range of UTC instants - the year
   # `Date.utc_today().year` names (the former `DATE(column)` went by the
@@ -6799,15 +6845,16 @@ defmodule PhoenixKitBilling do
   end
 
   # The highest NNNN among numbers shaped `PREFIX-YEAR-NNNN`, whatever the
-  # prefix. The digits are capped so a freak number cannot overflow bigint.
+  # prefix unless `pattern` names one. The digits are capped so a freak number
+  # cannot overflow bigint.
   #
   # Orders, invoices and transactions only read rows from the last day of the
   # previous year on - a number of this year sits on a row made this year, give
   # or take a day for the clock - and a number a window misses is skipped on its
   # unique index. Receipts have no unique index, so nothing would catch a number
   # issued twice: their scan has no window and sees a number written long
-  # before. It runs from `sequence_seed/2` - the first value of a scope-year, and
-  # the no-row path of `lift_sequence/3` - never from the taken-number
+  # before. It runs from `sequence_seed/3` - the first value of a scope-year, and
+  # the no-row path of `lift_sequence/4` - never from the taken-number
   # look-ahead, which receipts do not go through.
   defp highest_number_of_year(scope, year, pattern \\ nil) do
     pattern = pattern || "-#{year}-([0-9]{1,15})$"
