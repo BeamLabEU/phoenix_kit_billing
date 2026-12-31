@@ -6,6 +6,9 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
   and other template-callable utilities.
   """
 
+  use Gettext, backend: PhoenixKitBilling.Gettext
+
+  alias PhoenixKit.Utils.Date, as: UtilsDate
   alias PhoenixKitBilling.Web.InvoiceDetail.TimelineEvent
 
   @doc """
@@ -228,8 +231,8 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
     paid? = Decimal.positive?(invoice.paid_amount || Decimal.new(0))
 
     case not paid? && open_record(invoice, fn _ -> true end) do
-      %{"provider" => provider} when is_binary(provider) ->
-        if PhoenixKitBilling.Providers.closes_checkout?(provider),
+      %{"provider" => provider, "provider_session_id" => id} when is_binary(provider) ->
+        if PhoenixKitBilling.Providers.closes_checkout?(provider, id),
           do: {:closed, provider},
           else: {:left_open, provider}
 
@@ -291,6 +294,31 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
       _ -> paid
     end
   end
+
+  @doc "Why the outcome of an unresolved refund is not known."
+  def refund_pending_reason(%{"state" => "not_recorded"}),
+    do: gettext("The provider made it, but it could not be recorded on the invoice.")
+
+  def refund_pending_reason(%{"state" => "sending"} = pending),
+    do:
+      gettext("The request was sent at %{time} and no answer has been noted.",
+        time: shown_time(pending["last_sent_at"])
+      )
+
+  def refund_pending_reason(_pending),
+    do: gettext("The provider did not say whether the refund was made.")
+
+  @doc "A stored ISO 8601 time or a `DateTime`, in the site's format."
+  def shown_time(%DateTime{} = at), do: UtilsDate.format_datetime_full_with_user_format(at)
+
+  def shown_time(at) when is_binary(at) do
+    case DateTime.from_iso8601(at) do
+      {:ok, time, _offset} -> shown_time(time)
+      _ -> at
+    end
+  end
+
+  def shown_time(_at), do: "-"
 
   @doc """
   Formats payment method name for display.

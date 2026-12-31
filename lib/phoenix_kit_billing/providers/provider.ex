@@ -223,7 +223,11 @@ defmodule PhoenixKitBilling.Providers.Provider do
 
   - `{:ok, refund_result}` - Refund created
   - `{:error, :already_refunded}` - Transaction already refunded
-  - `{:error, reason}` - Refund failed
+  - `{:error, {:outcome_unknown, reason}}` - no telling whether the refund was made
+    (no answer, a server error): the request is not repeated blindly
+  - `{:error, :refund_failed_use_new_key}` - the refund made under this key failed
+    and keeps it: nothing is on the way, only another key asks again
+  - `{:error, reason}` - refused: no money moved
   """
   @callback create_refund(
               provider_transaction_id :: String.t(),
@@ -292,7 +296,8 @@ defmodule PhoenixKitBilling.Providers.Provider do
 
   Called by the webhook processor after a refund failed and was put back on its
   invoice, so the ledger matches the provider even when a replacement refund was
-  reported (and skipped as already booked) before the failure arrived.
+  reported (and skipped as already booked) before the failure arrived. Also asked
+  before an admin's word that a refund did not go through is taken.
 
   `payment_id` is the id billing recorded the payment under (a charge or a
   payment intent). Returns `{:ok, %{amount_refunded_total: minor_units, currency:
@@ -304,5 +309,38 @@ defmodule PhoenixKitBilling.Providers.Provider do
               {:ok, %{amount_refunded_total: non_neg_integer(), currency: String.t()}}
               | {:error, term()}
 
-  @optional_callbacks detach_payment_method: 1, expire_checkout_session: 1, refunded_total: 1
+  @doc """
+  `refunded_total/1` for a caller that knows what the payment was made in:
+  `assumed_currency` stands in when the provider's record names none.
+
+  Optional: only for a provider whose payment record may have no currency.
+  """
+  @callback refunded_total(payment_id :: String.t(), assumed_currency :: String.t() | nil) ::
+              {:ok, %{amount_refunded_total: non_neg_integer(), currency: String.t()}}
+              | {:error, term()}
+
+  @doc """
+  Whether the refund sent under `idempotency_key` for `payment_id` was made. Asked
+  before an admin's word that it was not is taken.
+
+  Optional: for a provider without `refunded_total/1` that lists a payment's refunds.
+  """
+  @callback refund_made?(payment_id :: String.t(), idempotency_key :: String.t()) ::
+              {:ok, boolean()} | {:error, term()}
+
+  @doc """
+  Whether `expire_checkout_session/1` could ever close this session. Answered without
+  the provider's keys, so a session that cannot be closed reads the same with the
+  provider switched off.
+
+  Optional: without it every session of a provider that closes them is closable.
+  """
+  @callback closable_checkout_session?(session_id :: String.t()) :: boolean()
+
+  @optional_callbacks detach_payment_method: 1,
+                      closable_checkout_session?: 1,
+                      expire_checkout_session: 1,
+                      refunded_total: 1,
+                      refunded_total: 2,
+                      refund_made?: 2
 end

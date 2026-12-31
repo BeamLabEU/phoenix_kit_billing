@@ -372,7 +372,7 @@ defmodule PhoenixKitBilling.ProviderReplyLogsTest do
       log =
         clean!(
           capture_log(fn ->
-            assert {:error, :unexpected_response} =
+            assert {:error, {:outcome_unknown, :unexpected_response}} =
                      Providers.create_refund(:stripe, "ch_1", Decimal.new("1.00"),
                        currency: "EUR"
                      )
@@ -390,7 +390,7 @@ defmodule PhoenixKitBilling.ProviderReplyLogsTest do
       log =
         clean!(
           capture_log(fn ->
-            assert {:error, :unexpected_response} =
+            assert {:error, {:outcome_unknown, :unexpected_response}} =
                      Providers.create_refund(:stripe, "ch_1", Decimal.new("1.00"),
                        currency: "EUR"
                      )

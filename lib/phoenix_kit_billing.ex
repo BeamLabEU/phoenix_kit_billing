@@ -69,6 +69,7 @@ defmodule PhoenixKitBilling do
   alias PhoenixKitBilling.Order
   alias PhoenixKitBilling.OrderEvents
   alias PhoenixKitBilling.PaymentOption
+  alias PhoenixKitBilling.ProviderRefunds
   alias PhoenixKitBilling.Providers
   alias PhoenixKitBilling.Providers.MinorUnits
   alias PhoenixKitBilling.TaxRate
@@ -7511,7 +7512,15 @@ defmodule PhoenixKitBilling do
   - `:provider` - refund only payments of this provider
   - `:transaction_uuid` - refund only this payment
   - `:idempotency_key` - your own key for the provider calls (one per payment is
-    derived from it)
+    derived from it). It is kept on the ledger row: asked again under it, nothing is
+    sent. Without one a key is derived from what the ledger holds and the amount;
+    Stripe keeps a refusal under such a key for 24 hours, so a refund it refused is
+    refused again until then
+  - `:confirmed_another` - the `seen` of `{:refund_already_recorded, held}`: an equal
+    refund is on the invoice, and this is one more
+  - `:confirmed_repeat` - the ids of `{:refund_repeat_unconfirmed, seen}`: send the
+    unresolved refund again, or the one under a key that was called not made,
+    although another refund was recorded since
 
   `admin_user` (a user, a scope or nil) is who the ledger rows are attributed to.
   Results and errors: `PhoenixKitBilling.ProviderRefunds`. A full refund voids
@@ -7526,7 +7535,33 @@ defmodule PhoenixKitBilling do
       {:ok, _results} = Billing.refund_at_provider(invoice, %{}, nil)
   """
   def refund_at_provider(%Invoice{} = invoice, attrs \\ %{}, admin_user \\ nil),
-    do: PhoenixKitBilling.ProviderRefunds.refund(invoice, attrs, admin_user)
+    do: ProviderRefunds.refund(invoice, attrs, admin_user)
+
+  @doc """
+  What an admin does after checking at the provider that the unresolved refund
+  (`Invoice.refund_pending/1`) was not made: clears it, so that the invoice can be
+  refunded again. `key` is that mark's `"key"`, the one checked. When the refund
+  WAS made, record it on the invoice instead.
+
+  `{:ok, invoice, cleared}`, `cleared` being the mark removed (nil when there was
+  none any more), or `{:error, :refund_unresolved}`: another refund is waiting
+  now, the request may still be running, or the provider did make it (its state is
+  `"not_recorded"`: see `dismiss_unrecorded_refund/2`).
+  """
+  @spec confirm_no_refund_made(Invoice.t(), String.t()) ::
+          {:ok, Invoice.t(), map() | nil} | {:error, term()}
+  def confirm_no_refund_made(%Invoice{} = invoice, key),
+    do: ProviderRefunds.confirm_not_made(invoice, key)
+
+  @doc """
+  Clears the mark of a refund the provider made and the ledger would not take
+  (state `"not_recorded"`), once an admin has recorded it by hand or settled that
+  it needs no record. Returns what `confirm_no_refund_made/2` does.
+  """
+  @spec dismiss_unrecorded_refund(Invoice.t(), String.t()) ::
+          {:ok, Invoice.t(), map() | nil} | {:error, term()}
+  def dismiss_unrecorded_refund(%Invoice{} = invoice, key),
+    do: ProviderRefunds.dismiss_unrecorded(invoice, key)
 
   @doc """
   What `refund_at_provider/3` could refund on `invoice` right now, through
@@ -7534,7 +7569,7 @@ defmodule PhoenixKitBilling do
   recorded against them, capped by `paid_amount`.
   """
   def provider_refundable_amount(%Invoice{} = invoice, provider \\ nil),
-    do: PhoenixKitBilling.ProviderRefunds.refundable_amount(invoice, provider)
+    do: ProviderRefunds.refundable_amount(invoice, provider)
 
   defp do_record_transaction(invoice, amount_or_fun, attrs, admin_user) do
     result =
@@ -7611,6 +7646,9 @@ defmodule PhoenixKitBilling do
         # leaving the column out of step with the ledger.
         invoice_broadcasts = apply_transaction_to_invoice(locked, amount, transaction)
         if Decimal.positive?(amount), do: close_booked_charge(locked, transaction)
+        # A refund now on the ledger may be the one whose outcome was unknown.
+        if Decimal.negative?(amount),
+          do: ProviderRefunds.settle_booked(fetch_locked_invoice(locked), transaction)
 
         transaction_broadcast =
           if Decimal.negative?(amount),

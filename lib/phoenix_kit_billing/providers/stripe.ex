@@ -465,11 +465,19 @@ defmodule PhoenixKitBilling.Providers.Stripe do
   def create_refund(provider_transaction_id, amount, opts) do
     with {:ok, config} <- ensure_configured(),
          {:ok, params} <- build_refund_params(provider_transaction_id, amount, opts) do
-      case stripe_response(:post, "/refunds", params, config, idempotency_headers(opts)) do
+      case stripe_response(
+             :post,
+             "/refunds",
+             params,
+             config,
+             idempotency_headers(opts),
+             [],
+             &refund_failure/2
+           ) do
         {:ok,
          %{"id" => id, "amount" => amount_cents, "currency" => currency, "status" => status} =
              refund, response} ->
-          with {:ok, refunded_amount} <- MinorUnits.from_minor_units(amount_cents, currency) do
+          with {:ok, refunded_amount} <- from_refund_units(amount_cents, currency) do
             {:ok,
              %RefundResult{
                id: id,
@@ -498,7 +506,7 @@ defmodule PhoenixKitBilling.Providers.Stripe do
             "Stripe refund response missing an expected field (refund #{provider_id(id)})"
           )
 
-          {:error, :unexpected_response}
+          {:error, {:outcome_unknown, :unexpected_response}}
 
         {:error, %{"code" => "charge_already_refunded"}} ->
           {:error, :already_refunded}
@@ -509,6 +517,24 @@ defmodule PhoenixKitBilling.Providers.Stripe do
       end
     end
   end
+
+  # Stripe made the refund; only its amount cannot be read.
+  defp from_refund_units(amount_cents, currency) when is_integer(amount_cents) do
+    with {:error, reason} <- MinorUnits.from_minor_units(amount_cents, currency),
+         do: {:error, {:outcome_unknown, reason}}
+  end
+
+  defp from_refund_units(_amount, _currency),
+    do: {:error, {:outcome_unknown, :unexpected_response}}
+
+  # The statuses that say no refund was made. Anything else (a server error, a key
+  # still in use, no answer) leaves that open, and so does a key already used with
+  # other parameters: a request under it got through before.
+  defp refund_failure(%{"type" => "idempotency_error"} = error, _status),
+    do: {:outcome_unknown, error}
+
+  defp refund_failure(error, status) when status in [400, 401, 402, 403, 404, 429], do: error
+  defp refund_failure(error, _status), do: {:outcome_unknown, error}
 
   defp replayed?(response),
     do: Req.Response.get_header(response, "idempotent-replayed") == ["true"]
@@ -685,7 +711,17 @@ defmodule PhoenixKitBilling.Providers.Stripe do
   end
 
   # `stripe_request/5` with the response, for a caller that reads a header.
-  defp stripe_response(method, path, body, config, extra_headers, req_options \\ []) do
+  # `req_options` are added to the request; `on_error` gets an error with its HTTP
+  # status (nil when no answer came).
+  defp stripe_response(
+         method,
+         path,
+         body,
+         config,
+         extra_headers,
+         req_options,
+         on_error \\ &error_only/2
+       ) do
     url = "https://api.stripe.com/v1#{path}"
 
     headers =
@@ -717,16 +753,18 @@ defmodule PhoenixKitBilling.Providers.Stripe do
       {:ok, %{status: status, body: response_body} = response} when status in 200..299 ->
         {:ok, response_body, response}
 
-      {:ok, %{status: _status, body: %{"error" => error}}} ->
-        {:error, error}
+      {:ok, %{status: status, body: %{"error" => error}}} ->
+        {:error, on_error.(error, status)}
 
       {:ok, %{status: status, body: body}} ->
-        {:error, %{"status" => status, "body" => body}}
+        {:error, on_error.(%{"status" => status, "body" => body}, status)}
 
       {:error, reason} ->
-        {:error, reason}
+        {:error, on_error.(reason, nil)}
     end
   end
+
+  defp error_only(error, _status), do: error
 
   defp encode_body(map) when is_map(map) do
     map
