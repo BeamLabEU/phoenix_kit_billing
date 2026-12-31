@@ -334,7 +334,8 @@ ones without asking, so that nothing waits for them again. The provider's own
 `checkout.expired` (Stripe's `checkout.session.expired`; an expired session takes no
 more money) ends a `:checkout_unanswered` wait too (`checkout_session_expired/2`), once
 no session on record is open or unaccounted for - one at a provider that cannot close
-sessions stays open and keeps the wait. It is noted in
+sessions stays open and keeps the wait (one a later page replaced is marked replaced and
+keeps nothing, though it can still be paid). It is noted in
 `metadata["payment_uncertain_lifted"]` and the activity `billing.checkout_flag_lifted`,
 and what follows "no payment was taken" follows. A flag of another reason stays, and so
 does one when the event is about a session settled before (delivered again, or replaced).

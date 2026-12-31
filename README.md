@@ -303,7 +303,8 @@ provider cannot say about one, no new link is made (one the keys do not know, or
 whose provider is switched off or gone, does not stop it). A refund that voids
 the invoice closes every recorded session. If closure fails or the provider has
 no closure API, a previously issued hosted URL can remain payable until it
-expires.
+expires. Subscribe the Stripe endpoint to `checkout.session.expired`: it ends a
+wait for a session Stripe could not answer for.
 
 ### Delayed payment methods (SEPA, ACH, Bacs)
 
