@@ -18,6 +18,7 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
   alias PhoenixKitBilling.CheckoutClosing
   alias PhoenixKitBilling.Errors
   alias PhoenixKitBilling.{Invoice, PaymentMethod, Subscription, WebhookProcessor}
+  alias PhoenixKitBilling.Providers
   alias PhoenixKitBilling.Providers.Types.CheckoutSession
   alias PhoenixKitBilling.Web.InvoiceDetail.Helpers
 
@@ -561,6 +562,146 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
     {subscription, invoice}
   end
 
+  # The retry queued when the wait ends runs within the hour in which the job that
+  # flagged the invoice finished, and a finished job must not hold the next day's place.
+  describe "the retry after a wait ended" do
+    defp declines do
+      Req.Test.stub(__MODULE__, fn conn ->
+        conn
+        |> Plug.Conn.put_status(402)
+        |> Req.Test.json(%{"error" => %{"type" => "card_error", "code" => "card_declined"}})
+      end)
+    end
+
+    defp queue_retry!(subscription, opts \\ []) do
+      {:ok, _} =
+        %{
+          subscription_uuid: subscription.uuid,
+          period_end: DateTime.to_iso8601(subscription.current_period_end)
+        }
+        |> SubscriptionDunningWorker.new(opts)
+        |> Oban.insert()
+    end
+
+    defp run_queued, do: capture_log(fn -> Oban.drain_queue(queue: :billing) end)
+
+    test "declined soon after the run that flagged, queues the next day, once" do
+      {subscription, invoice} = billed_past_session(4 * @day)
+      subscription = past_due!(subscription)
+      stripe(expire: :down)
+
+      queue_retry!(subscription)
+      run_queued()
+      assert %{"reason" => ":checkout_unanswered"} = flag(invoice)
+      assert dunning_queued() == []
+
+      counted = stored(subscription).renewal_attempts
+      expired_event(invoice, "cs_past")
+      declines()
+      run_queued()
+
+      assert stored(subscription).renewal_attempts == counted + 1
+      assert [%{state: "scheduled"}] = dunning_queued()
+
+      # Another retry run while that one waits adds none beside it.
+      queue_retry!(subscription, unique: [states: [:available]])
+      run_queued()
+
+      assert stored(subscription).renewal_attempts == counted + 2
+      assert [%{state: "scheduled"}] = dunning_queued()
+    end
+
+    test "leaves the next day to a retry that has been waiting for more than an hour" do
+      subscription = past_due!(due!())
+      declines()
+      queue_retry!(subscription, schedule_in: 86_400)
+      Repo.query!("update oban_jobs set inserted_at = inserted_at - interval '2 hours'")
+
+      queue_retry!(subscription, unique: [states: [:available]])
+      run_queued()
+
+      assert [%{state: "scheduled"}] = dunning_queued()
+    end
+  end
+
+  # A run that claims an invoice under a flag marks nothing. Should the flag go before
+  # the charge's transaction, the card is not asked with no mark on the invoice.
+  describe "a flag lifted between a run's two steps" do
+    # Stripe says nothing about a session four days past its expiry: the customer's
+    # click flags the invoice, and the subscription stays active and due.
+    defp flagged_by_click(card) do
+      subscription = due!(card)
+      invoice = subscription |> period_invoice!() |> with_session("cs_past", :stripe, -4 * @day)
+      stripe(expire: :down)
+
+      capture_log(fn ->
+        assert {:error, :payment_under_review} =
+                 Billing.create_checkout_session(stored(invoice), :stripe, success_url: "/s")
+      end)
+
+      assert %{"reason" => ":checkout_unanswered"} = flag(invoice)
+      requests()
+      {subscription, invoice}
+    end
+
+    # `trigger` runs where `due?` is looked at outside the two transactions.
+    defp run_with_gap(subscription, trigger) do
+      due? = fn _locked ->
+        unless Repo.in_transaction?(), do: trigger.()
+        true
+      end
+
+      SubscriptionCharge.run(stored(subscription),
+        description: "Subscription renewal",
+        due?: due?,
+        declined: fn _locked, reason -> {:declined, reason} end
+      )
+    end
+
+    # The node goes down past the request for the charge.
+    defp charge_never_answered do
+      test_pid = self()
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        send(test_pid, {:request, conn.method, conn.request_path, Repo.in_transaction?()})
+        raise "the node went down"
+      end)
+    end
+
+    defp charge_path("stripe"), do: "POST /v1/payment_intents"
+    defp charge_path("everypay"), do: "payments/mit"
+
+    defp lift(:expired, invoice), do: expired_event(invoice, "cs_past")
+
+    defp lift(:admin, invoice),
+      do: {:ok, _} = Billing.confirm_no_payment_taken(stored(invoice))
+
+    for card <- ["stripe", "everypay"], trigger <- [:expired, :admin] do
+      test "#{trigger}, card at #{card}: nothing is asked until a run has marked the invoice" do
+        {subscription, invoice} = flagged_by_click(unquote(card))
+
+        assert {:ok, :skipped} =
+                 run_with_gap(subscription, fn -> lift(unquote(trigger), invoice) end)
+
+        assert flag(invoice) == nil
+        assert paths() == []
+
+        charge_never_answered()
+
+        capture_log(fn ->
+          assert_raise RuntimeError, fn -> renew(subscription) end
+        end)
+
+        assert [the_charge] = paths()
+        assert the_charge =~ charge_path(unquote(card))
+        assert %{"reason" => ":charge_started"} = flag(invoice)
+
+        capture_log(fn -> renew(subscription) end)
+        assert paths() == []
+      end
+    end
+  end
+
   describe "a session past its expiry that billing never closed" do
     test "is still asked about, and never charged when it was paid" do
       {subscription, invoice} = billed_past_session(60)
@@ -1085,6 +1226,126 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
   end
 
   # -- a dunning retry --------------------------------------------------------------
+
+  describe "a void refused after one of its sessions was closed" do
+    # The page a customer is sent back to is the one handed out last: here `cs_live`,
+    # which the provider confirms closed. What it says about `cs_old` refuses the void.
+    defp refused_void(old_answer, old_expires_in \\ 3600, opts \\ []) do
+      invoice = sent_invoice!()
+      two_sessions(invoice, "cs_old", "cs_live")
+
+      set_checkout(invoice, "cs_old", %{"expires_at" => ago(-old_expires_in)})
+      stripe(expire: %{"cs_old" => old_answer, "cs_live" => :closed})
+
+      {result, _log} = with_log(fn -> Billing.void_invoice(stored(invoice), "x", opts) end)
+      {result, invoice}
+    end
+
+    defp assert_live_page_gone(invoice) do
+      assert stored(invoice).status == "sent"
+      assert %{"closed_reason" => "void_refused", "closed_at" => at} = checkout(invoice)
+      assert is_binary(at)
+      assert Billing.open_checkout(stored(invoice).metadata) == nil
+    end
+
+    defp old_record(invoice), do: hd(checkout(invoice)["earlier"])
+
+    test "because another cannot be asked about" do
+      {result, invoice} = refused_void(:down)
+
+      assert {:error, {:checkout_not_closed, _}} = result
+      assert_live_page_gone(invoice)
+      assert old_record(invoice)["closed_at"] == nil
+    end
+
+    test "because another was paid through" do
+      {result, invoice} = refused_void(:completed)
+
+      assert {:error, :checkout_completed} = result
+      assert_live_page_gone(invoice)
+    end
+
+    test "because another was not answered for in time" do
+      {result, invoice} = refused_void(:down, -4 * @day)
+
+      assert {:error, :payment_under_review} = result
+      assert_live_page_gone(invoice)
+    end
+
+    test "under the row lock, by what arrived while it was being closed" do
+      invoice = sent_invoice!() |> with_session("cs_live")
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        {:ok, _} = Billing.put_payment_uncertain(stored(invoice), "stripe", :charge_interrupted)
+        Req.Test.json(conn, %{"status" => "expired"})
+      end)
+
+      capture_log(fn ->
+        assert {:error, :payment_under_review} = Billing.void_invoice(stored(invoice), "x")
+      end)
+
+      assert_live_page_gone(invoice)
+    end
+
+    test "because sessions kept being opened while it closed them" do
+      invoice = sent_invoice!() |> with_session("cs_0")
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        opened = Process.get(:opened, 0) + 1
+        Process.put(:opened, opened)
+        current = stored(invoice)
+
+        record = %{
+          "provider" => "stripe",
+          "provider_session_id" => "cs_#{opened}",
+          "created_at" => ago(0),
+          "expires_at" => ago(-3600)
+        }
+
+        current
+        |> Ecto.Changeset.change(metadata: CheckoutClosing.replace(current.metadata, record))
+        |> Repo.update!()
+
+        Req.Test.json(conn, %{"status" => "expired"})
+      end)
+
+      capture_log(fn ->
+        assert {:error, :checkout_reopened} = Billing.void_invoice(stored(invoice), "x")
+      end)
+
+      assert stored(invoice).status == "sent"
+      records = CheckoutClosing.records(stored(invoice).metadata)
+      first = Enum.find(records, &(&1["provider_session_id"] == "cs_0"))
+      assert first["closed_reason"] == "void_refused"
+    end
+
+    test "leaves open what the provider did not confirm closed" do
+      invoice = sent_invoice!()
+      two_sessions(invoice, "cs_old", "cs_live")
+      stripe(expire: %{"cs_old" => :completed, "cs_live" => :down})
+
+      capture_log(fn ->
+        assert {:error, :checkout_completed} = Billing.void_invoice(stored(invoice), "x")
+      end)
+
+      assert checkout(invoice)["closed_at"] == nil
+    end
+
+    test "and the provider's later word that it expired still answers for it" do
+      invoice = sent_invoice!() |> with_session("cs_live")
+
+      set_checkout(invoice, "cs_live", %{
+        "closed_at" => ago(0),
+        "closed_reason" => "void_refused"
+      })
+
+      {:ok, _} = Billing.put_payment_uncertain(stored(invoice), "stripe", :checkout_unanswered)
+
+      expired_event(invoice, "cs_live")
+
+      assert flag(invoice) == nil
+    end
+  end
 
   describe "a dunning retry" do
     test "closes the session before it charges" do
@@ -1734,6 +1995,47 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
       assert %{"reason" => ":charge_interrupted"} = Invoice.payment_uncertain(stored(invoice))
     end
 
+    test "money recorded in full another way drops the wait for the session" do
+      {_subscription, invoice} = left_unanswered()
+
+      capture_log(fn -> {:ok, _} = Billing.mark_invoice_paid(stored(invoice)) end)
+
+      assert stored(invoice).status == "paid"
+      assert flag(invoice) == nil
+    end
+
+    test "money recorded in full does not drop a doubt about another charge" do
+      invoice = sent_invoice!() |> with_session("cs_one")
+      stripe(expire: :closed)
+      {:ok, _} = Billing.put_payment_uncertain(stored(invoice), "everypay", :charge_interrupted)
+
+      capture_log(fn -> {:ok, _} = Billing.mark_invoice_paid(stored(invoice)) end)
+
+      assert stored(invoice).status == "paid"
+      assert %{"reason" => ":charge_interrupted"} = flag(invoice)
+    end
+
+    test "not the failure of a session the invoice does not hold" do
+      {subscription, invoice} = at_the_end(:cap)
+      stripe(expire: :down)
+      capture_log(fn -> dun(subscription) end)
+      assert flag(invoice)
+      # Beside the open one, an earlier session whose payment failed long ago.
+      current = stored(invoice)
+      failed = %{"provider_session_id" => "cs_failed", "closed_at" => ago(10)}
+      failed = Map.put(failed, "closed_reason", "payment_failed")
+
+      current
+      |> Ecto.Changeset.change(
+        metadata: put_in(current.metadata, ["checkout", "earlier"], [failed])
+      )
+      |> Repo.update!()
+
+      :ok = Billing.mark_checkout_session_closed(invoice.uuid, "cs_other", "payment_failed")
+
+      assert %{"reason" => ":checkout_unanswered"} = flag(invoice)
+    end
+
     test "a record of a broken shape does not fail the payment" do
       invoice = sent_invoice!() |> with_session("cs_one")
       set_checkout(invoice, "cs_one", %{"earlier" => ["not a record"]})
@@ -1807,6 +2109,222 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
       capture_log(fn -> {:ok, _} = Billing.mark_invoice_paid(stored(invoice)) end)
 
       assert Enum.count(paths(), &(&1 == "GET /v1/checkout/sessions/cs_500")) == 1
+    end
+  end
+
+  # -- the provider reports a session expired ---------------------------------------
+
+  defp expired_event(invoice, session_id) do
+    {:ok, event} =
+      Providers.handle_webhook_event(:stripe, %{
+        "id" => "evt_#{System.unique_integer([:positive])}",
+        "type" => "checkout.session.expired",
+        "data" => %{
+          "object" => %{"id" => session_id, "metadata" => %{"invoice_uuid" => invoice.uuid}}
+        }
+      })
+
+    capture_log(fn -> assert {:ok, :expired} = WebhookProcessor.process(event) end)
+  end
+
+  defp flag(invoice), do: Invoice.payment_uncertain(stored(invoice))
+
+  # Four days past its expiry with no answer about it: flagged, the record closed.
+  defp left_unanswered do
+    {subscription, invoice} = billed_past_session(4 * @day)
+    stripe(expire: :down)
+    capture_log(fn -> assert {:ok, :payment_uncertain} = renew(subscription) end)
+    requests()
+    assert %{"reason" => ":checkout_unanswered"} = flag(invoice)
+    assert checkout(invoice)["closed_reason"] == "unanswered"
+    {subscription, invoice}
+  end
+
+  describe "checkout.session.expired for a session an invoice waits for" do
+    test "ends the wait on the provider's word, and the retry charges" do
+      {subscription, invoice} = left_unanswered()
+
+      expired_event(invoice, "cs_past")
+
+      assert flag(invoice) == nil
+      assert checkout(invoice)["closed_reason"] == "expired"
+
+      assert %{"by" => "provider", "session_id" => "cs_past", "reason" => "checkout_expired"} =
+               stored(invoice).metadata["payment_uncertain_lifted"]
+
+      row = assert_activity_logged("billing.checkout_flag_lifted", resource_uuid: invoice.uuid)
+      assert row.actor_uuid == nil
+      refute_activity_logged("billing.payment_uncertain_cleared")
+
+      assert [_] = dunning_queued()
+      assert {:ok, %Subscription{status: "active"}} = dun(subscription)
+      assert paths() == ["POST /v1/payment_intents"]
+    end
+
+    test "keeps who lifted it through a later change of the invoice" do
+      {_subscription, invoice} = left_unanswered()
+      expired_event(invoice, "cs_past")
+
+      changeset = Invoice.changeset(stored(invoice), %{metadata: %{"note" => "x"}})
+
+      assert %{"by" => "provider"} =
+               Ecto.Changeset.get_field(changeset, :metadata)["payment_uncertain_lifted"]
+    end
+
+    test "after the attempts cap, lets dunning end the subscription" do
+      {subscription, invoice} = at_the_end(:cap)
+      stripe(expire: :down)
+      capture_log(fn -> assert {:ok, :payment_uncertain} = dun(subscription) end)
+      # Dunning's end does not wait: the session is still on record as open.
+      assert %{"reason" => ":checkout_unanswered"} = flag(invoice)
+      assert checkout(invoice)["closed_at"] == nil
+      requests()
+
+      expired_event(invoice, "cs_end")
+
+      assert flag(invoice) == nil
+      capture_log(fn -> dun(subscription) end)
+      assert stored(subscription).status == "cancelled"
+      assert stored(invoice).status == "void"
+      refute charged?(paths())
+    end
+
+    test "of an ended subscription voids its invoice" do
+      {subscription, invoice} = left_unanswered()
+
+      capture_log(fn ->
+        {:ok, _} = Billing.cancel_subscription(stored(subscription), immediately: true)
+      end)
+
+      expired_event(invoice, "cs_past")
+
+      assert flag(invoice) == nil
+      assert stored(invoice).status == "void"
+      row = assert_activity_logged("billing.invoice_voided", resource_uuid: invoice.uuid)
+      assert row.actor_uuid == nil
+    end
+
+    test "of an ended subscription whose invoice is void already just ends the wait" do
+      {subscription, invoice} = left_unanswered()
+
+      stored(invoice) |> Ecto.Changeset.change(status: "void") |> Repo.update!()
+
+      capture_log(fn ->
+        {:ok, _} = Billing.cancel_subscription(stored(subscription), immediately: true)
+      end)
+
+      log = expired_event(invoice, "cs_past")
+
+      assert flag(invoice) == nil
+      refute log =~ "left open"
+      refute_activity_logged("billing.invoice_voided", resource_uuid: invoice.uuid)
+    end
+
+    test "leaves the wait while another session is unaccounted for" do
+      {subscription, invoice} = billed_past_session(4 * @day)
+      two_sessions(invoice, "cs_past", "cs_new")
+      set_checkout(invoice, "cs_past", %{"expires_at" => ago(4 * @day)})
+      set_checkout(invoice, "cs_new", %{"expires_at" => ago(4 * @day)})
+      stripe(expire: :down)
+      capture_log(fn -> assert {:ok, :payment_uncertain} = renew(subscription) end)
+
+      expired_event(invoice, "cs_past")
+      assert flag(invoice)
+
+      expired_event(invoice, "cs_new")
+      assert flag(invoice) == nil
+    end
+
+    test "leaves the wait while another session is open at a provider that cannot close it" do
+      {_subscription, invoice} = left_unanswered()
+      current = stored(invoice)
+
+      open = %{
+        "provider" => "everypay",
+        "provider_session_id" => "ep_open",
+        "created_at" => DateTime.to_iso8601(DateTime.utc_now())
+      }
+
+      current
+      |> Ecto.Changeset.change(
+        metadata: put_in(current.metadata, ["checkout", "earlier"], [open])
+      )
+      |> Repo.update!()
+
+      expired_event(invoice, "cs_past")
+
+      assert %{"reason" => ":checkout_unanswered"} = flag(invoice)
+      assert checkout(invoice)["closed_reason"] == "expired"
+      refute_activity_logged("billing.checkout_flag_lifted")
+    end
+
+    test "does not lift a doubt of another kind" do
+      invoice = sent_invoice!() |> with_session("cs_past", :stripe, -@day)
+      {:ok, _} = Billing.put_payment_uncertain(invoice, "stripe", :charge_interrupted)
+
+      expired_event(invoice, "cs_past")
+
+      assert %{"reason" => ":charge_interrupted"} = flag(invoice)
+      assert checkout(invoice)["closed_reason"] == "expired"
+    end
+
+    test "delivered again, or for a session replaced long ago, lifts no later wait" do
+      {_subscription, invoice} = left_unanswered()
+      expired_event(invoice, "cs_past")
+
+      # Another wait, on another session, and the old one's records as they can be:
+      # settled, or replaced without having been closed at the provider.
+      current = stored(invoice)
+      at = DateTime.to_iso8601(DateTime.utc_now())
+
+      metadata =
+        Map.put(current.metadata, "checkout", %{
+          "provider" => "stripe",
+          "provider_session_id" => "cs_new",
+          "closed_at" => at,
+          "closed_reason" => "unanswered",
+          "earlier" => [
+            current.metadata["checkout"],
+            %{
+              "provider" => "stripe",
+              "provider_session_id" => "cs_replaced",
+              "closed_at" => at,
+              "closed_reason" => "replaced"
+            }
+          ]
+        })
+
+      current = current |> Ecto.Changeset.change(metadata: metadata) |> Repo.update!()
+      {:ok, _} = Billing.put_payment_uncertain(current, "stripe", :checkout_unanswered)
+
+      for old <- ["cs_past", "cs_replaced", "cs_never_recorded"] do
+        expired_event(invoice, old)
+        assert %{"reason" => ":checkout_unanswered"} = flag(invoice), old
+      end
+    end
+
+    test "for a session settled long ago lifts nothing, even with no other awaited" do
+      invoice = sent_invoice!() |> with_session("cs_replaced")
+
+      set_checkout(invoice, "cs_replaced", %{"closed_at" => ago(0), "closed_reason" => "replaced"})
+
+      {:ok, _} = Billing.put_payment_uncertain(stored(invoice), "stripe", :checkout_unanswered)
+
+      expired_event(invoice, "cs_replaced")
+
+      assert %{"reason" => ":checkout_unanswered"} = flag(invoice)
+      refute_activity_logged("billing.checkout_flag_lifted")
+    end
+
+    test "for an old session never closed leaves the wait for the newer one" do
+      invoice = sent_invoice!()
+      two_sessions(invoice, "cs_old", "cs_new")
+      set_checkout(invoice, "cs_new", %{"closed_at" => ago(0), "closed_reason" => "unanswered"})
+      {:ok, _} = Billing.put_payment_uncertain(stored(invoice), "stripe", :checkout_unanswered)
+
+      expired_event(invoice, "cs_old")
+
+      assert %{"reason" => ":checkout_unanswered"} = flag(invoice)
     end
   end
 end

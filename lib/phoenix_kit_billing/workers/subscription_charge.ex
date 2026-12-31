@@ -16,6 +16,10 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   holds for an invoice paid only in part, too. One set to cancel is not moved on. A
   refund that failed at the provider, and a void by hand, leave the period to be charged.
 
+  A card is asked only under the run's own mark. An invoice claimed without one that has
+  become chargeable by the second transaction (that refund failed, a flag was lifted) is
+  left to the next run, which marks it before the card is asked.
+
   It takes two transactions:
 
     1. Under the subscription's row lock, find or create the invoice, and commit. The
@@ -233,7 +237,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   Charges the subscription for its current period.
 
   Returns `{:ok, subscription}` for a paid period, `{:ok, :skipped}` when it is not
-  due, `{:ok, :payment_uncertain}` or `{:ok, :payment_under_review}` when the invoice
+  due or the invoice became chargeable with no mark made for this run (nothing is
+  asked of the card; the next run charges), `{:ok, :payment_uncertain}` or `{:ok, :payment_under_review}` when the invoice
   waits for an admin (nothing is charged and nothing changes), `{:ok,
   :charge_in_progress}` when another run is on this charge (ask again later),
   `{:ok, :checkout_open}` when the invoice's open checkout session could not be
@@ -899,6 +904,21 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   @spec period_paid?(Subscription.t()) :: boolean()
   def period_paid?(%Subscription{} = subscription), do: closing_invoice(subscription) != nil
 
+  @doc """
+  Whether dunning can settle the current period without a charge: `period_paid?/1`,
+  except where only a refund closed it and there is no plan to move the period by. That
+  one is dunned like any other, so the attempts cap and the grace period end it; a
+  paid period is not ended over a plan that is gone.
+  """
+  @spec period_settleable?(Subscription.t()) :: boolean()
+  def period_settleable?(%Subscription{} = subscription) do
+    case closing_invoice(subscription) do
+      nil -> false
+      %Invoice{status: "paid"} -> true
+      _refunded -> subscription.subscription_type != nil
+    end
+  end
+
   # The invoice that closes the current period: a paid one, or, with no invoice of the
   # period left standing, the one a full refund voided.
   defp closing_invoice(%Subscription{} = subscription) do
@@ -1404,15 +1424,21 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     current = locked && lock_invoice(invoice, repo)
 
     cond do
-      due && current && reopened?(locked, current, mark, handled) ->
-        :checkout_reopened
-
-      due && current ->
-        settle_due(locked, current, mark, opts, repo)
-
-      true ->
+      !(due && current) ->
         _ = current && set_aside(current, mark)
         :skipped
+
+      # A card is asked only under this run's own mark. Claimed with none (closed by a
+      # refund, under a flag), the invoice has since become chargeable: the refund failed,
+      # the flag was lifted. The next run claims it, and marks it before the charge.
+      mark == nil and charge_follows?(locked, current, mark) ->
+        :skipped
+
+      reopened?(locked, current, mark, handled) ->
+        :checkout_reopened
+
+      true ->
+        settle_due(locked, current, mark, opts, repo)
     end
   end
 

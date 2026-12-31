@@ -192,6 +192,7 @@ defmodule PhoenixKitBilling.Invoice do
   # trail of payments not booked and of charges that may have gone through,
   # `metadata["charge_keys_spent"]` moves Stripe's idempotency key on after one, and
   # `metadata["refund_pending"]` of a refund whose outcome is unknown.
+  # `metadata["payment_uncertain_lifted"]` says the provider, not an admin, ended a wait.
   @billing_owned_metadata [
     "void",
     "pay_link_generation",
@@ -199,6 +200,7 @@ defmodule PhoenixKitBilling.Invoice do
     "refund_failures",
     "unbooked_payments",
     "payment_uncertain",
+    "payment_uncertain_lifted",
     "charge_keys_spent",
     "refund_pending",
     "refunds_dismissed"

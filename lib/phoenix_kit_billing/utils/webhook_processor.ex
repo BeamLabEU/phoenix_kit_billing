@@ -147,11 +147,16 @@ defmodule PhoenixKitBilling.WebhookProcessor do
     end
   end
 
-  defp process_event(%{type: "checkout.expired", data: data}) do
+  defp process_event(%{type: "checkout.expired", provider: provider, data: data}) do
     Logger.info("Checkout session expired: #{inspect(data[:session_id])}")
     # The invoice's recorded session is marked closed, so a void does not try to
-    # close it and a customer is not sent to it again.
-    Billing.mark_checkout_session_closed(data[:invoice_uuid], data[:session_id], "expired")
+    # close it and a customer is not sent to it again. An invoice that waited for an
+    # admin only because nobody could say what became of it waits no longer.
+    case Billing.checkout_session_expired(data[:invoice_uuid], data[:session_id]) do
+      {:lifted, before, settled} -> log_flag_lifted(before, settled, provider)
+      :ok -> :ok
+    end
+
     {:ok, :expired}
   end
 
@@ -739,6 +744,30 @@ defmodule PhoenixKitBilling.WebhookProcessor do
     )
 
     {:ok, :unmatched_refund}
+  end
+
+  # No LiveView is involved: the provider reported it. The audit rows have no actor.
+  defp log_flag_lifted(%{uuid: uuid, invoice_number: number} = before, settled, provider) do
+    Logger.info(
+      "Invoice #{number}: the provider reports its checkout session expired unpaid, so " <>
+        "nothing waits for it any more"
+    )
+
+    Activity.log("billing.checkout_flag_lifted",
+      actor_uuid: nil,
+      resource_type: "invoice",
+      resource_uuid: uuid,
+      metadata: %{"invoice_number" => number, "provider" => to_string(provider)}
+    )
+
+    if before.status != "void" and settled.status == "void" do
+      Activity.log("billing.invoice_voided",
+        actor_uuid: nil,
+        resource_type: "invoice",
+        resource_uuid: uuid,
+        metadata: %{"invoice_number" => number, "status" => settled.status}
+      )
+    end
   end
 
   defp reverse_failed_refund(row, data) do

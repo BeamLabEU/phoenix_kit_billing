@@ -296,7 +296,9 @@ void with `void_under_review: true` goes through), with
 (`close_checkout: false` skips the step) and, three days past a session's expiry, with
 `:payment_under_review`, the invoice flagged (`void_under_review: true` overrides). A
 provider that cannot close sessions voids as before; a session recorded meanwhile goes
-round again (three rounds, then `:checkout_reopened`). A refund that voids a part-paid
+round again (three rounds, then `:checkout_reopened`). A void that is refused, before the
+lock or under it, records as closed the sessions the provider confirmed closed
+(`"closed_reason": "void_refused"`). A refund that voids a part-paid
 invoice closes its recorded sessions after the commit; the refund stands whatever
 they answer, and one paid through (or unanswered for three days past its expiry) is
 flagged on the invoice for an admin.
@@ -328,7 +330,15 @@ payment (`confirm_no_payment_taken/1`), a session still payable is closed at the
 provider first: while it does not answer for one, the confirmation is refused
 (`{:error, {:checkout_still_open, until}}`, at most until the page expires), and one that
 turns out paid flags the invoice again. The records are then closed here, past-expiry
-ones without asking, so that nothing waits for them again.
+ones without asking, so that nothing waits for them again. The provider's own
+`checkout.expired` (Stripe's `checkout.session.expired`; an expired session takes no
+more money) ends a `:checkout_unanswered` wait too (`checkout_session_expired/2`), once
+no session on record is open or unaccounted for - one at a provider that cannot close
+sessions stays open and keeps the wait (one a later page replaced is marked replaced and
+keeps nothing, though it can still be paid). It is noted in
+`metadata["payment_uncertain_lifted"]` and the activity `billing.checkout_flag_lifted`,
+and what follows "no payment was taken" follows. A flag of another reason stays, and so
+does one when the event is about a session settled before (delivered again, or replaced).
 The invoice is read again under its row lock before anything is flagged: a payment
 the webhook booked, held or failed meanwhile leaves no flag. After a recorded payment
 or a hold the sessions are closed outside any transaction, each waiting 5 s at most
@@ -440,7 +450,8 @@ A currency with more than two decimal places is refused for provider refunds and
 new invoices (`:currency_too_precise`): the ledger columns are `numeric(15,2)`.
 `metadata["void"]`, `["pay_link_generation"]`, `["voided_by_refund"]`,
 `["refund_failures"]`, `["unbooked_payments"]`, `["payment_uncertain"]`,
-`["charge_keys_spent"]`, `["refund_pending"]` and `["refunds_dismissed"]` are billing's
+`["payment_uncertain_lifted"]`, `["charge_keys_spent"]`, `["refund_pending"]` and
+`["refunds_dismissed"]` are billing's
 own: `Invoice.changeset/2` keeps them.
 
 **Payments not booked, and charges that may have gone through.** A provider
@@ -597,7 +608,13 @@ and skips an invoice of it that is in the trash, making a new one.
   a charge and a retry finds it. A period paid some other way is not charged again,
   nor is one whose invoice a full refund voided (`metadata["voided_by_refund"]`, no
   other invoice of the period standing): the subscription moves on without a charge,
-  unless it is set to cancel. A
+  unless it is set to cancel. A card is asked only under the run's own mark: an
+  invoice claimed without one (closed by a full refund, under a flag) that has become
+  chargeable by the second transaction (the refund failed, the flag was lifted by
+  `checkout.expired` or "no payment was taken") is left to the next run (`:skipped`),
+  which marks it before the charge.
+  With no plan to move the period by, a refunded one is dunned like any other, so the
+  attempts cap and the grace period end it; a paid one is not ended over that. A
   decline is a handled outcome, never `{:error, _}` from `perform/1`: Oban would
   retry it within seconds and use up the dunning attempts. A charge the ledger refused
   (`:charged_not_recorded`) is not retried at all.
