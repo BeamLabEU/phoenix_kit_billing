@@ -411,6 +411,62 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
         refute has_element?(view, "##{page}-confirm-no-payment")
       end
     end
+
+    test "is not called a failed payment until it goes to an admin or is refused",
+         %{conn: conn, user: user} do
+      ends = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second)
+      grace = DateTime.utc_now() |> DateTime.add(3, :day) |> DateTime.truncate(:second)
+
+      subscription =
+        subscription!(user, %{
+          status: "past_due",
+          current_period_end: ends,
+          grace_period_end: grace
+        })
+
+      {:ok, invoice} =
+        Billing.create_invoice(user.uuid, %{
+          subscription_uuid: subscription.uuid,
+          total: Decimal.new("5.00"),
+          currency: "EUR",
+          status: "sent",
+          metadata: %{"period_end" => DateTime.to_iso8601(ends)}
+        })
+
+      page = fn mark ->
+        stored = Repo.get!(PhoenixKitBilling.Invoice, invoice.uuid)
+
+        metadata =
+          if mark,
+            do: Map.put(stored.metadata, "payment_uncertain", mark),
+            else: Map.delete(stored.metadata, "payment_uncertain")
+
+        stored |> Ecto.Changeset.change(metadata: metadata) |> Repo.update!()
+        {:ok, _view, html} = live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}")
+        html
+      end
+
+      mark = fn reason, hours ->
+        at = DateTime.utc_now() |> DateTime.add(-hours, :hour) |> DateTime.to_iso8601()
+
+        %{
+          "provider" => "stripe",
+          "reason" => reason,
+          "at" => at,
+          "request" => %{"first_sent_at" => at}
+        }
+      end
+
+      failed = "Payment Failed - Grace Period Active"
+
+      # Waiting for the next request, and with one on its way.
+      refute page.(mark.(":charge_unanswered", 0)) =~ failed
+      refute page.(mark.(":charge_started", 0)) =~ failed
+
+      # Handed to an admin, and refused.
+      assert page.(mark.(":charge_unanswered", 24)) =~ failed
+      assert page.(nil) =~ failed
+    end
   end
 
   describe "the EveryPay account currency setting" do

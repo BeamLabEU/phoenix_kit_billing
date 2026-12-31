@@ -223,6 +223,15 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
     Date.diff(DateTime.to_date(period_end), Date.utc_today())
   end
 
+  # Whether the period's charge may still be running, or is still to be asked about:
+  # neither paid nor failed yet.
+  defp charge_waiting?(nil), do: false
+
+  defp charge_waiting?(invoice) do
+    invoice.status != "paid" and
+      SubscriptionCharge.charge_in_progress?(PhoenixKitBilling.Invoice.payment_uncertain(invoice))
+  end
+
   def grace_period_remaining(%Subscription{grace_period_end: nil}), do: nil
 
   def grace_period_remaining(%Subscription{grace_period_end: grace_end}) do
