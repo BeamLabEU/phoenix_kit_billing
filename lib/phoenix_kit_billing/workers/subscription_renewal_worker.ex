@@ -41,7 +41,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
      b. Find or create the invoice of the period
      c. Charge saved payment method (see `SubscriptionCharge`)
      d. On success: extend period_end, update invoice as paid
-     e. On failure: set past_due, schedule dunning, leave the invoice open for it
+     e. On failure: set past_due, schedule dunning, leave the invoice open for it. With no
+        payment method at all, tell the customer the invoice is there to be paid
 
   ## Manual Trigger
 
@@ -69,7 +70,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
 
   alias PhoenixKit.RepoHelper
   alias PhoenixKit.Utils.Date, as: UtilsDate
-  alias PhoenixKitBilling.Subscription
+  alias PhoenixKitBilling.{Invoice, Notifications, Subscription}
   alias PhoenixKitBilling.Workers.{SubscriptionCharge, SubscriptionDunningWorker}
 
   require Logger
@@ -165,10 +166,22 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
       SubscriptionCharge.run(subscription,
         description: "Subscription renewal",
         due?: due?,
-        declined: &handle_payment_failure/2
+        declined: fn
+          locked, :no_payment_method = reason ->
+            {:pays_by_invoice, handle_payment_failure(locked, reason)}
+
+          locked, reason ->
+            handle_payment_failure(locked, reason)
+        end
       )
 
     case result do
+      # Here, after the commit, and not in dunning: only the run that found the period
+      # due gets this far, so the customer is told once.
+      {:pays_by_invoice, {:ok, past_due} = outcome} ->
+        tell_of_invoice(past_due)
+        outcome
+
       # Past due, so no renewal charges it again, and no dunning for the same reason.
       {:error, {:charged_not_recorded, _reason}} ->
         SubscriptionCharge.mark_past_due_after_charge(subscription)
@@ -180,6 +193,13 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
       other ->
         other
     end
+  end
+
+  # No card was asked, so nothing else says there is an invoice to pay, and the service
+  # stops when nobody pays it.
+  defp tell_of_invoice(%Subscription{} = subscription) do
+    with %Invoice{} = invoice <- SubscriptionCharge.current_period_invoice(subscription),
+         do: Notifications.invoice_issued(invoice)
   end
 
   # The job may have been queued before the flag was set, with the period still
