@@ -562,6 +562,56 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
     {subscription, invoice}
   end
 
+  # The retry queued when the wait ends runs within the hour in which the job that
+  # flagged the invoice finished, and a finished job must not hold the next day's place.
+  describe "the retry after a wait ended" do
+    defp declines do
+      Req.Test.stub(__MODULE__, fn conn ->
+        conn
+        |> Plug.Conn.put_status(402)
+        |> Req.Test.json(%{"error" => %{"type" => "card_error", "code" => "card_declined"}})
+      end)
+    end
+
+    defp queue_retry!(subscription, opts \\ []) do
+      {:ok, _} =
+        %{
+          subscription_uuid: subscription.uuid,
+          period_end: DateTime.to_iso8601(subscription.current_period_end)
+        }
+        |> SubscriptionDunningWorker.new(opts)
+        |> Oban.insert()
+    end
+
+    defp run_queued, do: capture_log(fn -> Oban.drain_queue(queue: :billing) end)
+
+    test "declined soon after the run that flagged, queues the next day, once" do
+      {subscription, invoice} = billed_past_session(4 * @day)
+      subscription = past_due!(subscription)
+      stripe(expire: :down)
+
+      queue_retry!(subscription)
+      run_queued()
+      assert %{"reason" => ":checkout_unanswered"} = flag(invoice)
+      assert dunning_queued() == []
+
+      counted = stored(subscription).renewal_attempts
+      expired_event(invoice, "cs_past")
+      declines()
+      run_queued()
+
+      assert stored(subscription).renewal_attempts == counted + 1
+      assert [%{state: "scheduled"}] = dunning_queued()
+
+      # Another retry run while that one waits adds none beside it.
+      queue_retry!(subscription, unique: [states: [:available]])
+      run_queued()
+
+      assert stored(subscription).renewal_attempts == counted + 2
+      assert [%{state: "scheduled"}] = dunning_queued()
+    end
+  end
+
   # A run that claims an invoice under a flag marks nothing. Should the flag go before
   # the charge's transaction, the card is not asked with no mark on the invoice.
   describe "a flag lifted between a run's two steps" do
