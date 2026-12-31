@@ -51,3 +51,25 @@ The fixes in the review of #95 apply to this branch too once it is rebased.
 - Reviewed head: 2,799 tests, 0 failures, none excluded (the PR says the full suite had not
   been run on this head). `mix precommit` passes.
 - No live provider was called, and the refund dialog was not opened in a browser.
+
+---
+
+# Second review: the merged head
+
+**Reviewed head:** `20409c9`, merged into `main` on core 3.15.0
+**Verdict:** ready; the finding above is fixed.
+
+- **EveryPay is asked now.** `made_at_provider?/2` reads the provider's running total first, for any
+  provider, and asks `refund_made?/2` only when there is none.
+- **Lock waits.** The short lock timeout of the admin pages does not carry over to the writes made
+  after the money has left.
+- **Provider answers.** For EveryPay, PayPal and Razorpay only statuses that say no money moved are
+  plain errors. An amount that cannot be read is an error, not "nothing refunded".
+
+No new findings.
+
+## Runs
+
+- Not run on this PR alone. After #96, #101, #103, #104, #98, #99, #100 and #102 were merged on
+  core 3.15.0: 3,097 tests, 0 failures. With #106 and the fixes on top: 3,107 tests, 0 failures.
+- No live provider was called, and no page was opened in a browser.
