@@ -634,6 +634,35 @@ defmodule PhoenixKitBilling.SubscriptionRefundedPeriodTest do
       {:ok, _} = Billing.reverse_failed_refund(refund, %{provider: "stripe", status: "failed"})
     end
 
+    # Paid in full again, there is nothing to charge: the run moves on at once.
+    test "of an invoice paid in full moves the period on, uncharged" do
+      subscription = due!()
+      stripe(declined())
+      renew(subscription)
+      capture_log(fn -> {:ok, _} = Billing.mark_invoice_paid(invoice(subscription)) end)
+      refund!(subscription)
+      before = stored(subscription).current_period_end
+      stripe(succeeded())
+
+      due? = fn _locked ->
+        unless Repo.in_transaction?(), do: fail_refund(subscription)
+        true
+      end
+
+      capture_log(fn ->
+        assert {:ok, %Subscription{status: "active"}} =
+                 SubscriptionCharge.run(stored(subscription),
+                   description: "Subscription renewal",
+                   due?: due?,
+                   declined: fn _locked, reason -> {:declined, reason} end
+                 )
+      end)
+
+      assert charges() == 0
+      assert invoice(subscription).status == "paid"
+      assert DateTime.compare(stored(subscription).current_period_end, before) == :gt
+    end
+
     test "leaves the invoice, payable again, to the next run" do
       subscription = refunded_part_payment!()
       stripe(succeeded())

@@ -1421,20 +1421,20 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     current = locked && lock_invoice(invoice, repo)
 
     cond do
-      # Claimed as closed by a refund, so with no mark: the refund failed since, and the
-      # invoice is open again. The next run claims it, and marks it before the charge.
-      due && current && reopened_by_failed_refund?(invoice, current) ->
-        :skipped
-
-      due && current && reopened?(locked, current, mark, handled) ->
-        :checkout_reopened
-
-      due && current ->
-        settle_due(locked, current, mark, opts, repo)
-
-      true ->
+      !(due && current) ->
         _ = current && set_aside(current, mark)
         :skipped
+
+      # Claimed as closed by a refund, so with no mark: the refund failed since, and the
+      # invoice is open again. The next run claims it, and marks it before the charge.
+      reopened_by_failed_refund?(invoice, current) ->
+        :skipped
+
+      reopened?(locked, current, mark, handled) ->
+        :checkout_reopened
+
+      true ->
+        settle_due(locked, current, mark, opts, repo)
     end
   end
 
