@@ -2248,11 +2248,17 @@ defmodule PhoenixKitBilling do
 
   @doc """
   Updates a billing profile.
+
+  `is_default: true` in `attrs` makes the profile the default even when the given
+  struct already shows it, since the stored row may say otherwise by now: a form saved
+  with the box ticked means what it shows, also when only another field was edited.
+  Without `is_default` in `attrs` the flag is left as it is.
   """
   def update_billing_profile(%BillingProfile{} = profile, attrs) do
     result =
       profile
       |> BillingProfile.changeset(attrs)
+      |> write_asked_default()
       |> save_keeping_one_default(&repo().update(&1, stale_error_field: :uuid))
 
     case result do
@@ -2285,8 +2291,9 @@ defmodule PhoenixKitBilling do
   Sets a billing profile as default.
 
   The flag is written even when the given struct already shows it: the stored row
-  may say otherwise by now. A profile that is gone is refused with
-  `{:error, changeset}`, and the current default stays.
+  may say otherwise by now. Nothing else of the struct is written or validated. A
+  profile that is gone is refused with `{:error, changeset}`, and the current default
+  stays.
   """
   def set_default_billing_profile(%BillingProfile{} = profile) do
     repo().transaction(fn ->
@@ -2298,7 +2305,7 @@ defmodule PhoenixKitBilling do
       # The clear above reaches this row too, so an unchanged field must still be
       # written, or the user is left with no default.
       profile
-      |> BillingProfile.changeset(%{is_default: true})
+      |> Ecto.Changeset.change()
       |> Ecto.Changeset.force_change(:is_default, true)
       |> repo().update(stale_error_field: :uuid)
       |> case do
@@ -2307,6 +2314,16 @@ defmodule PhoenixKitBilling do
       end
     end)
   end
+
+  # A default asked for is written though the struct shows it already: `cast/3` sees
+  # no change there.
+  defp write_asked_default(%Ecto.Changeset{params: %{"is_default" => _}} = changeset) do
+    if Ecto.Changeset.get_field(changeset, :is_default) == true,
+      do: Ecto.Changeset.force_change(changeset, :is_default, true),
+      else: changeset
+  end
+
+  defp write_asked_default(changeset), do: changeset
 
   # A user has one default profile: saving a profile that becomes the default
   # clears the flag on the user's other profiles in the same transaction, as
