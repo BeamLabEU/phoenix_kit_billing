@@ -115,7 +115,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
     cond do
       # Paid some other way (bank transfer marked paid): the period moves on, whatever
       # the attempts or the grace period say. Nothing is charged for a paid invoice.
-      SubscriptionCharge.period_paid?(subscription) ->
+      SubscriptionCharge.period_settleable?(subscription) ->
         settle_paid_period(subscription)
 
       # A charge is in progress, or its process died: `SubscriptionCharge` waits for it
@@ -198,7 +198,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
 
       # Paid while this waited for the charge: the period moves now.
       :none ->
-        if SubscriptionCharge.period_paid?(subscription) do
+        if SubscriptionCharge.period_settleable?(subscription) do
           settle_paid_period(subscription)
         else
           schedule_next_retry(subscription)

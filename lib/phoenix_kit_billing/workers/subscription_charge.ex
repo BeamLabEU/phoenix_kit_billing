@@ -901,6 +901,21 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   @spec period_paid?(Subscription.t()) :: boolean()
   def period_paid?(%Subscription{} = subscription), do: closing_invoice(subscription) != nil
 
+  @doc """
+  Whether dunning can settle the current period without a charge: `period_paid?/1`,
+  except where only a refund closed it and there is no plan to move the period by. That
+  one is dunned like any other, so the attempts cap and the grace period end it; a
+  paid period is not ended over a plan that is gone.
+  """
+  @spec period_settleable?(Subscription.t()) :: boolean()
+  def period_settleable?(%Subscription{} = subscription) do
+    case closing_invoice(subscription) do
+      nil -> false
+      %Invoice{status: "paid"} -> true
+      _refunded -> subscription.subscription_type != nil
+    end
+  end
+
   # The invoice that closes the current period: a paid one, or, with no invoice of the
   # period left standing, the one a full refund voided.
   defp closing_invoice(%Subscription{} = subscription) do

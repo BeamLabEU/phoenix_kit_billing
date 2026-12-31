@@ -538,6 +538,61 @@ defmodule PhoenixKitBilling.SubscriptionRefundedPeriodTest do
     end
   end
 
+  # -- no plan left to move by ---------------------------------------------------
+
+  describe "a subscription with no plan" do
+    defp past_due_paid_by_hand! do
+      subscription = due!()
+      stripe(declined())
+      renew(subscription)
+      capture_log(fn -> {:ok, _} = Billing.mark_invoice_paid(invoice(subscription)) end)
+      charges()
+      subscription
+    end
+
+    # Its plan's row gone from the database, the attempts used up.
+    defp without_plan(subscription, attempts) do
+      stored(subscription)
+      |> Ecto.Changeset.change(subscription_type_uuid: nil, renewal_attempts: attempts)
+      |> Repo.update!()
+
+      stripe(succeeded())
+    end
+
+    test "and a refunded period is ended over the attempts cap, uncharged" do
+      subscription = past_due_paid_by_hand!()
+      refund!(subscription)
+      without_plan(subscription, 10)
+
+      run_everything(subscription)
+
+      assert charges() == 0
+      assert stored(subscription).status == "cancelled"
+    end
+
+    test "and a refunded period counts its retries until then" do
+      subscription = past_due_paid_by_hand!()
+      refund!(subscription)
+      without_plan(subscription, 0)
+
+      run_everything(subscription)
+
+      assert charges() == 0
+      assert %Subscription{status: "past_due", renewal_attempts: 1} = stored(subscription)
+    end
+
+    # What was paid for is not ended over a plan that is gone.
+    test "and a paid period is not ended, as before" do
+      subscription = past_due_paid_by_hand!()
+      without_plan(subscription, 10)
+
+      run_everything(subscription)
+
+      assert charges() == 0
+      assert %Subscription{status: "past_due", renewal_attempts: 10} = stored(subscription)
+    end
+  end
+
   # -- the refund fails while a run is on the period -----------------------------
 
   describe "a refund that fails between a run's two steps" do

@@ -608,7 +608,9 @@ and skips an invoice of it that is in the trash, making a new one.
   nor is one whose invoice a full refund voided (`metadata["voided_by_refund"]`, no
   other invoice of the period standing): the subscription moves on without a charge,
   unless it is set to cancel. A refund that fails between a run's two transactions
-  leaves the invoice to the next run (`:skipped`), which marks it before the charge. A
+  leaves the invoice to the next run (`:skipped`), which marks it before the charge.
+  With no plan to move the period by, a refunded one is dunned like any other, so the
+  attempts cap and the grace period end it; a paid one is not ended over that. A
   decline is a handled outcome, never `{:error, _}` from `perform/1`: Oban would
   retry it within seconds and use up the dunning attempts. A charge the ledger refused
   (`:charged_not_recorded`) is not retried at all.
