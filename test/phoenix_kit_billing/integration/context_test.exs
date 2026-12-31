@@ -337,6 +337,105 @@ defmodule PhoenixKitBilling.Integration.ContextTest do
       assert default_uuids(other) == [others.uuid]
     end
 
+    test "a first profile created as default stays default" do
+      user = fixture_user()
+
+      assert {:ok, first} =
+               Billing.create_billing_profile(
+                 user,
+                 Map.put(profile_attrs("First"), "is_default", true)
+               )
+
+      assert first.is_default
+      assert default_uuids(user) == [first.uuid]
+    end
+
+    test "setting the default profile as default again keeps it" do
+      user = fixture_user()
+      {:ok, first} = Billing.create_billing_profile(user, profile_attrs("First"))
+
+      assert {:ok, %{is_default: true}} = Billing.set_default_billing_profile(first)
+      assert default_uuids(user) == [first.uuid]
+    end
+
+    # A page opened while the profile was the default, and another one is since.
+    test "a stale struct that says it is the default takes the default back" do
+      user = fixture_user()
+      {:ok, first} = Billing.create_billing_profile(user, profile_attrs("First"))
+      {:ok, second} = Billing.create_billing_profile(user, profile_attrs("Second"))
+      {:ok, _} = Billing.set_default_billing_profile(second)
+
+      assert {:ok, _} = Billing.set_default_billing_profile(first)
+      assert default_uuids(user) == [first.uuid]
+    end
+
+    test "a profile deleted meanwhile is refused and the default stays" do
+      user = fixture_user()
+      {:ok, first} = Billing.create_billing_profile(user, profile_attrs("First"))
+      {:ok, second} = Billing.create_billing_profile(user, profile_attrs("Second"))
+      Repo.delete!(second)
+
+      for stale <- [second, %{second | is_default: true}] do
+        assert {:error, %Ecto.Changeset{}} = Billing.set_default_billing_profile(stale)
+        assert default_uuids(user) == [first.uuid]
+      end
+    end
+
+    test "old incomplete data does not stop a profile becoming the default, or get rewritten" do
+      user = fixture_user()
+      {:ok, _} = Billing.create_billing_profile(user, profile_attrs("First"))
+      {:ok, second} = Billing.create_billing_profile(user, profile_attrs("Second"))
+
+      # A row saved under other rules: no last name, no display name, a lower-case VAT number.
+      set_stored(second, last_name: nil, name: nil, company_vat_number: "ee123456789")
+      old = Repo.get!(BillingProfile, second.uuid)
+
+      assert {:ok, _} = Billing.set_default_billing_profile(old)
+      assert default_uuids(user) == [second.uuid]
+
+      assert %{name: nil, company_vat_number: "ee123456789"} =
+               Repo.get!(BillingProfile, second.uuid)
+    end
+
+    test "setting a default from a stale struct overwrites nothing saved since" do
+      user = fixture_user()
+      {:ok, _} = Billing.create_billing_profile(user, profile_attrs("First"))
+      {:ok, second} = Billing.create_billing_profile(user, profile_attrs("Second"))
+      set_stored(second, name: nil, company_vat_number: "ee123456789")
+      stale = Repo.get!(BillingProfile, second.uuid)
+      set_stored(second, name: "Renamed", company_vat_number: "EE999999999")
+
+      assert {:ok, _} = Billing.set_default_billing_profile(stale)
+
+      assert %{name: "Renamed", company_vat_number: "EE999999999", is_default: true} =
+               Repo.get!(BillingProfile, second.uuid)
+    end
+
+    # The form was opened while the profile was the default, and saved after another
+    # one had become it, the box still ticked.
+    test "an update that asks for the default is written though the struct shows it" do
+      user = fixture_user()
+      {:ok, first} = Billing.create_billing_profile(user, profile_attrs("First"))
+      {:ok, second} = Billing.create_billing_profile(user, profile_attrs("Second"))
+      {:ok, _} = Billing.set_default_billing_profile(second)
+      assert first.is_default
+
+      assert {:ok, %{is_default: true, city: "Tartu"}} =
+               Billing.update_billing_profile(first, %{"is_default" => "true", "city" => "Tartu"})
+
+      assert default_uuids(user) == [first.uuid]
+    end
+
+    test "an update that does not mention the default leaves it alone" do
+      user = fixture_user()
+      {:ok, first} = Billing.create_billing_profile(user, profile_attrs("First"))
+      {:ok, second} = Billing.create_billing_profile(user, profile_attrs("Second"))
+      {:ok, _} = Billing.set_default_billing_profile(second)
+
+      assert {:ok, _} = Billing.update_billing_profile(first, %{city: "Narva"})
+      assert default_uuids(user) == [second.uuid]
+    end
+
     test "a failed save as default keeps the current default" do
       user = fixture_user()
       {:ok, first} = Billing.create_billing_profile(user, profile_attrs("First"))
@@ -365,6 +464,10 @@ defmodule PhoenixKitBilling.Integration.ContextTest do
 
   defp profile_attrs(first_name) do
     %{"type" => "individual", "first_name" => first_name, "last_name" => "Roe", "country" => "EE"}
+  end
+
+  defp set_stored(profile, fields) do
+    Repo.update_all(from(bp in BillingProfile, where: bp.uuid == ^profile.uuid), set: fields)
   end
 
   defp default_uuids(user) do
