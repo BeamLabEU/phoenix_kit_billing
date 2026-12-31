@@ -5585,7 +5585,7 @@ defmodule PhoenixKitBilling do
   ## An open checkout is closed first
 
   An invoice with a hosted checkout session recorded on it (`metadata["checkout"]`,
-  written by `create_checkout_session/3`) that has not expired or been closed has
+  written by `create_checkout_session/3`) that is not marked closed has
   that session closed at its provider BEFORE the void
   (`Providers.expire_checkout_session/2`), so the customer cannot pay a void invoice
   through a link they still hold. The provider call is made before the invoice row
@@ -5595,11 +5595,11 @@ defmodule PhoenixKitBilling do
     session is marked closed on it (`"closed_at"`, `"closed_reason" => "voided"`);
   - the customer has already paid through it: `{:error, :checkout_completed}` and
     nothing changes - the payment is on its way to the ledger;
-  - a provider that cannot close sessions (no `expire_checkout_session/1`), or one
-    that is no longer configured here: voided as before (logged); a payment that
-    still lands is kept on the void trail for a refund;
-  - the provider could not be reached or refused: `{:error, {:checkout_not_closed,
-    reason}}` and nothing changes, since the link would still take money.
+  - a provider that cannot close sessions (no `expire_checkout_session/1`): voided
+    as before; a payment that still lands is kept on the void trail for a refund;
+  - the provider could not say (unreachable, refused, switched off or gone):
+    `{:error, {:checkout_not_closed, reason}}` and nothing changes, since the link
+    would still take money.
     `close_checkout: false` voids anyway, as before this check existed.
 
   A void that is refused after the provider confirmed one of several sessions closed
