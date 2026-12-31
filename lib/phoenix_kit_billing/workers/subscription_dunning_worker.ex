@@ -13,12 +13,16 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
      (see `SubscriptionCharge`), so the money reaches the ledger
   4. If payment succeeds → status = `active`
   5. If max attempts reached or grace period ends → status = `cancelled`, and the
-     invoice is voided: nothing is owed for a period that was not given — unless the
-     period's invoice was paid some other way (*Mark paid*): that is looked at first,
-     and moves the period on while it stays paid. Refunded meanwhile, the run retries
-     without counting an attempt. A checkout of that invoice which was paid through,
-     or cannot be asked about, keeps the subscription past due and flags the invoice
-     for an admin instead
+     invoice is voided: nothing is owed for a period that was not given. Looked at
+     before that:
+     - a period whose invoice is paid (*Mark paid*, a late webhook), or was voided by
+       a full refund with no other invoice of it standing, moves on with no charge,
+       whatever the attempts or the grace period say. With no plan to move it by, a
+       refunded one is dunned like any other; a paid one is not ended. Where that
+       invoice is voided by hand or trashed meanwhile, the run charges as usual and
+       does not count a decline;
+     - a checkout of that invoice which was paid through, or cannot be asked about,
+       keeps the subscription past due and flags the invoice for an admin instead
   6. A subscription set to cancel at the period end is not charged, and neither the
      cap nor the grace period ends it: the daily run does, on its date. It is looked at
      again every day until then, so a cancellation taken back is charged
