@@ -6360,3 +6360,21 @@ msgstr "Платіжний провайдер не відповів. Підпи�
 #, elixir-autogen, elixir-format
 msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
 msgstr "Платіжний провайдер не відповів на останнє списання. Той самий запит повторюється щогодини до %{time} і не може списати кошти двічі. Поки нічого робити не потрібно."
+
+msgid "Cleared: the subscription has ended, so the invoice is voided."
+msgstr "Позначку знято: підписка завершена, тому рахунок анульовано."
+
+msgid "Cleared: the invoice is not charged again, the subscription is ending or has ended."
+msgstr "Позначку знято: за рахунком більше не спишуть, підписка скасовується або вже завершена."
+
+msgid "Clear and void the invoice"
+msgstr "Зняти позначку й анулювати рахунок"
+
+msgid "Clear the mark"
+msgstr "Зняти позначку"
+
+msgid "The payment provider has not answered the last charge: the invoice can be voided after %{time}, or sooner if the charge is settled first."
+msgstr "Платіжний провайдер не відповів на останнє списання: рахунок можна анулювати після %{time} або раніше, якщо списання з’ясується раніше."
+
+msgid "This subscription has ended: nothing is charged for it."
+msgstr "Цю підписку завершено: за нею нічого не списується."

@@ -6347,3 +6347,21 @@ msgstr "Le prestataire de paiement n'a pas répondu. L'abonnement est en retard 
 #, elixir-autogen, elixir-format
 msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
 msgstr "Le prestataire de paiement n'a pas répondu au dernier prélèvement. La même demande est répétée toutes les heures jusqu'au %{time} et ne peut pas prélever l'argent deux fois. Il n'y a rien à faire pour l'instant."
+
+msgid "Cleared: the subscription has ended, so the invoice is voided."
+msgstr ""
+
+msgid "Cleared: the invoice is not charged again, the subscription is ending or has ended."
+msgstr ""
+
+msgid "Clear and void the invoice"
+msgstr ""
+
+msgid "Clear the mark"
+msgstr ""
+
+msgid "The payment provider has not answered the last charge: the invoice can be voided after %{time}, or sooner if the charge is settled first."
+msgstr ""
+
+msgid "This subscription has ended: nothing is charged for it."
+msgstr ""

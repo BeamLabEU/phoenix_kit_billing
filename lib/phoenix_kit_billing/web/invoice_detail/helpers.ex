@@ -9,7 +9,38 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
   use Gettext, backend: PhoenixKitBilling.Gettext
 
   alias PhoenixKit.Utils.Date, as: UtilsDate
+  alias PhoenixKitBilling, as: Billing
+  alias PhoenixKitBilling.Subscription
   alias PhoenixKitBilling.Web.InvoiceDetail.TimelineEvent
+
+  @doc """
+  `:ended` when the invoice's subscription is cancelled, `:ending` when it is set to
+  cancel at the period end, `nil` otherwise: neither is charged again.
+  """
+  def subscription_end(%{subscription_uuid: uuid}) when is_binary(uuid) do
+    case Billing.get_subscription(uuid) do
+      %{status: "cancelled"} -> :ended
+      %Subscription{} = subscription -> if Subscription.cancelling?(subscription), do: :ending
+      nil -> nil
+    end
+  end
+
+  def subscription_end(_invoice), do: nil
+
+  @doc """
+  What to say after "no payment was taken" when nothing will charge the invoice:
+  `nil` when the usual message holds.
+  """
+  def ending_cleared_message(%{status: "void"}),
+    do: gettext("Cleared: the subscription has ended, so the invoice is voided.")
+
+  def ending_cleared_message(invoice) do
+    if subscription_end(invoice),
+      do:
+        gettext(
+          "Cleared: the invoice is not charged again, the subscription is ending or has ended."
+        )
+  end
 
   @doc """
   Gets the default email address from invoice billing details or user.

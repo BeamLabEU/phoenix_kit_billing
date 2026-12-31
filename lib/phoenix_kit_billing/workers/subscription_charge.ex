@@ -10,6 +10,12 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   a period paid some other way (*Mark paid*, or the webhook of a charge whose worker
   crashed) is not charged again.
 
+  A period whose invoice a full refund voided, with no other invoice of it left
+  standing, is closed: what was taken was given back, so the subscription moves on with
+  no invoice and no charge, and an operator cancels it separately if it is to end. That
+  holds for an invoice paid only in part, too. One set to cancel is not moved on. A
+  refund that failed at the provider, and a void by hand, leave the period to be charged.
+
   It takes two transactions:
 
     1. Under the subscription's row lock, find or create the invoice, and commit. The

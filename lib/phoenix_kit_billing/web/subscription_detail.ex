@@ -22,6 +22,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
   alias PhoenixKitBilling.LockWait
   alias PhoenixKitBilling.Subscription
   alias PhoenixKitBilling.Web.Authz
+  alias PhoenixKitBilling.Web.InvoiceDetail.Helpers
   alias PhoenixKitBilling.Web.Trail
   alias PhoenixKitBilling.Workers.SubscriptionCharge
 
@@ -212,7 +213,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
   defp retry_checked_charge(socket, invoice) do
     case LockWait.short(fn -> Billing.confirm_no_payment_taken(invoice) end) do
-      {:ok, _invoice} ->
+      {:ok, cleared} ->
         log_subscription(
           socket,
           "billing.payment_uncertain_cleared",
@@ -223,7 +224,10 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
         {:noreply,
          socket
          |> assign_subscription(reload_subscription(socket.assigns.subscription.uuid))
-         |> put_flash(:info, cleared_message(socket.assigns.subscription))}
+         |> put_flash(
+           :info,
+           Helpers.ending_cleared_message(cleared) || cleared_message(socket.assigns.subscription)
+         )}
 
       # Another charge became uncertain since the page was read: show that one.
       {:error, reason} ->
@@ -308,13 +312,19 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
 
     case socket.assigns.period_invoice do
       %PhoenixKitBilling.Invoice{} = invoice ->
-        if stored && Subscription.cancelling?(stored) do
-          message =
-            gettext("This subscription will cancel at the end of the current billing period.")
+        case stored do
+          %{status: "cancelled"} ->
+            {:noreply,
+             refused(socket, gettext("This subscription has ended: nothing is charged for it."))}
 
-          {:noreply, refused(socket, message)}
-        else
-          retry_checked_charge(socket, invoice)
+          %{cancel_at_period_end: true} ->
+            message =
+              gettext("This subscription will cancel at the end of the current billing period.")
+
+            {:noreply, refused(socket, message)}
+
+          _ ->
+            retry_checked_charge(socket, invoice)
         end
 
       nil ->

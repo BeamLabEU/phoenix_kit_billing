@@ -192,6 +192,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail do
     |> assign(:invoice, invoice)
     |> assign(:transactions, invoice.transactions)
     |> assign(:trashed_by, trashed_by_email(invoice))
+    |> assign(:subscription_end, subscription_end(invoice))
     |> assign(:can_manage_invoices, Authz.can?(socket, :manage_invoices))
   end
 

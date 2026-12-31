@@ -6347,3 +6347,21 @@ msgstr "Der Zahlungsanbieter hat nicht geantwortet. Das Abonnement ist überfäl
 #, elixir-autogen, elixir-format
 msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
 msgstr "Der Zahlungsanbieter hat auf die letzte Abbuchung nicht geantwortet. Dieselbe Anfrage wird bis %{time} stündlich wiederholt und kann das Geld nicht zweimal abbuchen. Es ist noch nichts zu tun."
+
+msgid "Cleared: the subscription has ended, so the invoice is voided."
+msgstr ""
+
+msgid "Cleared: the invoice is not charged again, the subscription is ending or has ended."
+msgstr ""
+
+msgid "Clear and void the invoice"
+msgstr ""
+
+msgid "Clear the mark"
+msgstr ""
+
+msgid "The payment provider has not answered the last charge: the invoice can be voided after %{time}, or sooner if the charge is settled first."
+msgstr ""
+
+msgid "This subscription has ended: nothing is charged for it."
+msgstr ""

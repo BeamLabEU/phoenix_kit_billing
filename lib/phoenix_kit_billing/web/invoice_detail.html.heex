@@ -427,7 +427,14 @@
               <span class="text-sm">{gettext("I checked: no payment was taken")}</span>
             </label>
             <button type="submit" class="btn btn-sm btn-warning">
-              {gettext("Clear and allow charging again")}
+              <%= case @subscription_end do %>
+                <% :ended -> %>
+                  {gettext("Clear and void the invoice")}
+                <% :ending -> %>
+                  {gettext("Clear the mark")}
+                <% nil -> %>
+                  {gettext("Clear and allow charging again")}
+              <% end %>
             </button>
           </form>
         </div>

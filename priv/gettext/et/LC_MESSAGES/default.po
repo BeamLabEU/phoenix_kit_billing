@@ -6489,3 +6489,21 @@ msgstr "Makseteenuse pakkuja ei vastanud. Tellimus on tähtaja ületanud ja sama
 #, elixir-autogen, elixir-format
 msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
 msgstr "Makseteenuse pakkuja ei vastanud viimasele maksele. Sama päringut korratakse iga tunni järel kuni %{time} ja see ei saa raha kaks korda võtta. Praegu pole midagi teha."
+
+msgid "Cleared: the subscription has ended, so the invoice is voided."
+msgstr "Märge eemaldatud: tellimus on lõppenud, seega on arve tühistatud."
+
+msgid "Cleared: the invoice is not charged again, the subscription is ending or has ended."
+msgstr "Märge eemaldatud: arvelt uuesti tasu ei võeta, tellimus lõpeb või on lõppenud."
+
+msgid "Clear and void the invoice"
+msgstr "Eemalda märge ja tühista arve"
+
+msgid "Clear the mark"
+msgstr "Eemalda märge"
+
+msgid "The payment provider has not answered the last charge: the invoice can be voided after %{time}, or sooner if the charge is settled first."
+msgstr "Makseteenuse pakkuja pole viimasele tasu võtmisele vastanud: arve saab tühistada pärast %{time} või varem, kui makse enne selgub."
+
+msgid "This subscription has ended: nothing is charged for it."
+msgstr "See tellimus on lõppenud: selle eest tasu ei võeta."

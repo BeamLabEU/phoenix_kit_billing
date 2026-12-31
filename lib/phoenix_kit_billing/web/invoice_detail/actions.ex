@@ -20,6 +20,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
   alias PhoenixKitBilling.LockWait
   alias PhoenixKitBilling.Paths
   alias PhoenixKitBilling.Web.InvoiceDetail.Helpers
+  alias PhoenixKitBilling.Workers.SubscriptionCharge
 
   def record_payment(socket) do
     %{
@@ -650,14 +651,12 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
       {:error, reason} ->
         # The page may be showing a status the invoice has since left (a
         # payment landed), so show what is stored now.
+        socket = reload_invoice(socket)
+
         {:noreply,
          socket
-         |> reload_invoice()
          |> Phoenix.Component.assign(:show_void_modal, false)
-         |> put_flash(
-           :error,
-           gettext("Failed to void invoice: %{reason}", reason: Errors.message(reason))
-         )}
+         |> put_flash(:error, void_failure(reason, socket.assigns.invoice))}
     end
   end
 
@@ -761,7 +760,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
     invoice = socket.assigns.invoice
 
     case LockWait.short(fn -> Billing.confirm_no_payment_taken(invoice) end) do
-      {:ok, _invoice} ->
+      {:ok, cleared} ->
         Activity.log("billing.payment_uncertain_cleared",
           actor_uuid: actor_uuid(socket),
           actor_role: actor_role(socket),
@@ -773,7 +772,11 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
         {:noreply,
          socket
          |> reload_invoice()
-         |> put_flash(:info, gettext("Cleared: the invoice can be paid or charged again."))}
+         |> put_flash(
+           :info,
+           Helpers.ending_cleared_message(cleared) ||
+             gettext("Cleared: the invoice can be paid or charged again.")
+         )}
 
       {:error, reason} ->
         {:noreply, socket |> reload_invoice() |> put_flash(:error, Errors.message(reason))}
@@ -879,6 +882,26 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
 
   # Private helpers
 
+  # A charge being asked about can take hours to settle: say until when, as the page
+  # does, not "in a minute".
+  defp void_failure(:subscription_busy = reason, invoice) do
+    mark = invoice && Invoice.payment_uncertain(invoice)
+
+    case SubscriptionCharge.resend_until(mark) do
+      nil ->
+        gettext("Failed to void invoice: %{reason}", reason: Errors.message(reason))
+
+      until ->
+        gettext(
+          "The payment provider has not answered the last charge: the invoice can be voided after %{time}, or sooner if the charge is settled first.",
+          time: Helpers.shown_time(until)
+        )
+    end
+  end
+
+  defp void_failure(reason, _invoice),
+    do: gettext("Failed to void invoice: %{reason}", reason: Errors.message(reason))
+
   defp actor_uuid(socket), do: Activity.actor_uuid(socket)
   defp actor_role(socket), do: Activity.actor_role(socket)
 
@@ -891,6 +914,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
     |> Phoenix.Component.assign(:invoice, updated_invoice)
     |> Phoenix.Component.assign(:transactions, transactions)
     |> Phoenix.Component.assign(:trashed_by, trashed_by_email(updated_invoice))
+    |> Phoenix.Component.assign(:subscription_end, Helpers.subscription_end(updated_invoice))
   end
 
   defp update_transaction_in_list(transactions, updated_transaction) do
