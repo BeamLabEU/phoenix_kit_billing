@@ -149,6 +149,11 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
   # -- records ----------------------------------------------------------------------
 
   defp with_session(invoice, id, provider \\ :stripe, expires_in \\ 3600) do
+    :ok = record_session(invoice, id, provider, expires_in)
+    Repo.get!(Invoice, invoice.uuid)
+  end
+
+  defp record_session(invoice, id, provider \\ :stripe, expires_in \\ 3600) do
     session = %CheckoutSession{
       id: id,
       url: "https://checkout.test/#{id}",
@@ -156,8 +161,20 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
       expires_at: expires_in && DateTime.add(DateTime.utc_now(), expires_in)
     }
 
-    :ok = Billing.record_checkout_session(invoice, provider, session)
-    Repo.get!(Invoice, invoice.uuid)
+    Billing.record_checkout_session(invoice, provider, session)
+  end
+
+  # A new session is refused while a charge is under way. This puts one on record all
+  # the same: the charge looks again before it asks for money.
+  defp slip_in(invoice, id, expires_in \\ 3600) do
+    stored = Repo.get!(Invoice, invoice.uuid)
+    {mark, metadata} = Map.pop(stored.metadata, "payment_uncertain")
+    stored = stored |> Ecto.Changeset.change(metadata: metadata) |> Repo.update!()
+    stored = with_session(stored, id, :stripe, expires_in)
+
+    stored
+    |> Ecto.Changeset.change(metadata: Map.put(stored.metadata, "payment_uncertain", mark))
+    |> Repo.update!()
   end
 
   defp stored(%Invoice{uuid: uuid}), do: Repo.get!(Invoice, uuid)
@@ -438,7 +455,9 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
 
         if conn.request_path =~ "cs_first" and Process.get(:reopened) != true do
           Process.put(:reopened, true)
-          with_session(invoice, "cs_second")
+
+          {:error, :payment_under_review} = record_session(invoice, "cs_second")
+          slip_in(invoice, "cs_second")
         end
 
         answer(conn, :closed)
@@ -462,7 +481,7 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
 
         if conn.request_path =~ "cs_first" and Process.get(:reopened) != true do
           Process.put(:reopened, true)
-          with_session(invoice, "cs_second", :stripe, -60)
+          slip_in(invoice, "cs_second", -60)
         end
 
         answer(conn, %{"cs_first" => :closed, "cs_second" => :completed})

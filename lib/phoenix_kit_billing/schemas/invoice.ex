@@ -189,7 +189,8 @@ defmodule PhoenixKitBilling.Invoice do
   # input can neither forge them nor wipe them. A new invoice has none; a stored
   # one keeps what it has.
   # `metadata["unbooked_payments"]` and `metadata["payment_uncertain"]` are the money
-  # trail of payments not booked and of charges that may have gone through, and
+  # trail of payments not booked and of charges that may have gone through,
+  # `metadata["charge_keys_spent"]` moves Stripe's idempotency key on after one, and
   # `metadata["refund_pending"]` of a refund whose outcome is unknown.
   @billing_owned_metadata [
     "void",
@@ -198,6 +199,7 @@ defmodule PhoenixKitBilling.Invoice do
     "refund_failures",
     "unbooked_payments",
     "payment_uncertain",
+    "charge_keys_spent",
     "refund_pending",
     "refunds_dismissed"
   ]

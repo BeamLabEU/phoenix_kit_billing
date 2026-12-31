@@ -67,20 +67,53 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   moved says so too: `{:not_charged, reason}` when the payment call itself was refused
   (a refusal, so a first charge ends the subscription as with any other provider), and
   `{:charge_not_attempted, reason}` when the charge never reached the card, which is
-  neither a refusal nor uncertain and goes to dunning as usual; so does every failure
-  on Stripe, whose webhook books a first charge that did go through.
+  neither a refusal nor uncertain and goes to dunning as usual. Stripe keeps a key, so
+  it has its own way, below.
 
   ## A process that dies mid-charge
 
   A deploy, a restart or an out-of-memory kill between the provider taking the money
-  and the commit leaves no trace, and the next run charges again. Stripe answers the
-  repeated idempotency key with the same payment; for every other provider the invoice
+  and the commit leaves no trace, and the next run would charge again. So the invoice
   is marked (`metadata["payment_uncertain"]`, reason `:charge_started`) and the mark
   committed before the provider is asked. The charge's transaction takes it off, so it
   goes with any committed outcome and stays when that transaction never commits. A run
   that finds it waits (`{:ok, :charge_in_progress}`, on which the workers snooze) and,
-  once it is older than a live charge could be, leaves the subscription past due for
-  an admin as a charge that may have gone through.
+  once it is older than a live charge could be, has Stripe asked again (below), or
+  leaves the subscription past due for an admin as a charge that may have gone through.
+
+  ## A Stripe charge with no clear answer
+
+  A lost connection, a server error, a key still in use and a payment still processing
+  do not say whether the money moved. Stripe
+  answers the same request under the same key with the same payment for 24 hours, so
+  its mark holds the request (`"request"`: key, amount, currency, card, description and
+  the time of the first send - for a first attempt, of the invoice, as the release
+  before this one may have used that key), and it is repeated as it was, every hour, for
+  23 hours from that first time (`{:ok, :charge_unanswered}`, the subscription past due). No
+  attempt is counted, neither the attempts cap nor the grace period ends the
+  subscription meanwhile, and nobody is alerted. Only an answer about
+  the payment settles a repeat: a success, a decline, a card that needs its holder. Any
+  other error leaves the request to be repeated.
+
+  A key Stripe already holds for a request with other parameters is not one of those:
+  what was sent under it before cannot be had again by repeating, and after Stripe
+  forgets the key a repeat would be a new payment. That charge goes to an admin at
+  once, as one that may have gone through.
+
+  It goes to an admin instead, as a charge that may have gone through, once the 23
+  hours are over, or when the request no longer fits: another card or none, the invoice
+  asking another amount, the subscription cancelled, paused or set to cancel. After the
+  admin found no payment, the next charge has a key of its own. A first send dated more
+  than five minutes ahead of the clock cannot be trusted, and goes to an admin too.
+
+  ## Set to cancel at the period end
+
+  A charge pays for the period that starts at `current_period_end` (at signup, for the
+  first one). With `cancel_at_period_end` the customer declined it, so nothing is sent
+  or charged, whether or not that date has come: no repeat, no dunning, no charge after
+  an admin found no payment. A request with no answer goes to an admin, dunning waits,
+  looking again every day, and the daily run ends the subscription on its date. Only the
+  first send at signup (`first_charge/1`) does not look at the flag.
 
   ## An open checkout
 
@@ -162,7 +195,21 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   @started ":charge_started"
   # What `@started` becomes once nobody can still be on the charge.
   @interrupted ":charge_interrupted"
+  # Stripe holds the charge's key for another request: with an admin from the start.
+  @key_reused ":idempotency_key_reused"
+  # A Stripe charge with no clear answer, to be asked again (see the moduledoc).
+  @unanswered ":charge_unanswered"
   @abandoned_after_seconds 600
+  # Stripe keeps an idempotency key for at least 24 hours, so a request is repeated
+  # within 23 of the first time it was sent, every hour.
+  @resend_window_seconds 23 * 3600
+  @resend_after_seconds 3600
+  # How far ahead of the clock a first send may be dated: the clocks of two servers.
+  @clock_skew_seconds 300
+  # The answers to a repeated request that settle it. Any other error says nothing about
+  # the first time: Stripe saves nothing under the key when it rejects a request before
+  # running it (a bad key, a rate limit).
+  @settling [:card_declined, :payment_method_expired, :requires_action]
 
   @typedoc """
   `:description` is sent to the provider and put on the ledger row. `:due?` is asked
@@ -184,7 +231,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   waits for an admin (nothing is charged and nothing changes), `{:ok,
   :charge_in_progress}` when another run is on this charge (ask again later),
   `{:ok, :checkout_open}` when the invoice's open checkout session could not be
-  closed (nothing is charged; ask again later), what
+  closed (nothing is charged; ask again later), `{:ok, :charge_unanswered}` when
+  Stripe gave no clear answer (a retry is queued), what
   `:declined` returns, or `{:error, {:charged_not_recorded, reason}}` when
   the money was taken and the ledger refused it. **That last one must not be retried:**
   an operator has to reconcile it, and has been told to.
@@ -206,7 +254,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   defp claim_and_charge(subscription, due?, declined, opts) do
     result =
       under_lock(subscription, fn locked ->
-        if due?.(locked), do: locked |> period_invoice() |> claim(locked), else: :skipped
+        if due?.(locked),
+          do: locked |> period_invoice() |> claim(locked, opts[:description]),
+          else: :skipped
       end)
 
     case result do
@@ -297,6 +347,12 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   # Nothing is charged this time: a session may still be paid, or have been. The next
   # run asks again, for up to three days past its expiry, and then leaves it to an
   # admin (`CheckoutClosing.before_charge/1`).
+  defp put_off(%Invoice{} = invoice, %{resend?: true} = mark) do
+    _ = release(invoice, mark)
+    queue_resend(invoice, @resend_after_seconds)
+    {:ok, :charge_unanswered}
+  end
+
   defp put_off(%Invoice{} = invoice, mark) do
     _ = if mark, do: release(invoice, mark)
     {:ok, :checkout_open}
@@ -370,25 +426,62 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
   @doc """
   Whether this `metadata["payment_uncertain"]` is the mark of a charge that may still
-  be running: there is nothing for an admin to check or clear yet.
+  be running, or of one Stripe is still to be asked about again: there is nothing for
+  an admin to check or clear yet.
   """
   @spec charge_in_progress?(map() | nil) :: boolean()
-  def charge_in_progress?(%{"reason" => @started} = mark), do: not abandoned?(mark)
-  def charge_in_progress?(_none_or_settled), do: false
+  def charge_in_progress?(mark), do: running?(mark) or resend_pending?(mark)
+
+  @doc """
+  Until when the request of this mark is repeated, for a charge Stripe gave no clear
+  answer for. `nil` for any other mark, and while a request is on its way.
+  """
+  @spec resend_until(map() | nil) :: DateTime.t() | nil
+  def resend_until(mark) do
+    if resend_pending?(mark) and not running?(mark),
+      do: DateTime.add(first_sent_at(mark), @resend_window_seconds)
+  end
+
+  defp running?(%{"reason" => @started} = mark), do: not abandoned?(mark)
+  defp running?(_none_or_settled), do: false
+
+  # A request written down, not answered for, and young enough to be repeated.
+  defp resend_pending?(%{"reason" => reason, "request" => %{}} = mark)
+       when reason in [@started, @unanswered] do
+    case first_sent_at(mark) do
+      nil -> false
+      at -> DateTime.diff(UtilsDate.utc_now(), at) < @resend_window_seconds
+    end
+  end
+
+  defp resend_pending?(_none_or_settled), do: false
+
+  # One dated ahead of the clock would stretch the window past Stripe's key.
+  defp first_sent_at(%{"request" => %{"first_sent_at" => at}}) do
+    with {:ok, sent, _} <- DateTime.from_iso8601(to_string(at)),
+         true <- DateTime.diff(sent, UtilsDate.utc_now()) <= @clock_skew_seconds do
+      sent
+    else
+      _ -> nil
+    end
+  end
+
+  defp first_sent_at(_mark), do: nil
 
   @doc """
   Takes up the mark on `invoice`, charging nothing: `:charge_in_progress` while it is
-  fresh, `:interrupted` once it is old, when it becomes a charge that may have gone
-  through (past due, admins told), or `:none` when there is no mark to take up (a paid
-  invoice just loses its mark).
+  fresh, `:resend` when Stripe is to be asked again with the same request (`run/2` does
+  that for a past-due subscription), `:interrupted` once nothing is going to ask, when
+  it becomes a charge that may have gone through (past due, admins told), or `:none`
+  when there is no mark to take up (a paid invoice just loses its mark).
 
   A fresh mark is answered at once. Otherwise the invoice is read under the
   subscription's lock, so a charge still running is waited for.
   """
-  @spec take_up_charge(Invoice.t()) :: :charge_in_progress | :interrupted | :none
+  @spec take_up_charge(Invoice.t()) :: :charge_in_progress | :resend | :interrupted | :none
   def take_up_charge(%Invoice{subscription_uuid: uuid} = invoice) when is_binary(uuid) do
     # A fresh mark is answered without the lock: the live charge holds it.
-    if charge_in_progress?(Invoice.payment_uncertain(invoice)),
+    if running?(Invoice.payment_uncertain(invoice)),
       do: :charge_in_progress,
       else: take_up_under_lock(invoice)
   end
@@ -404,6 +497,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       :charge_in_progress ->
         :charge_in_progress
 
+      {:resend, _mark} ->
+        :resend
+
       _nothing ->
         :none
     end
@@ -417,7 +513,12 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   def take_up_abandoned_charges do
     from(i in Invoice,
       where: not is_nil(i.subscription_uuid),
-      where: fragment("?->'payment_uncertain'->>'reason' = ?", i.metadata, ^@started)
+      where:
+        fragment(
+          "?->'payment_uncertain'->>'reason' = ANY(?)",
+          i.metadata,
+          ^[@started, @unanswered]
+        )
     )
     |> RepoHelper.repo().all()
     |> Enum.each(&take_up_or_log/1)
@@ -425,7 +526,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
   # One that cannot be taken up leaves the others to be.
   defp take_up_or_log(%Invoice{} = invoice) do
-    take_up_charge(invoice)
+    if take_up_charge(invoice) == :resend, do: resend_later(invoice, 0)
   rescue
     error ->
       Logger.error(
@@ -448,51 +549,188 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     end
   end
 
-  defp take_up_mark(%{"reason" => @started} = mark, invoice, locked) do
-    if abandoned?(mark), do: interrupted(invoice, locked), else: :charge_in_progress
+  # Past due first: dunning is what asks again, and no renewal charges meanwhile.
+  defp resend_later(%Invoice{subscription_uuid: uuid} = invoice, delay) do
+    _ =
+      under_lock(%Subscription{uuid: uuid}, fn locked ->
+        past_due_for_resend(locked, invoice)
+      end)
+
+    queue_resend(invoice, delay)
+  end
+
+  defp past_due_for_resend(%Subscription{status: status} = locked, %Invoice{} = invoice)
+       when status in ["active", "trialing"] do
+    if invoice.metadata["period_end"] == period_key(locked),
+      do:
+        {:ok, _} =
+          write_past_due(locked, locked, ["active", "trialing"], count_attempt: false)
+  end
+
+  defp past_due_for_resend(_locked, _invoice), do: :ok
+
+  # An hourly job would meet the last one inside the worker's own hour of uniqueness,
+  # so only a waiting one holds the slot, and is moved.
+  defp queue_resend(%Invoice{} = invoice, delay) do
+    %{
+      subscription_uuid: invoice.subscription_uuid,
+      period_end: invoice.metadata["period_end"]
+    }
+    |> SubscriptionDunningWorker.new(
+      schedule_in: delay,
+      unique: [
+        period: 3600,
+        keys: [:subscription_uuid, :period_end],
+        states: [:available, :scheduled]
+      ],
+      replace: [scheduled: [:scheduled_at]]
+    )
+    |> Oban.insert()
+    |> case do
+      {:ok, _job} ->
+        :ok
+
+      # The daily run queues it again.
+      {:error, reason} ->
+        Logger.warning(
+          "Subscription #{invoice.subscription_uuid} has no retry queued: #{brief(reason)}"
+        )
+    end
+  end
+
+  @doc """
+  Before a subscription set to cancel is ended at its period's end: a request with no
+  answer about it goes to an admin (nothing is sent again for one set to cancel), and a
+  charge still running is waited for. `:end` when nothing is waiting; otherwise what the
+  job returns. It queues the repeat only if the cancellation was taken back meanwhile.
+  """
+  @spec ask_again_before_ending(Subscription.t()) ::
+          :end | {:ok, :charge_unanswered} | {:snooze, pos_integer()}
+  def ask_again_before_ending(%Subscription{} = subscription) do
+    with %Invoice{} = invoice <- find_period_invoice(subscription),
+         true <- resend_pending?(Invoice.payment_uncertain(invoice)) do
+      case take_up_charge(invoice) do
+        :resend ->
+          resend_later(invoice, 0)
+          {:ok, :charge_unanswered}
+
+        :charge_in_progress ->
+          {:snooze, 600}
+
+        _settled ->
+          :end
+      end
+    else
+      _ -> :end
+    end
+  end
+
+  defp take_up_mark(%{"reason" => reason} = mark, invoice, locked)
+       when reason in [@started, @unanswered] do
+    cond do
+      running?(mark) -> :charge_in_progress
+      repeatable?(mark, invoice, locked) -> {:resend, mark}
+      true -> interrupted(invoice, locked)
+    end
   end
 
   defp take_up_mark(_none_or_settled, _invoice, _locked), do: :none
 
+  # The stored request can be sent again: within its window, for a subscription that
+  # still wants that period, from the same card, for what the invoice still asks.
+  defp repeatable?(%{"request" => request} = mark, %Invoice{} = invoice, locked) do
+    resend_pending?(mark) and wants_the_period?(locked) and
+      locked.subscription_type != nil and
+      invoice.metadata["period_end"] == period_key(locked) and
+      Invoice.payable?(invoice) and asks_the_same?(request, invoice, locked)
+  end
+
+  defp repeatable?(_without_request, _invoice, _locked), do: false
+
+  defp wants_the_period?(%Subscription{status: status} = subscription),
+    do:
+      status in ["active", "trialing", "past_due"] and
+        not Subscription.cancelling?(subscription)
+
+  defp asks_the_same?(nil, _invoice, _locked), do: true
+
+  defp asks_the_same?(request, %Invoice{} = invoice, %Subscription{payment_method: method}) do
+    method != nil and method.uuid == request["payment_method_uuid"] and
+      PaymentMethod.usable?(method) and invoice.currency == request["currency"] and
+      Decimal.equal?(Invoice.remaining_amount(invoice), Decimal.new(request["amount"]))
+  end
+
   @doc """
-  Whether the current period's invoice carries the mark of a charge in progress, or of
-  one whose process died: `take_up_charge/1` waits on it, or hands it to an admin.
+  Whether the current period's invoice carries the mark of a charge in progress, of one
+  whose process died, or of one Stripe gave no clear answer for: `take_up_charge/1`
+  waits on it, has it asked again, or hands it to an admin.
   """
   @spec period_charge_started?(Subscription.t()) :: boolean()
   def period_charge_started?(%Subscription{} = subscription) do
     case find_period_invoice(subscription) do
-      %Invoice{} = invoice -> match?(%{"reason" => @started}, Invoice.payment_uncertain(invoice))
-      nil -> false
+      %Invoice{} = invoice ->
+        match?(
+          %{"reason" => reason} when reason in [@started, @unanswered],
+          Invoice.payment_uncertain(invoice)
+        )
+
+      nil ->
+        false
     end
   end
 
   # In the first transaction, with the subscription locked: whether another run is on
   # this invoice's charge, and the mark for this one.
-  defp claim({:ok, %Invoice{} = invoice}, %Subscription{} = locked) do
+  defp claim({:ok, %Invoice{} = invoice}, %Subscription{} = locked, description) do
     case lock_invoice(invoice, RepoHelper.repo()) do
-      %Invoice{} = current -> claim_locked(current, locked)
+      %Invoice{} = current -> claim_locked(current, locked, description)
       nil -> :skipped
     end
   end
 
-  defp claim(nothing_to_charge, _locked), do: nothing_to_charge
+  defp claim(nothing_to_charge, _locked, _description), do: nothing_to_charge
 
   # Paid: the money is booked, and the mark of a charge says nothing any more.
-  defp claim_locked(%Invoice{status: "paid"} = invoice, _locked),
+  defp claim_locked(%Invoice{status: "paid"} = invoice, _locked, _description),
     do: {:ok, drop_charge_mark(invoice), nil}
 
-  defp claim_locked(%Invoice{} = invoice, %Subscription{} = locked) do
+  defp claim_locked(%Invoice{} = invoice, %Subscription{} = locked, description) do
     case Invoice.payment_uncertain(invoice) do
-      %{"reason" => @started} = mark -> take_up_mark(mark, invoice, locked)
-      nil -> {:ok, invoice, put_mark(invoice, locked)}
-      _may_have_gone_through -> {:ok, invoice, nil}
+      %{"reason" => reason} = mark when reason in [@started, @unanswered] ->
+        claim_marked(take_up_mark(mark, invoice, locked), invoice)
+
+      nil ->
+        {:ok, invoice, put_mark(invoice, locked, description)}
+
+      _may_have_gone_through ->
+        {:ok, invoice, nil}
     end
   end
 
+  # Started again, so that another run waits for this one.
+  defp claim_marked({:resend, flag}, invoice) do
+    stored = write_mark(invoice, %{flag | "reason" => @started, "at" => now_iso()})
+    {:ok, stored, %{id: flag["id"], request: flag["request"], resend?: true}}
+  end
+
+  defp claim_marked(waiting_or_interrupted, _invoice), do: waiting_or_interrupted
+
+  defp write_mark(%Invoice{} = invoice, flag) do
+    invoice
+    |> Ecto.Changeset.change(metadata: Map.put(invoice.metadata, "payment_uncertain", flag))
+    |> RepoHelper.repo().update!()
+  end
+
+  defp now_iso, do: DateTime.to_iso8601(UtilsDate.utc_now())
+
   defp drop_charge_mark(%Invoice{} = invoice) do
     case Invoice.payment_uncertain(invoice) do
-      %{"reason" => reason} when reason in [@started, @interrupted] -> drop_mark(invoice)
-      _another -> invoice
+      %{"reason" => reason}
+      when reason in [@started, @unanswered, @interrupted, @key_reused] ->
+        drop_mark(invoice)
+
+      _another ->
+        invoice
     end
   end
 
@@ -502,21 +740,49 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     |> RepoHelper.repo().update!()
   end
 
-  # Only where a charge can follow and a repeat would take the money again.
-  defp put_mark(%Invoice{} = invoice, %Subscription{} = locked) do
-    if marked_provider?(locked) and not payment_held?(invoice) and
+  # Only where a charge can follow. At Stripe the mark holds the request, to be sent
+  # again as it was; elsewhere a repeat would take the money again.
+  defp put_mark(%Invoice{} = invoice, %Subscription{} = locked, description) do
+    if markable?(locked) and not payment_held?(invoice) and
          ensure_chargeable(locked.payment_method, invoice) == :ok do
-      {:ok, stored} =
-        Billing.put_payment_uncertain(invoice, locked.payment_method.provider, :charge_started)
+      provider = locked.payment_method.provider
+      {:ok, stored} = Billing.put_payment_uncertain(invoice, provider, :charge_started)
+      flag = Invoice.payment_uncertain(stored)
+      request = if provider == "stripe", do: new_request(invoice, locked, description)
+      _ = if request, do: write_mark(stored, Map.put(flag, "request", request))
 
-      Invoice.payment_uncertain(stored)["id"]
+      %{id: flag["id"], request: request, resend?: false}
     end
   end
 
-  defp marked_provider?(%Subscription{payment_method: %PaymentMethod{provider: provider}} = sub),
-    do: provider != "stripe" and sub.subscription_type != nil
+  defp markable?(%Subscription{payment_method: %PaymentMethod{}} = sub),
+    do: sub.subscription_type != nil
 
-  defp marked_provider?(_no_card), do: false
+  defp markable?(_no_card), do: false
+
+  # What a charge asks for. Stored with a Stripe mark, so that a repeat is the same
+  # request under the same key.
+  defp new_request(%Invoice{} = invoice, %Subscription{payment_method: method} = sub, about) do
+    key = idempotency_key(invoice, sub)
+
+    %{
+      "key" => key,
+      "amount" => Decimal.to_string(Invoice.remaining_amount(invoice), :normal),
+      "currency" => invoice.currency,
+      "payment_method_uuid" => method && method.uuid,
+      "description" => about,
+      "first_sent_at" => key_in_use_since(invoice, key)
+    }
+  end
+
+  # The key of a first attempt is the one the release before this one made too, at any
+  # time since the invoice was made, and it left no mark. Stripe counts its 24 hours
+  # from that send, not from this one.
+  defp key_in_use_since(%Invoice{uuid: uuid, inserted_at: %DateTime{} = made}, key) do
+    if key == "#{uuid}-0", do: DateTime.to_iso8601(made), else: now_iso()
+  end
+
+  defp key_in_use_since(%Invoice{}, _key), do: now_iso()
 
   defp abandoned?(%{"at" => at}) do
     case DateTime.from_iso8601(to_string(at)) do
@@ -562,8 +828,10 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     if marked?(invoice, mark), do: drop_mark(invoice), else: invoice
   end
 
-  defp marked?(%Invoice{} = invoice, mark),
-    do: mark != nil and match?(%{"id" => ^mark}, Invoice.payment_uncertain(invoice))
+  defp marked?(%Invoice{} = invoice, %{id: id}),
+    do: match?(%{"id" => ^id}, Invoice.payment_uncertain(invoice))
+
+  defp marked?(%Invoice{}, nil), do: false
 
   # The invoice as `take_off/2` would leave it, with nothing written.
   defp without_mark(%Invoice{} = invoice, mark) do
@@ -572,13 +840,33 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       else: invoice
   end
 
+  # The mark of a request sent and not answered for, put (back) on the invoice.
+  defp leave_unanswered(%Invoice{} = invoice, flag),
+    do: write_mark(invoice, %{flag | "reason" => @unanswered, "at" => now_iso()})
+
+  # Nothing is charged this time. The mark of a first request goes: nothing was sent.
+  # One sent before stays, to be asked about again.
+  defp set_aside(%Invoice{} = invoice, %{resend?: true} = mark) do
+    case Invoice.payment_uncertain(invoice) do
+      %{"id" => id} = flag when id == mark.id -> leave_unanswered(invoice, flag)
+      _gone_or_another -> invoice
+    end
+  end
+
+  defp set_aside(%Invoice{} = invoice, mark), do: take_off(invoice, mark)
+
+  # The money is known to have moved and is kept on the invoice: the mark has no more
+  # to say, a repeated request's included.
+  defp sent(nil), do: nil
+  defp sent(mark), do: %{mark | resend?: false}
+
   # After the charge's transaction was rolled back and the charge noted on the invoice.
   # Never raises: left on, the mark stops the next charge until an admin looked.
   defp release(%Invoice{} = invoice, mark) do
     repo = RepoHelper.repo()
 
     repo.transaction(fn ->
-      with %Invoice{} = current <- lock_invoice(invoice, repo), do: take_off(current, mark)
+      with %Invoice{} = current <- lock_invoice(invoice, repo), do: set_aside(current, mark)
     end)
   catch
     kind, value ->
@@ -685,6 +973,19 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       # The open checkout could not be closed: nothing was asked of the card.
       {:ok, :checkout_open} ->
         retry_first_charge(subscription, :checkout_open)
+
+      # Stripe gave no clear answer: past due already, the retry queued.
+      {:ok, :charge_unanswered} ->
+        unanswered_first_charge(subscription)
+    end
+  end
+
+  # Its webhook may have booked the payment by now. No attempt is counted: nothing
+  # has failed yet.
+  defp unanswered_first_charge(%Subscription{} = subscription) do
+    case mark_past_due(subscription, count_attempt: false) do
+      {:ok, %Subscription{status: "active"} = paid} -> {:ok, paid}
+      _past_due -> {:error, {:first_charge_retrying, :charge_unanswered}}
     end
   end
 
@@ -827,6 +1128,9 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   `also_paused: true` a paused one is marked too: for money taken that the ledger
   refused, where a resume would have the period charged a second time.
 
+  It counts a renewal attempt, unless `count_attempt: false`: a charge with no answer
+  yet has not failed.
+
   A period whose invoice is paid meanwhile (the provider's webhook) is not marked: an
   `active`, `trialing` or `past_due` subscription moves to the next period instead,
   and a paused one stays as it is.
@@ -840,7 +1144,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         do: ~w(active trialing past_due paused),
         else: ~w(active trialing past_due)
 
-    case under_lock(subscription, &write_past_due(&1, subscription, from)) do
+    case under_lock(subscription, &write_past_due(&1, subscription, from, opts)) do
       :skipped -> {:error, :not_found}
       result -> result
     end
@@ -869,7 +1173,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     {:ok, :charged_not_recorded}
   end
 
-  defp write_past_due(%Subscription{} = stored, %Subscription{} = read, from) do
+  defp write_past_due(%Subscription{} = stored, %Subscription{} = read, from, opts \\ []) do
     cond do
       stored.status not in from or stored.current_period_end != read.current_period_end ->
         Logger.info(
@@ -888,9 +1192,13 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       true ->
         stored
         |> Subscription.past_due_changeset(DateTime.add(UtilsDate.utc_now(), grace_days(), :day))
+        |> counting(Keyword.get(opts, :count_attempt, true))
         |> RepoHelper.repo().update()
     end
   end
+
+  defp counting(changeset, true), do: changeset
+  defp counting(changeset, false), do: Ecto.Changeset.delete_change(changeset, :renewal_attempts)
 
   # A paused one stays so: the daily run finds the period paid once it is resumed.
   defp keep_paid(%Subscription{status: "paused"} = stored), do: {:ok, stored}
@@ -1050,12 +1358,31 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     due = locked && opts[:due?].(locked)
     current = locked && lock_invoice(invoice, repo)
 
-    if due && current && reopened?(locked, current, mark, handled) do
-      :checkout_reopened
-    else
-      unmarked = current && take_off(current, mark)
+    cond do
+      due && current && reopened?(locked, current, mark, handled) ->
+        :checkout_reopened
 
-      if due && unmarked, do: pay(locked, unmarked, opts, repo), else: :skipped
+      due && current ->
+        settle_due(locked, current, mark, opts, repo)
+
+      true ->
+        _ = current && set_aside(current, mark)
+        :skipped
+    end
+  end
+
+  # What the mark says it will ask for is what is asked, or nothing: a first request
+  # that no longer fits is left to the next run, a repeated one to `take_up_mark/3`.
+  defp settle_due(locked, current, mark, opts, repo) do
+    flag = Invoice.payment_uncertain(current)
+    unmarked = take_off(current, mark)
+
+    if unmarked.status == "paid" or
+         asks_the_same?(mark && mark.request, unmarked, locked) do
+      pay(locked, unmarked, %{mark: mark, flag: flag}, opts, repo)
+    else
+      _ = if mark && mark.resend?, do: leave_unanswered(unmarked, flag)
+      :skipped
     end
   end
 
@@ -1068,6 +1395,19 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         _ = Notifications.payment_received(invoice, amount)
         {:ok, renewed}
 
+      # Stripe gave no clear answer: the request stays on the invoice and is repeated.
+      {{:ok, {:unanswered, unanswered}}, _taken} ->
+        Logger.warning(
+          "Stripe gave no clear answer for invoice #{unanswered.invoice_number} " <>
+            "(#{unanswered.uuid}): the same request is repeated in an hour."
+        )
+
+        # Its webhook may have booked the payment by now: nothing to ask then.
+        if RepoHelper.repo().get!(Invoice, unanswered.uuid).status != "paid",
+          do: queue_resend(unanswered, @resend_after_seconds)
+
+        {:ok, :charge_unanswered}
+
       {{:ok, {:uncertain, declined}}, _taken} ->
         _ = Notifications.payment_failed(invoice, :payment_uncertain)
         declined
@@ -1077,7 +1417,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       # transaction, which would have taken it along).
       {{:error, {:currency_mismatch, charge}}, _taken} ->
         if hold_charge(invoice, charge, "currency_mismatch") != :not_held,
-          do: release(invoice, mark)
+          do: release(invoice, sent(mark))
 
         _ = Notifications.payment_failed(invoice, :currency_mismatch)
         {:error, {:charged_not_recorded, :currency_mismatch}}
@@ -1091,7 +1431,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
       # The money was taken and nothing was committed.
       {{:error, reason}, %{} = charge} ->
         if not_recorded(invoice, charge, ledger_reason(reason)) != :not_held,
-          do: release(invoice, mark)
+          do: release(invoice, sent(mark))
 
         {:error, {:charged_not_recorded, ledger_reason(reason)}}
 
@@ -1150,41 +1490,56 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   end
 
   # Before any charge: moving to the next period needs the plan, and that comes after.
-  defp pay(%Subscription{subscription_type: nil} = locked, _invoice, opts, _repo) do
+  defp pay(%Subscription{subscription_type: nil} = locked, _invoice, _marked, opts, _repo) do
     opts[:declined].(locked, :no_plan)
   end
 
   # Paid since the invoice was found, or before: the money is in, nothing is charged.
-  defp pay(%Subscription{} = locked, %Invoice{status: "paid"} = invoice, _opts, repo) do
+  defp pay(%Subscription{} = locked, %Invoice{status: "paid"} = invoice, _marked, _opts, repo) do
     next_period(locked, invoice, repo)
   end
 
-  defp pay(%Subscription{} = locked, %Invoice{} = invoice, opts, repo) do
+  defp pay(%Subscription{} = locked, %Invoice{} = invoice, marked, opts, repo) do
     cond do
       # The last charge may have gone through: nothing charges it again until an admin
       # checked the provider.
-      Invoice.payment_uncertain(invoice) != nil -> {:ok, :payment_uncertain}
+      Invoice.payment_uncertain(invoice) != nil ->
+        {:ok, :payment_uncertain}
+
       # The customer paid something for it that was not booked: a charge now would take
       # the money twice.
-      payment_held?(invoice) -> {:ok, :payment_under_review}
-      true -> charge_and_record(locked, invoice, opts, repo)
+      payment_held?(invoice) ->
+        _ = if marked.mark && marked.mark.resend?, do: leave_unanswered(invoice, marked.flag)
+        {:ok, :payment_under_review}
+
+      true ->
+        charge_and_record(locked, invoice, marked, opts, repo)
     end
   end
 
-  defp charge_and_record(locked, invoice, opts, repo) do
-    amount = Invoice.remaining_amount(invoice)
+  defp charge_and_record(locked, invoice, %{mark: mark} = marked, opts, repo) do
+    request =
+      (mark && mark.request) || new_request(invoice, locked, opts[:description])
 
-    case charge(locked, invoice, amount, opts[:description]) do
+    amount = Decimal.new(request["amount"])
+    description = request["description"]
+
+    case charge(locked, invoice, request, mark) do
       {:ok, charge_result} ->
         Process.put(@charged, taken(locked, invoice, amount, charge_result))
-        record(locked, invoice, amount, charge_result, opts[:description], repo)
+        record(locked, invoice, amount, charge_result, description, repo)
+
+      {:error, {:unanswered, _reason}} ->
+        unanswered(locked, invoice, marked, request)
 
       {:error, {:payment_uncertain, provider_reason} = reason} ->
         # From here on a failure must not fail the job: the money may be gone.
         Process.put(@charged, :in_doubt)
 
-        {:ok, _flagged} =
+        {:ok, flagged} =
           Billing.put_payment_uncertain(invoice, locked.payment_method.provider, provider_reason)
+
+        _ = keep_request(flagged, locked.payment_method.provider, request)
 
         {:uncertain, opts[:declined].(locked, reason)}
 
@@ -1193,23 +1548,67 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     end
   end
 
-  defp charge(%Subscription{payment_method: nil}, _invoice, _amount, _description) do
+  # With the request on the mark, "no payment was taken" moves the next charge on to
+  # a key of its own.
+  defp keep_request(%Invoice{} = flagged, "stripe", request) do
+    write_mark(flagged, Map.put(Invoice.payment_uncertain(flagged), "request", request))
+  end
+
+  defp keep_request(%Invoice{}, _provider, _request), do: :ok
+
+  # No attempt is counted and nobody is told: the next request is this one again. The
+  # subscription is past due, so no renewal charges it and dunning asks.
+  defp unanswered(locked, invoice, %{flag: flag}, request) do
+    flag =
+      flag ||
+        %{"id" => UUIDv7.generate(), "provider" => "stripe", "request" => request}
+
+    stored =
+      leave_unanswered(invoice, Map.merge(%{"reason" => @unanswered, "at" => now_iso()}, flag))
+
+    # Read again: the row is written from what it says now.
+    _ = past_due_for_resend(lock_subscription(locked, RepoHelper.repo()), stored)
+    {:unanswered, stored}
+  end
+
+  defp charge(%Subscription{payment_method: nil}, _invoice, _request, _mark) do
     {:error, :no_payment_method}
   end
 
-  defp charge(%Subscription{payment_method: method} = subscription, invoice, amount, description) do
-    with :ok <- ensure_chargeable(method, invoice) do
-      method
-      |> Providers.charge_payment_method(amount,
-        currency: invoice.currency,
-        description: description,
-        invoice_uuid: invoice.uuid,
-        idempotency_key: idempotency_key(invoice, subscription),
-        metadata: %{invoice_uuid: invoice.uuid, subscription_uuid: subscription.uuid}
-      )
-      |> notify_refusal(invoice, method.provider)
-    end
+  defp charge(%Subscription{payment_method: method} = subscription, invoice, request, mark) do
+    result =
+      with :ok <- ensure_chargeable(method, invoice) do
+        Providers.charge_payment_method(method, Decimal.new(request["amount"]),
+          currency: request["currency"],
+          description: request["description"],
+          invoice_uuid: invoice.uuid,
+          idempotency_key: request["key"],
+          metadata: %{invoice_uuid: invoice.uuid, subscription_uuid: subscription.uuid}
+        )
+      end
+
+    answered(result, invoice, method.provider, mark)
   end
+
+  # Stripe holds the key for another request: something was sent under it before, and
+  # no repeat says what came of that. To an admin at once, first send or repeat.
+  defp answered({:error, {:outcome_unknown, :idempotency_key_reused}}, _invoice, "stripe", _mark),
+    do: {:error, {:payment_uncertain, :idempotency_key_reused}}
+
+  # Whether Stripe's answer leaves the request to be repeated: no clear one the first
+  # time, anything that does not settle it the next.
+  defp answered({:error, reason} = refusal, invoice, "stripe", mark) do
+    if unsettled?(mark, reason),
+      do: {:error, {:unanswered, reason}},
+      else: notify_refusal(refusal, invoice, "stripe")
+  end
+
+  defp answered(result, invoice, provider, _mark), do: notify_refusal(result, invoice, provider)
+
+  defp unsettled?(%{resend?: true}, reason),
+    do: reason not in @settling and not match?(%{"type" => "card_error"}, reason)
+
+  defp unsettled?(_first, reason), do: match?({:outcome_unknown, _}, reason)
 
   # A held charge an admin dealt with (refunded, as likely as not) was made under this
   # period's key, and Stripe answers a repeated key with that same charge. Only dealt
@@ -1223,7 +1622,14 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         entry["reason"] != "second_payment" and is_binary(entry["resolved_at"])
       end)
 
-    if dealt_with == 0, do: key, else: "#{key}-#{dealt_with}"
+    key = if dealt_with == 0, do: key, else: "#{key}-#{dealt_with}"
+
+    # An admin found that a request left unanswered took no money: Stripe may still hold
+    # its answer under that key, so the next one has a key of its own.
+    case invoice.metadata["charge_keys_spent"] do
+      spent when is_integer(spent) -> "#{key}-c#{spent}"
+      _none -> key
+    end
   end
 
   # What is kept of a charge that was taken. PayPal reports only an id.

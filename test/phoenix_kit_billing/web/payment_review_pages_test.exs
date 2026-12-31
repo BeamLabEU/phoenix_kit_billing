@@ -341,6 +341,41 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
       refute has_element?(view, "#subscription-payment-uncertain")
     end
 
+    test "Retry the charge is refused for a subscription set to cancel",
+         %{conn: conn, user: user} do
+      ends = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second)
+
+      subscription =
+        subscription!(user, %{
+          status: "past_due",
+          current_period_start: DateTime.add(ends, -30, :day),
+          current_period_end: ends
+        })
+
+      {:ok, invoice} =
+        Billing.create_invoice(user.uuid, %{
+          subscription_uuid: subscription.uuid,
+          total: Decimal.new("5.00"),
+          currency: "EUR",
+          status: "sent",
+          metadata: %{"period_end" => DateTime.to_iso8601(ends)}
+        })
+
+      flag!(invoice)
+      {:ok, view, _html} = live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}")
+
+      # Cancelled after the page was read: the stored row decides.
+      {:ok, _} = Billing.cancel_subscription(Repo.get!(Subscription, subscription.uuid))
+
+      view |> form("#subscription-confirm-no-payment", %{"checked" => "true"}) |> render_submit()
+
+      assert view |> element("#flash-error") |> render() =~
+               "will cancel at the end of the current billing period"
+
+      assert Invoice.payment_uncertain(Billing.get_invoice!(invoice.uuid))
+      assert all_enqueued(worker: SubscriptionDunningWorker) == []
+    end
+
     test "the payment method card shows the provider's name, not its key",
          %{conn: conn, user: user} do
       {:ok, method} =
@@ -375,6 +410,97 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
       resumed = Repo.get!(Subscription, subscription.uuid)
       assert resumed.status == "active"
       assert DateTime.compare(resumed.current_period_end, ended) == :gt
+    end
+  end
+
+  describe "a Stripe charge being asked about again" do
+    test "says when it stops, and offers no clearing",
+         %{conn: conn, user: user} do
+      ends = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second)
+      subscription = subscription!(user, %{status: "past_due", current_period_end: ends})
+
+      {:ok, invoice} =
+        Billing.create_invoice(user.uuid, %{
+          subscription_uuid: subscription.uuid,
+          total: Decimal.new("5.00"),
+          currency: "EUR",
+          status: "sent",
+          metadata: %{"period_end" => DateTime.to_iso8601(ends)}
+        })
+
+      {:ok, flagged} = Billing.put_payment_uncertain(invoice, "stripe", :charge_unanswered)
+
+      request = %{"first_sent_at" => DateTime.to_iso8601(DateTime.utc_now())}
+      metadata = put_in(flagged.metadata, ["payment_uncertain", "request"], request)
+      flagged |> Ecto.Changeset.change(metadata: metadata) |> Repo.update!()
+
+      for {path, page} <- [
+            {"/en/admin/billing/invoices/#{invoice.uuid}", "invoice"},
+            {"/en/admin/billing/subscriptions/#{subscription.uuid}", "subscription"}
+          ] do
+        {:ok, view, _html} = live(conn, path)
+        waiting = view |> element("##{page}-charge-in-progress") |> render()
+
+        assert waiting =~ "repeated every hour until"
+        refute has_element?(view, "##{page}-payment-uncertain")
+        refute has_element?(view, "##{page}-confirm-no-payment")
+      end
+    end
+
+    test "is not called a failed payment until it goes to an admin or is refused",
+         %{conn: conn, user: user} do
+      ends = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second)
+      grace = DateTime.utc_now() |> DateTime.add(3, :day) |> DateTime.truncate(:second)
+
+      subscription =
+        subscription!(user, %{
+          status: "past_due",
+          current_period_end: ends,
+          grace_period_end: grace
+        })
+
+      {:ok, invoice} =
+        Billing.create_invoice(user.uuid, %{
+          subscription_uuid: subscription.uuid,
+          total: Decimal.new("5.00"),
+          currency: "EUR",
+          status: "sent",
+          metadata: %{"period_end" => DateTime.to_iso8601(ends)}
+        })
+
+      page = fn mark ->
+        stored = Repo.get!(PhoenixKitBilling.Invoice, invoice.uuid)
+
+        metadata =
+          if mark,
+            do: Map.put(stored.metadata, "payment_uncertain", mark),
+            else: Map.delete(stored.metadata, "payment_uncertain")
+
+        stored |> Ecto.Changeset.change(metadata: metadata) |> Repo.update!()
+        {:ok, _view, html} = live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}")
+        html
+      end
+
+      mark = fn reason, hours ->
+        at = DateTime.utc_now() |> DateTime.add(-hours, :hour) |> DateTime.to_iso8601()
+
+        %{
+          "provider" => "stripe",
+          "reason" => reason,
+          "at" => at,
+          "request" => %{"first_sent_at" => at}
+        }
+      end
+
+      failed = "Payment Failed - Grace Period Active"
+
+      # Waiting for the next request, and with one on its way.
+      refute page.(mark.(":charge_unanswered", 0)) =~ failed
+      refute page.(mark.(":charge_started", 0)) =~ failed
+
+      # Handed to an admin, and refused.
+      assert page.(mark.(":charge_unanswered", 24)) =~ failed
+      assert page.(nil) =~ failed
     end
   end
 

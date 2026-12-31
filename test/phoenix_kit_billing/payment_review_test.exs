@@ -609,14 +609,16 @@ defmodule PhoenixKitBilling.PaymentReviewTest do
       assert dunning_jobs() == []
     end
 
-    test "on Stripe, a timeout goes to dunning as before: its webhook books a charge that went through" do
+    test "on Stripe, a timeout is asked again with the same request, not left to an admin" do
       subscription = subscription!("stripe")
       stub(&Req.Test.transport_error(&1, :timeout))
 
       capture_log(fn -> renew(subscription) end)
 
       assert [_job] = dunning_jobs()
-      assert Invoice.payment_uncertain(period_invoice(subscription)) == nil
+
+      assert %{"reason" => ":charge_unanswered", "request" => %{"key" => _}} =
+               Invoice.payment_uncertain(period_invoice(subscription))
     end
 
     test "a first payment that times out is left past due with no retry" do

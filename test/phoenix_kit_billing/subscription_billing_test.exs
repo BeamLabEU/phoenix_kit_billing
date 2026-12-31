@@ -153,6 +153,14 @@ defmodule PhoenixKitBilling.SubscriptionBillingTest do
 
   defp reload(subscription), do: Repo.get!(Subscription, subscription.uuid)
 
+  # The charge's mark is older than a live charge could be.
+  defp age_charge(invoice) do
+    stored = Repo.get!(Invoice, invoice.uuid)
+    hour_ago = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.to_iso8601()
+    metadata = put_in(stored.metadata, ["payment_uncertain", "at"], hour_ago)
+    stored |> Ecto.Changeset.change(metadata: metadata) |> Repo.update!()
+  end
+
   defp invoices(subscription) do
     Repo.all(from(i in Invoice, where: i.user_uuid == ^subscription.user_uuid))
   end
@@ -222,7 +230,11 @@ defmodule PhoenixKitBilling.SubscriptionBillingTest do
       # The transaction around the charge is gone, the invoice is not.
       assert [%Invoice{status: "sent"} = invoice] = invoices(subscription)
 
+      # Not while the charge may still be running.
       approve()
+      assert {:snooze, _} = renew(subscription)
+
+      age_charge(invoice)
       assert {:ok, _} = renew(subscription)
 
       assert [%Invoice{status: "paid", uuid: uuid}] = invoices(subscription)

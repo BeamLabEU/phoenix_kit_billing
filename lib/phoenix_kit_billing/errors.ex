@@ -471,6 +471,12 @@ defmodule PhoenixKitBilling.Errors do
     gettext("The payment was taken but could not be recorded. Reconcile it by hand.")
   end
 
+  def message({:first_charge_retrying, :charge_unanswered}) do
+    gettext(
+      "The payment provider did not answer. The subscription is past due and the same payment is asked again every hour; it will not be taken twice."
+    )
+  end
+
   def message({:first_charge_retrying, _reason}) do
     gettext(
       "The first payment did not go through (a provider or connection problem, not a refusal). The subscription is past due and the payment will be retried."

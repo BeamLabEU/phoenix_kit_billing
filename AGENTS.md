@@ -440,7 +440,8 @@ A currency with more than two decimal places is refused for provider refunds and
 new invoices (`:currency_too_precise`): the ledger columns are `numeric(15,2)`.
 `metadata["void"]`, `["pay_link_generation"]`, `["voided_by_refund"]`,
 `["refund_failures"]`, `["unbooked_payments"]`, `["payment_uncertain"]`,
-`["refund_pending"]` and `["refunds_dismissed"]` are billing's own: `Invoice.changeset/2` keeps them.
+`["charge_keys_spent"]`, `["refund_pending"]` and `["refunds_dismissed"]` are billing's
+own: `Invoice.changeset/2` keeps them.
 
 **Payments not booked, and charges that may have gone through.** A provider
 payment in another currency than the invoice's, a second payment on a paid
@@ -463,6 +464,35 @@ one) or a held payment (looked at again the next day). While a payment is held o
 charge is uncertain (`Invoice.payment_under_review?/1`, second payments excepted),
 `create_checkout_session/3` refuses `:payment_under_review` and the pay pages show no
 pay button.
+
+**A Stripe charge with no clear answer** (`SubscriptionCharge`). Stripe saved-card
+charges are marked before the request too, and the mark keeps the request
+(`metadata["payment_uncertain"]["request"]`: key, amount, currency, card,
+description, first send). The provider returns `{:error, {:outcome_unknown, _}}` for
+a lost connection, a 5xx, a 409 and a payment with no final status. That request is
+then repeated word for word under the same key, every hour (a dunning job) for 23
+hours from the first send, by the daily run too when the job was lost or the process
+died; no attempt is counted, the attempts cap and the grace period wait, and no alert
+goes out. A repeat is settled only by an answer about the payment (success,
+`requires_action`, a declined or expired card); Stripe switched off or a rejected
+request leaves it waiting. A key Stripe holds for a request with other parameters
+(`idempotency_error` other than a 409) goes to an admin at once
+(`:idempotency_key_reused`). Otherwise an admin gets it (`:charge_interrupted`) after
+23 hours, when the first send is dated more than five minutes ahead of the clock, or
+when the request no longer fits (card changed or unusable, another amount due,
+subscription cancelled, paused or set to cancel);
+`confirm_no_payment_taken/1` then moves the next key on
+(`metadata["charge_keys_spent"]`). The key of a first attempt is dated from the invoice,
+not from this send: the release before may have used it and left no mark. While it waits the admin pages say so, the flag
+cannot be cleared and the invoice cannot be voided (`:subscription_busy`).
+
+**Set to cancel at the period end.** A charge pays for the period that starts at
+`current_period_end` (at signup, the first one), so with `cancel_at_period_end`
+nothing is sent or charged, whether or not that date has come: no repeat, no dunning,
+no charge after an admin found no payment. A request with no answer goes to an admin,
+dunning waits, one job a day, neither the cap nor the grace period ends the
+subscription, and the daily run does on its date. Only the first send at signup
+(`first_charge/1`) does not look at the flag.
 
 **Guest invoices.** `create_guest_invoice/2` (no `user_uuid`, details in
 `billing_details`); `InvoiceLinks` signs `Phoenix.Token`s over the invoice uuid with
