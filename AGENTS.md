@@ -296,7 +296,9 @@ void with `void_under_review: true` goes through), with
 (`close_checkout: false` skips the step) and, three days past a session's expiry, with
 `:payment_under_review`, the invoice flagged (`void_under_review: true` overrides). A
 provider that cannot close sessions voids as before; a session recorded meanwhile goes
-round again (three rounds, then `:checkout_reopened`). A refund that voids a part-paid
+round again (three rounds, then `:checkout_reopened`). A void that is refused, before the
+lock or under it, records as closed the sessions the provider confirmed closed
+(`"closed_reason": "void_refused"`). A refund that voids a part-paid
 invoice closes its recorded sessions after the commit; the refund stands whatever
 they answer, and one paid through (or unanswered for three days past its expiry) is
 flagged on the invoice for an admin.

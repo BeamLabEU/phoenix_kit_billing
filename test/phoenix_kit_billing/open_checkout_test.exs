@@ -1087,6 +1087,94 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
 
   # -- a dunning retry --------------------------------------------------------------
 
+  describe "a void refused after one of its sessions was closed" do
+    # The page a customer is sent back to is the one handed out last: here `cs_live`,
+    # which the provider confirms closed. What it says about `cs_old` refuses the void.
+    defp refused_void(old_answer, old_expires_in \\ 3600, opts \\ []) do
+      invoice = sent_invoice!()
+      two_sessions(invoice, "cs_old", "cs_live")
+
+      set_checkout(invoice, "cs_old", %{"expires_at" => ago(-old_expires_in)})
+      stripe(expire: %{"cs_old" => old_answer, "cs_live" => :closed})
+
+      {result, _log} = with_log(fn -> Billing.void_invoice(stored(invoice), "x", opts) end)
+      {result, invoice}
+    end
+
+    defp assert_live_page_gone(invoice) do
+      assert stored(invoice).status == "sent"
+      assert %{"closed_reason" => "void_refused", "closed_at" => at} = checkout(invoice)
+      assert is_binary(at)
+      assert Billing.open_checkout(stored(invoice).metadata) == nil
+    end
+
+    defp old_record(invoice), do: hd(checkout(invoice)["earlier"])
+
+    test "because another cannot be asked about" do
+      {result, invoice} = refused_void(:down)
+
+      assert {:error, {:checkout_not_closed, _}} = result
+      assert_live_page_gone(invoice)
+      assert old_record(invoice)["closed_at"] == nil
+    end
+
+    test "because another was paid through" do
+      {result, invoice} = refused_void(:completed)
+
+      assert {:error, :checkout_completed} = result
+      assert_live_page_gone(invoice)
+    end
+
+    test "because another was not answered for in time" do
+      {result, invoice} = refused_void(:down, -4 * @day)
+
+      assert {:error, :payment_under_review} = result
+      assert_live_page_gone(invoice)
+    end
+
+    test "under the row lock, by what arrived while it was being closed" do
+      invoice = sent_invoice!() |> with_session("cs_live")
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        {:ok, _} = Billing.put_payment_uncertain(stored(invoice), "stripe", :charge_interrupted)
+        Req.Test.json(conn, %{"status" => "expired"})
+      end)
+
+      capture_log(fn ->
+        assert {:error, :payment_under_review} = Billing.void_invoice(stored(invoice), "x")
+      end)
+
+      assert_live_page_gone(invoice)
+    end
+
+    test "leaves open what the provider did not confirm closed" do
+      invoice = sent_invoice!()
+      two_sessions(invoice, "cs_old", "cs_live")
+      stripe(expire: %{"cs_old" => :completed, "cs_live" => :down})
+
+      capture_log(fn ->
+        assert {:error, :checkout_completed} = Billing.void_invoice(stored(invoice), "x")
+      end)
+
+      assert checkout(invoice)["closed_at"] == nil
+    end
+
+    test "and the provider's later word that it expired still answers for it" do
+      invoice = sent_invoice!() |> with_session("cs_live")
+
+      set_checkout(invoice, "cs_live", %{
+        "closed_at" => ago(0),
+        "closed_reason" => "void_refused"
+      })
+
+      {:ok, _} = Billing.put_payment_uncertain(stored(invoice), "stripe", :checkout_unanswered)
+
+      expired_event(invoice, "cs_live")
+
+      assert flag(invoice) == nil
+    end
+  end
+
   describe "a dunning retry" do
     test "closes the session before it charges" do
       subscription = due!()

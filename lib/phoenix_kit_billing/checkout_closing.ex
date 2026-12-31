@@ -133,7 +133,9 @@ defmodule PhoenixKitBilling.CheckoutClosing do
   @spec expire_record(map() | nil, String.t()) :: {:ok, map()} | :unchanged
   def expire_record(metadata, session_id) do
     case Enum.find(records(metadata), &(&1["provider_session_id"] == session_id)) do
-      %{"closed_reason" => "unanswered"} ->
+      # Closed for want of an answer, or by a void that was then refused: still a
+      # question the provider's word answers.
+      %{"closed_reason" => reason} when reason in ["unanswered", "void_refused"] ->
         {:ok, update_record(metadata, session_id, &Map.put(&1, "closed_reason", "expired"))}
 
       %{} = record ->
@@ -485,6 +487,28 @@ defmodule PhoenixKitBilling.CheckoutClosing do
           | {:error, :checkout_completed | :payment_under_review | {:checkout_not_closed, term()}}
   def before_void(%Invoice{} = invoice, anyway?) do
     asked = Enum.map(unclosed(invoice.metadata), &{&1, ask(&1)})
+    answers = Map.new(asked, fn {record, answer} -> {record["provider_session_id"], answer} end)
+
+    with {:error, _} = refusal <- decide_void(invoice, asked, anyway?) do
+      keep_closed(invoice.uuid, answers)
+      refusal
+    end
+  end
+
+  @doc """
+  After a void that was refused: the sessions the provider confirmed closed on the way
+  take no more money, so their records say so, or their dead pages would go on being
+  handed out. `answers` is what `before_void/2` got for each session.
+  """
+  @spec keep_closed(String.t(), %{String.t() => term()}) :: :ok
+  def keep_closed(invoice_uuid, answers) do
+    for {id, :closed} <- answers,
+        do: Billing.mark_checkout_session_closed(invoice_uuid, id, "void_refused")
+
+    :ok
+  end
+
+  defp decide_void(invoice, asked, anyway?) do
     silent = for {record, {:error, reason}} <- asked, do: {record, reason}
     {open, unanswered} = Enum.split_with(silent, fn {record, _} -> awaited?(record) end)
 

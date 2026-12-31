@@ -5602,6 +5602,10 @@ defmodule PhoenixKitBilling do
     reason}}` and nothing changes, since the link would still take money.
     `close_checkout: false` voids anyway, as before this check existed.
 
+  A void that is refused after the provider confirmed one of several sessions closed
+  records that one as closed (`"closed_reason" => "void_refused"`), so its dead page is
+  not handed out again.
+
   Every session still recorded without `"closed_at"` is asked about, past its expiry
   too: one paid before it expired may not have been reported yet. Three days past its
   expiry with no answer, the invoice is flagged and the void refuses with
@@ -5643,8 +5647,15 @@ defmodule PhoenixKitBilling do
       end
 
       case unwrap_transaction(void) do
-        {:error, :checkout_reopened} -> void_closing_checkout(invoice, reason, opts, rounds - 1)
-        result -> result
+        {:error, :checkout_reopened} ->
+          void_closing_checkout(invoice, reason, opts, rounds - 1)
+
+        {:error, _} = refusal ->
+          CheckoutClosing.keep_closed(invoice.uuid, handled)
+          refusal
+
+        voided ->
+          voided
       end
     end
   end
