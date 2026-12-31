@@ -270,10 +270,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
     {:ok, :payment_uncertain}
   end
 
-  # Paid when looked at, so under the locks `SubscriptionCharge` finds it paid and moves
-  # the period on without a charge. Refunded in between, it is a retry like any other,
-  # except that a decline is not counted: the attempts cap is for a card that keeps
-  # being refused, and this subscriber had paid.
+  # Paid (or closed by a full refund) when looked at, so under the locks
+  # `SubscriptionCharge` moves the period on without a charge. An invoice voided by hand
+  # or trashed in between makes it a retry like any other, except that a decline is not
+  # counted: the attempts cap is for a card that keeps being refused, and this
+  # subscriber had paid.
   defp settle_paid_period(%Subscription{} = subscription) do
     retry_charge(subscription, fn locked, reason ->
       Logger.warning("Subscription #{locked.uuid} period is no longer paid: #{brief(reason)}")
