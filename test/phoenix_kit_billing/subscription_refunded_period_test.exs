@@ -538,6 +538,82 @@ defmodule PhoenixKitBilling.SubscriptionRefundedPeriodTest do
     end
   end
 
+  # -- the refund fails while a run is on the period -----------------------------
+
+  describe "a refund that fails between a run's two steps" do
+    # Past due, its invoice paid in part and that part given back: void by the refund.
+    defp refunded_part_payment! do
+      subscription = due!()
+      stripe(declined())
+      renew(subscription)
+
+      capture_log(fn ->
+        {:ok, _} =
+          Billing.record_payment(
+            invoice(subscription),
+            %{amount: Decimal.new("2.00"), payment_method: "bank", description: "Part"},
+            nil
+          )
+
+        {:ok, _} =
+          Billing.record_refund(
+            invoice(subscription),
+            %{amount: Decimal.new("2.00"), payment_method: "bank", description: "Back"},
+            nil
+          )
+      end)
+
+      assert invoice(subscription).status == "void"
+      charges()
+      subscription
+    end
+
+    defp fail_refund(subscription) do
+      refund =
+        Repo.one!(
+          from(t in Transaction,
+            where: t.invoice_uuid == ^invoice(subscription).uuid and t.amount < 0
+          )
+        )
+
+      {:ok, _} = Billing.reverse_failed_refund(refund, %{provider: "stripe", status: "failed"})
+    end
+
+    test "leaves the invoice, payable again, to the next run" do
+      subscription = refunded_part_payment!()
+      stripe(succeeded())
+
+      # `due?` is asked in both steps and between them, outside any transaction:
+      # there the refund fails at the provider.
+      due? = fn _locked ->
+        unless Repo.in_transaction?(), do: fail_refund(subscription)
+        true
+      end
+
+      capture_log(fn ->
+        assert {:ok, :skipped} =
+                 SubscriptionCharge.run(stored(subscription),
+                   description: "Subscription renewal",
+                   due?: due?,
+                   declined: fn _locked, reason -> {:declined, reason} end
+                 )
+      end)
+
+      assert charges() == 0
+      assert %Invoice{status: "sent"} = current = invoice(subscription)
+      refute Invoice.payment_uncertain(current)
+
+      # The next run takes it as any other: marked before the card is asked.
+      stripe(fn _conn -> raise "the node went down" end)
+      assert_raise RuntimeError, fn -> run_everything(subscription) end
+
+      assert charges() == 1
+
+      assert %{"reason" => ":charge_started", "request" => %{"amount" => "3.00"}} =
+               Invoice.payment_uncertain(invoice(subscription))
+    end
+  end
+
   # -- which invoice closes it, and for how long --------------------------------
 
   describe "the invoice that closes a period" do

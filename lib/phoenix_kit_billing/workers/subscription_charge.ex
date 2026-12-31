@@ -15,6 +15,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   no invoice and no charge, and an operator cancels it separately if it is to end. That
   holds for an invoice paid only in part, too. One set to cancel is not moved on. A
   refund that failed at the provider, and a void by hand, leave the period to be charged.
+  One that fails while a run is between its two transactions is left to the next run,
+  which marks the invoice before the card is asked.
 
   It takes two transactions:
 
@@ -1404,6 +1406,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     current = locked && lock_invoice(invoice, repo)
 
     cond do
+      # Claimed as closed by a refund, so with no mark: the refund failed since, and the
+      # invoice is open again. The next run claims it, and marks it before the charge.
+      due && current && reopened_by_failed_refund?(invoice, current) ->
+        :skipped
+
       due && current && reopened?(locked, current, mark, handled) ->
         :checkout_reopened
 
@@ -1415,6 +1422,14 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         :skipped
     end
   end
+
+  defp reopened_by_failed_refund?(%Invoice{} = claimed, %Invoice{} = current),
+    do: closed_by_refund?(claimed) and not closed_by_refund?(current) and current.status != "paid"
+
+  defp closed_by_refund?(%Invoice{status: "void", metadata: %{"voided_by_refund" => %{}}}),
+    do: true
+
+  defp closed_by_refund?(%Invoice{}), do: false
 
   # What the mark says it will ask for is what is asked, or nothing: a first request
   # that no longer fits is left to the next run, a repeated one to `take_up_mark/3`.
