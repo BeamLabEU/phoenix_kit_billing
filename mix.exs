@@ -113,7 +113,8 @@ defmodule PhoenixKitBilling.MixProject do
       {:hackney, "~> 4.0", override: true, only: [:dev, :test]},
       # Floor 3.15.0, the core this module is built and tested against:
       # `PhoenixKitWeb.CSP` (the print pages' style nonce and the
-      # public payment page's live_session) is called unguarded. The ceiling is
+      # public payment page's live_session), `PhoenixKit.Migrations.ModuleChain`
+      # and `PhoenixKit.Utils.Date.strftime/2` are called unguarded. The ceiling is
       # open through core 3.x (see test/core_pin_conformance_test.exs).
       pk_dep(:phoenix_kit, ">= 3.15.0 and < 4.0.0"),
       # mdex_native (pulled in transitively through phoenix_kit's mdex dep)

@@ -112,6 +112,11 @@ alone.
   --no-fuzzy`, for a new tab label and for a new `gettext/1` call alike
   (`pot_drift_test.exs` fails on either). Without `--no-fuzzy`, the merge fills a
   new msgid with the translation of a similar one and marks it fuzzy.
+- **Two Gettext backends are in play.** Dates (`PhoenixKit.Utils.Date`) and core
+  components speak core's `PhoenixKitWeb.Gettext`. A LiveView mounted outside core's
+  routes (`ProjectBillingLive`) sets that backend as well as this package's, or its
+  months stay English. Core's `<.status_badge>` derives an English label from the
+  stored status, so always pass `label=` (`SubscriptionHelpers.status_label/1`).
 - **JS hooks: none.** If one is ever needed, prefer a core hook; ship your own
   only in `priv/static/assets/phoenix_kit_billing.js` (declared by
   `js_sources/0`, global `PhoenixKitBillingHooks`) under a namespaced name.
@@ -744,7 +749,8 @@ setting.
 
 `mix.exs` requires `phoenix_kit >= 3.15.0 and < 4.0.0` — every core from 3.15.0
 through 3.x and nothing else. 3.15.0 is the core this package is built and tested
-against; billing calls its `PhoenixKitWeb.CSP` unguarded. Core 3.x
+against; billing calls its `PhoenixKitWeb.CSP`, `PhoenixKit.Migrations.ModuleChain`
+(the chain's marker reader) and `PhoenixKit.Utils.Date.strftime/2` unguarded. Core 3.x
 does not create this module's tables; this module's own chain builds them.
 Adopting a newer core API means raising the floor in the same commit.
 `test/core_pin_conformance_test.exs` guards the requirement in both directions:

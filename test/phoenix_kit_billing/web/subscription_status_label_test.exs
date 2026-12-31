@@ -9,6 +9,7 @@ defmodule PhoenixKitBilling.Web.SubscriptionStatusLabelTest do
   import PhoenixKitBilling.Web.Components.SubscriptionHelpers, only: [status_label: 1]
 
   alias PhoenixKitBilling, as: Billing
+  alias PhoenixKitBilling.Test.Repo
 
   @statuses ~w(trialing active past_due paused cancelled)
 
@@ -28,7 +29,9 @@ defmodule PhoenixKitBilling.Web.SubscriptionStatusLabelTest do
     assert status_label("on_hold") == "On hold"
   end
 
-  test "the list and the detail page show the label, not the stored value", %{conn: conn} do
+  test "the list, the detail page and the form show the status in the reader's language", %{
+    conn: conn
+  } do
     user = fixture_user()
 
     {:ok, type} =
@@ -45,14 +48,14 @@ defmodule PhoenixKitBilling.Web.SubscriptionStatusLabelTest do
 
     subscription
     |> Ecto.Changeset.change(status: "past_due")
-    |> PhoenixKitBilling.Test.Repo.update!()
+    |> Repo.update!()
 
-    conn = put_test_scope(conn, fake_scope(user_uuid: user.uuid))
+    conn = conn |> put_test_scope(fake_scope(user_uuid: user.uuid)) |> put_test_locale("ru")
 
-    for path <- ["", "/#{subscription.uuid}"] do
+    for path <- ["", "/#{subscription.uuid}", "/#{subscription.uuid}/edit"] do
       {:ok, view, _html} = live(conn, "/en/admin/billing/subscriptions#{path}")
-      assert has_element?(view, "span.badge", "Past due")
-      refute has_element?(view, "span.badge", "past_due")
+      assert has_element?(view, "span.badge", "Просрочена"), "no Russian status on #{path}"
+      refute has_element?(view, "span.badge", ~r/past.due/i)
     end
   end
 end
