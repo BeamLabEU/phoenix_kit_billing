@@ -12,9 +12,11 @@ defmodule PhoenixKitBilling.Web.OrderDetail do
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitBilling.Web.Authz
   import PhoenixKitWeb.Components.Core.Icon
+  import PhoenixKitWeb.Components.Core.Modal, only: [modal: 1]
   import PhoenixKitWeb.Components.Core.SearchPicker
   import PhoenixKitWeb.Components.Core.TableDefault
   import PhoenixKitWeb.Components.Core.TimeDisplay
+  import PhoenixKitWeb.Components.Core.EmptyState
   import PhoenixKitBilling.Web.Components.CurrencyDisplay
   import PhoenixKitBilling.Web.Components.InvoiceStatusBadge
   import PhoenixKitBilling.Web.Components.OrderStatusBadge

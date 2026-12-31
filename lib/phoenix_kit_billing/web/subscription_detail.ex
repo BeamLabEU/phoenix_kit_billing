@@ -10,7 +10,10 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
   import PhoenixKitWeb.Components.Core.AdminPageHeader
   import PhoenixKitWeb.Components.Core.UserInfo
   import PhoenixKitWeb.Components.Core.Icon
+  import PhoenixKitWeb.Components.Core.Modal, only: [modal: 1]
   import PhoenixKitWeb.Components.Core.TimeDisplay
+  import PhoenixKitWeb.Components.Core.EmptyState
+  import PhoenixKitWeb.Components.Core.Badge
   import PhoenixKitBilling.Web.Components.CurrencyDisplay
   import PhoenixKitBilling.Web.Components.SubscriptionHelpers
 

@@ -93,7 +93,8 @@ defmodule PhoenixKitBilling.Web.TrashDetailTest do
       {:ok, view, _html} = live(conn, "/en/admin/billing/orders/#{order.uuid}")
 
       view |> element("#trash-order-button") |> render_click()
-      view |> element("#trash-order-modal .modal-backdrop") |> render_click()
+      # The backdrop click reaches the server as PkDialog's close push.
+      view |> element("#trash-order-modal") |> render_hook("close_trash_modal", %{})
 
       refute has_element?(view, "#trash-order-modal")
       refute Order.trashed?(Billing.get_order!(order.uuid))
@@ -215,7 +216,8 @@ defmodule PhoenixKitBilling.Web.TrashDetailTest do
       {:ok, view, _html} = live(conn, "/en/admin/billing/orders/#{order.uuid}")
 
       view |> element("#restore-order-button") |> render_click()
-      view |> element("#restore-order-modal .modal-backdrop") |> render_click()
+      # The backdrop click reaches the server as PkDialog's close push.
+      view |> element("#restore-order-modal") |> render_hook("close_restore_modal", %{})
 
       refute has_element?(view, "#restore-order-modal")
       assert Order.trashed?(Billing.get_order!(order.uuid))
@@ -424,7 +426,8 @@ defmodule PhoenixKitBilling.Web.TrashDetailTest do
       {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
 
       view |> element("#trash-invoice-button") |> render_click()
-      view |> element("#trash-invoice-modal .modal-backdrop") |> render_click()
+      # The backdrop click reaches the server as PkDialog's close push.
+      view |> element("#trash-invoice-modal") |> render_hook("close_trash_modal", %{})
 
       refute has_element?(view, "#trash-invoice-modal")
       refute Invoice.trashed?(Billing.get_invoice!(invoice.uuid))

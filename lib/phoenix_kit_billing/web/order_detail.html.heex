@@ -216,10 +216,11 @@
             </div>
 
             <%= if Enum.empty?(@invoices) do %>
-              <div class="text-center py-8 text-base-content/50">
-                <.icon name="hero-document-text" class="w-12 h-12 mx-auto mb-2 opacity-50" />
-                <p>{gettext("No invoices generated yet")}</p>
-              </div>
+              <.empty_state
+                icon="hero-document-text"
+                title={gettext("No invoices generated yet")}
+                class="py-8"
+              />
             <% else %>
               <div class="overflow-x-auto mt-4">
                 <.table_default size="sm">
@@ -246,7 +247,7 @@
                         </.table_default_cell>
                         <.table_default_cell>
                           <%= if invoice.due_date do %>
-                            {Calendar.strftime(invoice.due_date, "%b %d, %Y")}
+                            {PhoenixKit.Utils.Date.strftime(invoice.due_date, "%b %d, %Y")}
                           <% else %>
                             <span class="text-base-content/40">-</span>
                           <% end %>
@@ -402,179 +403,168 @@
     </div>
 
   <%!-- Cancel Order Modal --%>
-  <%= if @show_cancel_modal do %>
-    <div id="cancel-order-modal" class="modal modal-open">
-      <div class="modal-box">
-        <h3 class="font-bold text-lg">{gettext("Cancel Order")}</h3>
-        <p class="py-2 text-base-content/60">
-          {gettext("Cancel order %{number}?", number: @order.order_number)}
-        </p>
+  <.modal id="cancel-order-modal" show={@show_cancel_modal} on_close="close_cancel_modal">
+    <:title>{gettext("Cancel Order")}</:title>
 
-        <form id="cancel-order-form" phx-submit="cancel_order">
-          <div class="fieldset mt-4">
-            <label class="label">
-              <span class="fieldset-legend">{gettext("Reason (optional)")}</span>
-            </label>
-            <textarea
-              name="reason"
-              rows="3"
-              maxlength={PhoenixKitBilling.reason_max_length()}
-              class="textarea w-full"
-              placeholder={gettext("Why is this order being cancelled?")}
-            ></textarea>
-          </div>
+    <p class="py-2 text-base-content/60">
+      {gettext("Cancel order %{number}?", number: @order.order_number)}
+    </p>
 
-          <div class="modal-action">
-            <button type="button" phx-click="close_cancel_modal" class="btn">
-              {gettext("Back")}
-            </button>
-            <button type="submit" class="btn btn-error">
-              <.icon name="hero-x-mark" class="w-4 h-4" /> {gettext("Cancel Order")}
-            </button>
-          </div>
-        </form>
+    <form id="cancel-order-form" phx-submit="cancel_order">
+      <div class="fieldset mt-4">
+        <label class="label">
+          <span class="fieldset-legend">{gettext("Reason (optional)")}</span>
+        </label>
+        <textarea
+          name="reason"
+          rows="3"
+          maxlength={PhoenixKitBilling.reason_max_length()}
+          class="textarea w-full"
+          placeholder={gettext("Why is this order being cancelled?")}
+        ></textarea>
       </div>
-      <div class="modal-backdrop" phx-click="close_cancel_modal"></div>
-    </div>
-  <% end %>
+
+      <div class="modal-action">
+        <button type="button" phx-click="close_cancel_modal" class="btn">
+          {gettext("Back")}
+        </button>
+        <button type="submit" class="btn btn-error">
+          <.icon name="hero-x-mark" class="w-4 h-4" /> {gettext("Cancel Order")}
+        </button>
+      </div>
+    </form>
+  </.modal>
 
   <%!-- Assign to User Modal --%>
-  <%= if @show_assign_modal do %>
-    <div id="assign-user-modal" class="modal modal-open">
-      <div class="modal-box overflow-visible">
-        <h3 class="font-bold text-lg">{gettext("Assign to user")}</h3>
-        <p class="py-2 text-base-content/60">
-          {gettext("Assign order %{number} to a user?", number: @order.order_number)}
-        </p>
-        <p class="text-sm text-base-content/60">
-          {gettext(
-            "The order, its invoices and their payments that have no user are given to this user. Amounts and billing details stay as they are. This cannot be undone here."
-          )}
-        </p>
+  <.modal
+    id="assign-user-modal"
+    show={@show_assign_modal}
+    on_close="close_assign_modal"
+    class="overflow-visible"
+  >
+    <:title>{gettext("Assign to user")}</:title>
 
-        <div class="fieldset mt-4">
-          <span class="fieldset-legend">{gettext("User")}</span>
-          <.search_picker
-            id="assign-user-search"
-            dropdown_id="assign-user-results"
-            chosen={@assignee && @assignee.email}
-            close_on_pick
-            placeholder={gettext("Search by name or email")}
-            searching_label={gettext("Searching…")}
-            no_matches_label={gettext("No matches")}
-            clear_label={gettext("Clear")}
-            row_layout="stacked"
-          />
-        </div>
+    <p class="py-2 text-base-content/60">
+      {gettext("Assign order %{number} to a user?", number: @order.order_number)}
+    </p>
+    <p class="text-sm text-base-content/60">
+      {gettext(
+        "The order, its invoices and their payments that have no user are given to this user. Amounts and billing details stay as they are. This cannot be undone here."
+      )}
+    </p>
 
-        <form id="assign-user-form" phx-submit="assign_user">
-          <div class="modal-action">
-            <button type="button" phx-click="close_assign_modal" class="btn">
-              {gettext("Back")}
-            </button>
-            <button type="submit" class="btn btn-primary" disabled={is_nil(@assignee)}>
-              <.icon name="hero-user-plus" class="w-4 h-4" /> {gettext("Assign to user")}
-            </button>
-          </div>
-        </form>
-      </div>
-      <div class="modal-backdrop" phx-click="close_assign_modal"></div>
+    <div class="fieldset mt-4">
+      <span class="fieldset-legend">{gettext("User")}</span>
+      <.search_picker
+        id="assign-user-search"
+        dropdown_id="assign-user-results"
+        chosen={@assignee && @assignee.email}
+        close_on_pick
+        placeholder={gettext("Search by name or email")}
+        searching_label={gettext("Searching…")}
+        no_matches_label={gettext("No matches")}
+        clear_label={gettext("Clear")}
+        row_layout="stacked"
+      />
     </div>
-  <% end %>
+
+    <form id="assign-user-form" phx-submit="assign_user">
+      <div class="modal-action">
+        <button type="button" phx-click="close_assign_modal" class="btn">
+          {gettext("Back")}
+        </button>
+        <button type="submit" class="btn btn-primary" disabled={is_nil(@assignee)}>
+          <.icon name="hero-user-plus" class="w-4 h-4" /> {gettext("Assign to user")}
+        </button>
+      </div>
+    </form>
+  </.modal>
 
   <%!-- Reinstate Order Modal --%>
-  <%= if @show_reinstate_modal do %>
-    <div id="reinstate-order-modal" class="modal modal-open">
-      <div class="modal-box">
-        <h3 class="font-bold text-lg">{gettext("Reinstate order")}</h3>
-        <p class="py-2 text-base-content/60">
-          {gettext("Reinstate order %{number}?", number: @order.order_number)}
-        </p>
-        <p class="text-sm text-base-content/60">
-          {gettext(
-            "The order goes back to the status it had before it was cancelled. If one of its invoices was paid meanwhile, it is marked as paid."
-          )}
-        </p>
+  <.modal
+    id="reinstate-order-modal"
+    show={@show_reinstate_modal}
+    on_close="close_reinstate_modal"
+  >
+    <:title>{gettext("Reinstate order")}</:title>
 
-        <form id="reinstate-order-form" phx-submit="reinstate_order">
-          <div class="fieldset mt-4">
-            <label class="label">
-              <span class="fieldset-legend">{gettext("Reason (optional)")}</span>
-            </label>
-            <textarea
-              name="reason"
-              rows="3"
-              maxlength={PhoenixKitBilling.reason_max_length()}
-              class="textarea w-full"
-              placeholder={gettext("Why is this order being reinstated?")}
-            ></textarea>
-          </div>
+    <p class="py-2 text-base-content/60">
+      {gettext("Reinstate order %{number}?", number: @order.order_number)}
+    </p>
+    <p class="text-sm text-base-content/60">
+      {gettext(
+        "The order goes back to the status it had before it was cancelled. If one of its invoices was paid meanwhile, it is marked as paid."
+      )}
+    </p>
 
-          <div class="modal-action">
-            <button type="button" phx-click="close_reinstate_modal" class="btn">
-              {gettext("Back")}
-            </button>
-            <button type="submit" class="btn btn-warning">
-              <.icon name="hero-arrow-path" class="w-4 h-4" /> {gettext("Reinstate order")}
-            </button>
-          </div>
-        </form>
+    <form id="reinstate-order-form" phx-submit="reinstate_order">
+      <div class="fieldset mt-4">
+        <label class="label">
+          <span class="fieldset-legend">{gettext("Reason (optional)")}</span>
+        </label>
+        <textarea
+          name="reason"
+          rows="3"
+          maxlength={PhoenixKitBilling.reason_max_length()}
+          class="textarea w-full"
+          placeholder={gettext("Why is this order being reinstated?")}
+        ></textarea>
       </div>
-      <div class="modal-backdrop" phx-click="close_reinstate_modal"></div>
-    </div>
-  <% end %>
+
+      <div class="modal-action">
+        <button type="button" phx-click="close_reinstate_modal" class="btn">
+          {gettext("Back")}
+        </button>
+        <button type="submit" class="btn btn-warning">
+          <.icon name="hero-arrow-path" class="w-4 h-4" /> {gettext("Reinstate order")}
+        </button>
+      </div>
+    </form>
+  </.modal>
 
   <%!-- Move to Trash Modal --%>
-  <%= if @show_trash_modal do %>
-    <div id="trash-order-modal" class="modal modal-open">
-      <div class="modal-box">
-        <h3 class="font-bold text-lg">{gettext("Move to trash")}</h3>
-        <p class="py-2 text-base-content/60">
-          {gettext("Move order %{number} to the trash?", number: @order.order_number)}
-        </p>
-        <p class="text-sm text-base-content/60">
-          {gettext(
-            "Nothing is deleted. The order keeps its status and number and stays in the trash until you restore it."
-          )}
-        </p>
+  <.modal id="trash-order-modal" show={@show_trash_modal} on_close="close_trash_modal">
+    <:title>{gettext("Move to trash")}</:title>
 
-        <form id="trash-order-form" phx-submit="trash_order">
-          <div class="modal-action">
-            <button type="button" phx-click="close_trash_modal" class="btn">
-              {gettext("Back")}
-            </button>
-            <button type="submit" class="btn btn-warning">
-              <.icon name="hero-trash" class="w-4 h-4" /> {gettext("Move to trash")}
-            </button>
-          </div>
-        </form>
+    <p class="py-2 text-base-content/60">
+      {gettext("Move order %{number} to the trash?", number: @order.order_number)}
+    </p>
+    <p class="text-sm text-base-content/60">
+      {gettext(
+        "Nothing is deleted. The order keeps its status and number and stays in the trash until you restore it."
+      )}
+    </p>
+
+    <form id="trash-order-form" phx-submit="trash_order">
+      <div class="modal-action">
+        <button type="button" phx-click="close_trash_modal" class="btn">
+          {gettext("Back")}
+        </button>
+        <button type="submit" class="btn btn-warning">
+          <.icon name="hero-trash" class="w-4 h-4" /> {gettext("Move to trash")}
+        </button>
       </div>
-      <div class="modal-backdrop" phx-click="close_trash_modal"></div>
-    </div>
-  <% end %>
+    </form>
+  </.modal>
 
   <%!-- Restore Modal --%>
-  <%= if @show_restore_modal do %>
-    <div id="restore-order-modal" class="modal modal-open">
-      <div class="modal-box">
-        <h3 class="font-bold text-lg">{gettext("Restore")}</h3>
-        <p class="py-2 text-base-content/60">
-          {gettext("Restore order %{number} from the trash?", number: @order.order_number)}
-        </p>
+  <.modal id="restore-order-modal" show={@show_restore_modal} on_close="close_restore_modal">
+    <:title>{gettext("Restore")}</:title>
 
-        <form id="restore-order-form" phx-submit="restore_order">
-          <div class="modal-action">
-            <button type="button" phx-click="close_restore_modal" class="btn">
-              {gettext("Back")}
-            </button>
-            <button type="submit" class="btn btn-warning">
-              <.icon name="hero-arrow-uturn-left" class="w-4 h-4" /> {gettext("Restore")}
-            </button>
-          </div>
-        </form>
+    <p class="py-2 text-base-content/60">
+      {gettext("Restore order %{number} from the trash?", number: @order.order_number)}
+    </p>
+
+    <form id="restore-order-form" phx-submit="restore_order">
+      <div class="modal-action">
+        <button type="button" phx-click="close_restore_modal" class="btn">
+          {gettext("Back")}
+        </button>
+        <button type="submit" class="btn btn-warning">
+          <.icon name="hero-arrow-uturn-left" class="w-4 h-4" /> {gettext("Restore")}
+        </button>
       </div>
-      <div class="modal-backdrop" phx-click="close_restore_modal"></div>
-    </div>
-  <% end %>
+    </form>
+  </.modal>
 </div>
 

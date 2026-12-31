@@ -195,12 +195,14 @@
               <label class="label py-1">
                 <span class="fieldset-legend text-xs">{gettext("Mode")}</span>
               </label>
-              <select name="mode" class="select select-sm">
-                <option value="sandbox" selected={@paypal_mode == "sandbox"}>
-                  {gettext("Sandbox (Test)")}
-                </option>
-                <option value="live" selected={@paypal_mode == "live"}>{gettext("Live (Production)")}</option>
-              </select>
+              <label class="select select-sm">
+                <select name="mode">
+                  <option value="sandbox" selected={@paypal_mode == "sandbox"}>
+                    {gettext("Sandbox (Test)")}
+                  </option>
+                  <option value="live" selected={@paypal_mode == "live"}>{gettext("Live (Production)")}</option>
+                </select>
+              </label>
             </div>
 
             <div class="fieldset">
@@ -459,10 +461,12 @@
               <label class="label py-1">
                 <span class="fieldset-legend text-xs">{gettext("Mode")}</span>
               </label>
-              <select name="mode" class="select select-sm">
-                <option value="test" selected={@everypay_mode == "test"}>{gettext("Test (Demo)")}</option>
-                <option value="live" selected={@everypay_mode == "live"}>{gettext("Live (Production)")}</option>
-              </select>
+              <label class="select select-sm">
+                <select name="mode">
+                  <option value="test" selected={@everypay_mode == "test"}>{gettext("Test (Demo)")}</option>
+                  <option value="live" selected={@everypay_mode == "live"}>{gettext("Live (Production)")}</option>
+                </select>
+              </label>
             </div>
 
             <div class="fieldset">

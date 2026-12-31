@@ -14,10 +14,12 @@ defmodule PhoenixKitBilling.Web.Currencies do
   import PhoenixKitWeb.Components.Core.Checkbox
   import PhoenixKitWeb.Components.Core.DecimalInput
   import PhoenixKitWeb.Components.Core.Icon
+  import PhoenixKitWeb.Components.Core.Modal, only: [modal: 1]
   import PhoenixKitBilling.Web.Components.SettingsTabs
   import PhoenixKitWeb.Components.Core.TableDefault
   import PhoenixKitWeb.Components.Core.TableRowMenu
   import PhoenixKitWeb.Components.Core.TimeDisplay
+  import PhoenixKitWeb.Components.Core.EmptyState
 
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Number
