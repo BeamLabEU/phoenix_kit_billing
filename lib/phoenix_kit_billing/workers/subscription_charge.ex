@@ -237,7 +237,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   Charges the subscription for its current period.
 
   Returns `{:ok, subscription}` for a paid period, `{:ok, :skipped}` when it is not
-  due, `{:ok, :payment_uncertain}` or `{:ok, :payment_under_review}` when the invoice
+  due or the invoice became chargeable with no mark made for this run (nothing is
+  asked of the card; the next run charges), `{:ok, :payment_uncertain}` or `{:ok, :payment_under_review}` when the invoice
   waits for an admin (nothing is charged and nothing changes), `{:ok,
   :charge_in_progress}` when another run is on this charge (ask again later),
   `{:ok, :checkout_open}` when the invoice's open checkout session could not be

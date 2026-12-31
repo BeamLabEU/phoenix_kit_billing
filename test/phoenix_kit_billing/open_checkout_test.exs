@@ -606,6 +606,9 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
       end)
     end
 
+    defp charge_path("stripe"), do: "POST /v1/payment_intents"
+    defp charge_path("everypay"), do: "payments/mit"
+
     defp lift(:expired, invoice), do: expired_event(invoice, "cs_past")
 
     defp lift(:admin, invoice),
@@ -627,7 +630,8 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
           assert_raise RuntimeError, fn -> renew(subscription) end
         end)
 
-        assert [_the_charge] = paths()
+        assert [the_charge] = paths()
+        assert the_charge =~ charge_path(unquote(card))
         assert %{"reason" => ":charge_started"} = flag(invoice)
 
         capture_log(fn -> renew(subscription) end)
