@@ -42,7 +42,7 @@ defmodule PhoenixKitBilling.Events do
     webhook confirmed the payment a moment later: then the changes to `"past_due"` and
     back can come first, and a `:subscription_renewed` for the same period too, if a
     dunning retry took the payment up before the sign-up did. To grant something once
-    per period, go by `current_period_end`.
+    per period, go by `current_period_start`.
   - `{:subscription_renewed, subscription}` - the current period ends later than it
     did: the next one was paid (or is free), or its invoice was voided by a full refund
     before the period moved, so nothing is charged for it, or the current one was extended
