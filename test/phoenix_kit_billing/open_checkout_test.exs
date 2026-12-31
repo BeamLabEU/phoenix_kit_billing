@@ -562,6 +562,80 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
     {subscription, invoice}
   end
 
+  # A run that claims an invoice under a flag marks nothing. Should the flag go before
+  # the charge's transaction, the card is not asked with no mark on the invoice.
+  describe "a flag lifted between a run's two steps" do
+    # Stripe says nothing about a session four days past its expiry: the customer's
+    # click flags the invoice, and the subscription stays active and due.
+    defp flagged_by_click(card) do
+      subscription = due!(card)
+      invoice = subscription |> period_invoice!() |> with_session("cs_past", :stripe, -4 * @day)
+      stripe(expire: :down)
+
+      capture_log(fn ->
+        assert {:error, :payment_under_review} =
+                 Billing.create_checkout_session(stored(invoice), :stripe, success_url: "/s")
+      end)
+
+      assert %{"reason" => ":checkout_unanswered"} = flag(invoice)
+      requests()
+      {subscription, invoice}
+    end
+
+    # `trigger` runs where `due?` is looked at outside the two transactions.
+    defp run_with_gap(subscription, trigger) do
+      due? = fn _locked ->
+        unless Repo.in_transaction?(), do: trigger.()
+        true
+      end
+
+      SubscriptionCharge.run(stored(subscription),
+        description: "Subscription renewal",
+        due?: due?,
+        declined: fn _locked, reason -> {:declined, reason} end
+      )
+    end
+
+    # The node goes down past the request for the charge.
+    defp charge_never_answered do
+      test_pid = self()
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        send(test_pid, {:request, conn.method, conn.request_path, Repo.in_transaction?()})
+        raise "the node went down"
+      end)
+    end
+
+    defp lift(:expired, invoice), do: expired_event(invoice, "cs_past")
+
+    defp lift(:admin, invoice),
+      do: {:ok, _} = Billing.confirm_no_payment_taken(stored(invoice))
+
+    for card <- ["stripe", "everypay"], trigger <- [:expired, :admin] do
+      test "#{trigger}, card at #{card}: nothing is asked until a run has marked the invoice" do
+        {subscription, invoice} = flagged_by_click(unquote(card))
+
+        assert {:ok, :skipped} =
+                 run_with_gap(subscription, fn -> lift(unquote(trigger), invoice) end)
+
+        assert flag(invoice) == nil
+        assert paths() == []
+
+        charge_never_answered()
+
+        capture_log(fn ->
+          assert_raise RuntimeError, fn -> renew(subscription) end
+        end)
+
+        assert [_the_charge] = paths()
+        assert %{"reason" => ":charge_started"} = flag(invoice)
+
+        capture_log(fn -> renew(subscription) end)
+        assert paths() == []
+      end
+    end
+  end
+
   describe "a session past its expiry that billing never closed" do
     test "is still asked about, and never charged when it was paid" do
       {subscription, invoice} = billed_past_session(60)
