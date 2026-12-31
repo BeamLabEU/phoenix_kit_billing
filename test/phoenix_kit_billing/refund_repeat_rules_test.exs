@@ -1270,6 +1270,24 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
       assert [%{"amount" => "20.00"}] = stored(invoice).metadata["refunds_dismissed"]
     end
 
+    # The entry is what tells the next refund of the same size from the lost one: its
+    # default key counts it, or the provider answers with the old refund again.
+    test "gives one more refund of the same amount a key of its own" do
+      invoice = paid()
+      by_hand(invoice, "30.00", "stripe")
+      attrs = %{amount: "30.00"}
+      assert {:error, {:refund_already_recorded, held}} = refund(invoice, attrs)
+      lose(invoice, Map.put(attrs, :confirmed_another, held.seen))
+      assert {:ok, [%{transaction: nil}]} = refund(invoice, attrs)
+
+      assert {:error, {:refund_already_recorded, held}} = refund(invoice, attrs)
+
+      assert {:ok, [%{transaction: %Transaction{}}]} =
+               refund(invoice, Map.put(attrs, :confirmed_another, held.seen))
+
+      assert made() == [3000, 3000]
+    end
+
     test "keeps the part of a split refund, whose other part has a row" do
       invoice = paid("stripe", [{"100.00", "pi_x"}, {"30.00", "pi_old"}, {"50.00", "pi_new"}])
       by_hand(invoice, "80.00", "stripe")
