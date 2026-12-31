@@ -1823,6 +1823,47 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
       assert %{"reason" => ":charge_interrupted"} = Invoice.payment_uncertain(stored(invoice))
     end
 
+    test "money recorded in full another way drops the wait for the session" do
+      {_subscription, invoice} = left_unanswered()
+
+      capture_log(fn -> {:ok, _} = Billing.mark_invoice_paid(stored(invoice)) end)
+
+      assert stored(invoice).status == "paid"
+      assert flag(invoice) == nil
+    end
+
+    test "money recorded in full does not drop a doubt about another charge" do
+      invoice = sent_invoice!() |> with_session("cs_one")
+      stripe(expire: :closed)
+      {:ok, _} = Billing.put_payment_uncertain(stored(invoice), "everypay", :charge_interrupted)
+
+      capture_log(fn -> {:ok, _} = Billing.mark_invoice_paid(stored(invoice)) end)
+
+      assert stored(invoice).status == "paid"
+      assert %{"reason" => ":charge_interrupted"} = flag(invoice)
+    end
+
+    test "not the failure of a session the invoice does not hold" do
+      {subscription, invoice} = at_the_end(:cap)
+      stripe(expire: :down)
+      capture_log(fn -> dun(subscription) end)
+      assert flag(invoice)
+      # Beside the open one, an earlier session whose payment failed long ago.
+      current = stored(invoice)
+      failed = %{"provider_session_id" => "cs_failed", "closed_at" => ago(10)}
+      failed = Map.put(failed, "closed_reason", "payment_failed")
+
+      current
+      |> Ecto.Changeset.change(
+        metadata: put_in(current.metadata, ["checkout", "earlier"], [failed])
+      )
+      |> Repo.update!()
+
+      :ok = Billing.mark_checkout_session_closed(invoice.uuid, "cs_other", "payment_failed")
+
+      assert %{"reason" => ":checkout_unanswered"} = flag(invoice)
+    end
+
     test "a record of a broken shape does not fail the payment" do
       invoice = sent_invoice!() |> with_session("cs_one")
       set_checkout(invoice, "cs_one", %{"earlier" => ["not a record"]})
