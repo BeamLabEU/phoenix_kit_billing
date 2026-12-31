@@ -40,6 +40,7 @@ defmodule PhoenixKitBilling.Web.ProjectBillingLive do
   import PhoenixKitBilling.Web.Components.CurrencyDisplay
   import PhoenixKitBilling.Web.Components.InvoiceStatusBadge
 
+  alias PhoenixKit.Utils.RecipientLocale
   alias PhoenixKitBilling.Paths
 
   @invoices_limit 15
@@ -180,8 +181,11 @@ defmodule PhoenixKitBilling.Web.ProjectBillingLive do
     profile.company_name || profile.name || gettext("Unnamed profile")
   end
 
+  # The hub's locale may be a dialect ("es-ES"), which no catalogue here is named after.
+  # Core's backend is set too: it names the months in the dates.
   defp maybe_put_locale(%{"locale" => locale}) when is_binary(locale) and locale != "" do
-    Gettext.put_locale(PhoenixKitBilling.Gettext, locale)
+    Gettext.put_locale(PhoenixKitWeb.Gettext, RecipientLocale.gettext_locale(locale))
+    Gettext.put_locale(PhoenixKitBilling.Gettext, RecipientLocale.global_locale(locale))
   rescue
     _ -> :ok
   end

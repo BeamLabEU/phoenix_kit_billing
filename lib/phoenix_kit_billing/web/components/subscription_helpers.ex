@@ -72,6 +72,18 @@ defmodule PhoenixKitBilling.Web.Components.SubscriptionHelpers do
   end
 
   @doc """
+  The name of a subscription status in the reader's language. Core's `status_badge`
+  would otherwise derive an English one from the stored value.
+  """
+  @spec status_label(String.t()) :: String.t()
+  def status_label("active"), do: pgettext("subscription status", "Active")
+  def status_label("trialing"), do: pgettext("subscription status", "Trialing")
+  def status_label("past_due"), do: pgettext("subscription status", "Past due")
+  def status_label("paused"), do: pgettext("subscription status", "Paused")
+  def status_label("cancelled"), do: pgettext("subscription status", "Cancelled")
+  def status_label(status), do: status |> String.replace("_", " ") |> String.capitalize()
+
+  @doc """
   Formats a billing interval into a human-readable string.
   """
   def format_interval(nil, _), do: "-"

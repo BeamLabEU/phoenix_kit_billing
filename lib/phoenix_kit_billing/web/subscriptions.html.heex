@@ -127,7 +127,12 @@
                 <span class="font-medium">
                   {if sub.subscription_type, do: sub.subscription_type.name, else: gettext("Subscription")}
                 </span>
-                <.status_badge status={sub.status} color={status_badge_class(sub.status)} size={:sm} />
+                <.status_badge
+                  status={sub.status}
+                  label={status_label(sub.status)}
+                  color={status_badge_class(sub.status)}
+                  size={:sm}
+                />
               </div>
             </:card_header>
             <:card_actions :let={sub}>
@@ -195,7 +200,12 @@
                     <% end %>
                   </.table_default_cell>
                   <.table_default_cell>
-                    <.status_badge status={sub.status} color={status_badge_class(sub.status)} size={:sm} />
+                    <.status_badge
+                      status={sub.status}
+                      label={status_label(sub.status)}
+                      color={status_badge_class(sub.status)}
+                      size={:sm}
+                    />
                     <%= if sub.cancel_at_period_end do %>
                       <span class="badge badge-warning badge-xs ml-1">{gettext("Cancels at end")}</span>
                     <% end %>

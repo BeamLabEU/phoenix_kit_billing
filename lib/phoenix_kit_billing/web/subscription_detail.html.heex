@@ -5,7 +5,12 @@
         <h1 class="text-xl sm:text-2xl lg:text-3xl font-bold text-base-content">
           {gettext("Subscription #%{uuid}", uuid: @subscription.uuid)}
         </h1>
-        <.status_badge status={@subscription.status} color={status_badge_class(@subscription.status)} size={:lg} />
+        <.status_badge
+          status={@subscription.status}
+          label={status_label(@subscription.status)}
+          color={status_badge_class(@subscription.status)}
+          size={:lg}
+        />
       </div>
       <p class="text-sm text-base-content/60 mt-0.5">
         {gettext("Created")} <.time_ago datetime={@subscription.inserted_at} />
@@ -365,7 +370,12 @@
             <div class="space-y-3 mt-2">
               <div class="flex justify-between items-center">
                 <span class="text-base-content/60">{gettext("Status")}</span>
-                <.status_badge status={@subscription.status} color={status_badge_class(@subscription.status)} size={:md} />
+                <.status_badge
+                  status={@subscription.status}
+                  label={status_label(@subscription.status)}
+                  color={status_badge_class(@subscription.status)}
+                  size={:md}
+                />
               </div>
               <div class="flex justify-between items-center">
                 <span class="text-base-content/60">{gettext("Created")}</span>

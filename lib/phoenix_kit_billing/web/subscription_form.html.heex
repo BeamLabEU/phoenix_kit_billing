@@ -196,7 +196,12 @@
               </h2>
 
               <div class="flex flex-wrap items-center gap-3 mt-4">
-                <.status_badge status={@subscription.status} color={status_badge_class(@subscription.status)} size={:lg} />
+                <.status_badge
+                  status={@subscription.status}
+                  label={status_label(@subscription.status)}
+                  color={status_badge_class(@subscription.status)}
+                  size={:lg}
+                />
 
                 <%!-- Status action buttons --%>
                 <%= case @subscription.status do %>
@@ -443,7 +448,12 @@
             <div class="space-y-1">
               <div class="text-sm text-base-content/60">{gettext("Status")}</div>
               <%= if @live_action == :edit && @subscription do %>
-                <.status_badge status={@subscription.status} color={status_badge_class(@subscription.status)} size={:md} />
+                <.status_badge
+                  status={@subscription.status}
+                  label={status_label(@subscription.status)}
+                  color={status_badge_class(@subscription.status)}
+                  size={:md}
+                />
                 <%= if @subscription.plan_name do %>
                   <div class="text-sm text-base-content/60 mt-2">{@subscription.plan_name}</div>
                 <% end %>

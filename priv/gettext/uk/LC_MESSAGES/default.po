@@ -11,7 +11,7 @@ msgstr ""
 "Language: uk\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100 != 11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10||n%100>=20) ? 1 : 2);\n"
 
-#: lib/phoenix_kit_billing.ex:298
+#: lib/phoenix_kit_billing.ex:299
 #: lib/phoenix_kit_billing/web/settings.ex:35
 #: lib/phoenix_kit_billing/web/trail.ex:33
 #: lib/phoenix_kit_billing/web/trail.ex:42
@@ -24,7 +24,7 @@ msgstr "Білінг"
 msgid "Dashboard"
 msgstr "Панель"
 
-#: lib/phoenix_kit_billing.ex:349
+#: lib/phoenix_kit_billing.ex:350
 #: lib/phoenix_kit_billing/web/orders.ex:42
 #: lib/phoenix_kit_billing/web/orders.html.heex:4
 #: lib/phoenix_kit_billing/web/orders.html.heex:32
@@ -33,7 +33,7 @@ msgstr "Панель"
 msgid "Orders"
 msgstr "Замовлення"
 
-#: lib/phoenix_kit_billing.ex:350
+#: lib/phoenix_kit_billing.ex:351
 #: lib/phoenix_kit_billing/web/invoices.ex:42
 #: lib/phoenix_kit_billing/web/invoices.html.heex:4
 #: lib/phoenix_kit_billing/web/invoices.html.heex:24
@@ -75,7 +75,7 @@ msgstr "Типи підписок"
 msgid "Billing Profiles"
 msgstr "Платіжні профілі"
 
-#: lib/phoenix_kit_billing.ex:351
+#: lib/phoenix_kit_billing.ex:352
 #: lib/phoenix_kit_billing/web/components/settings_tabs.ex:58
 #: lib/phoenix_kit_billing/web/currencies.ex:40
 #: lib/phoenix_kit_billing/web/currencies.html.heex:5
@@ -128,8 +128,8 @@ msgstr "Активувати"
 msgid "Active Currencies"
 msgstr "Активні валюти"
 
-#: lib/phoenix_kit_billing/web/subscriptions.html.heex:147
-#: lib/phoenix_kit_billing/web/subscriptions.html.heex:246
+#: lib/phoenix_kit_billing/web/subscriptions.html.heex:152
+#: lib/phoenix_kit_billing/web/subscriptions.html.heex:256
 #, elixir-autogen, elixir-format
 msgid "Are you sure you want to cancel this subscription?"
 msgstr "Ви впевнені, що хочете скасувати цю підписку?"
@@ -169,7 +169,7 @@ msgstr "Налаштування білінгу"
 #: lib/phoenix_kit_billing/web/payment_confirmation_print.ex:38
 #: lib/phoenix_kit_billing/web/provider_settings.ex:51
 #: lib/phoenix_kit_billing/web/receipt_print.ex:79
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:67
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:68
 #: lib/phoenix_kit_billing/web/subscription_form.ex:72
 #: lib/phoenix_kit_billing/web/subscription_type_form.ex:87
 #: lib/phoenix_kit_billing/web/subscription_types.ex:41
@@ -185,25 +185,25 @@ msgstr "Модуль «Білінг» не ввімкнено"
 #: lib/phoenix_kit_billing/web/billing_profile_form.html.heex:78
 #: lib/phoenix_kit_billing/web/currencies.html.heex:433
 #: lib/phoenix_kit_billing/web/currencies.html.heex:504
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1021
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1142
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1236
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1283
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1316
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1349
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1389
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1111
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1262
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1356
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1403
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1436
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1469
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1509
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:61
 #: lib/phoenix_kit_billing/web/order_form.html.heex:280
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:46
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:62
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:446
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:218
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:236
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:245
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:348
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:51
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:67
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:472
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:223
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:241
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:250
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:353
 #: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:200
-#: lib/phoenix_kit_billing/web/subscriptions.html.heex:149
-#: lib/phoenix_kit_billing/web/subscriptions.html.heex:249
+#: lib/phoenix_kit_billing/web/subscriptions.html.heex:154
+#: lib/phoenix_kit_billing/web/subscriptions.html.heex:259
 #: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:255
 #, elixir-autogen, elixir-format
 msgid "Cancel"
@@ -232,11 +232,11 @@ msgid "Create an order first to generate invoices"
 msgstr "Спочатку створіть замовлення, щоб сформувати рахунки"
 
 #: lib/phoenix_kit_billing/web/index.html.heex:124
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:510
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:600
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:622
 #: lib/phoenix_kit_billing/web/orders.html.heex:125
 #: lib/phoenix_kit_billing/web/orders.html.heex:199
-#: lib/phoenix_kit_billing/web/project_billing_live.ex:122
+#: lib/phoenix_kit_billing/web/project_billing_live.ex:123
 #: lib/phoenix_kit_billing/web/receipt_print.html.heex:717
 #: lib/phoenix_kit_billing/web/transactions.html.heex:53
 #: lib/phoenix_kit_billing/web/transactions.html.heex:122
@@ -284,7 +284,7 @@ msgstr "Термін оплати"
 #: lib/phoenix_kit_billing/web/subscription_form.ex:91
 #: lib/phoenix_kit_billing/web/subscription_type_form.ex:110
 #: lib/phoenix_kit_billing/web/subscription_types.html.heex:61
-#: lib/phoenix_kit_billing/web/subscriptions.html.heex:238
+#: lib/phoenix_kit_billing/web/subscriptions.html.heex:248
 #: lib/phoenix_kit_billing/web/user_billing_profiles.ex:200
 #, elixir-autogen, elixir-format
 msgid "Edit"
@@ -403,12 +403,12 @@ msgid "Print"
 msgstr "Друк"
 
 #: lib/phoenix_kit_billing/web/credit_note_print.html.heex:388
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:574
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:664
 #, elixir-autogen, elixir-format
 msgid "Print Credit Note"
 msgstr "Надрукувати кредит-ноту"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:595
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:685
 #, elixir-autogen, elixir-format
 msgid "Print Payment Confirmation"
 msgstr "Надрукувати підтвердження оплати"
@@ -442,15 +442,15 @@ msgstr "Останні замовлення"
 msgid "Refresh"
 msgstr "Оновити"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:581
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1326
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1352
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:671
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1446
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1472
 #, elixir-autogen, elixir-format
 msgid "Send Credit Note"
 msgstr "Надіслати кредит-ноту"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:602
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1363
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:692
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1483
 #, elixir-autogen, elixir-format
 msgid "Send Payment Confirmation"
 msgstr "Надіслати підтвердження оплати"
@@ -488,11 +488,11 @@ msgstr "Щось пішло не так. Спробуйте ще раз."
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:230
 #: lib/phoenix_kit_billing/web/order_form.html.heex:238
 #: lib/phoenix_kit_billing/web/orders.html.heex:196
-#: lib/phoenix_kit_billing/web/project_billing_live.ex:118
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:351
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:444
+#: lib/phoenix_kit_billing/web/project_billing_live.ex:119
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:372
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:449
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:89
-#: lib/phoenix_kit_billing/web/subscriptions.html.heex:157
+#: lib/phoenix_kit_billing/web/subscriptions.html.heex:162
 #: lib/phoenix_kit_billing/web/transactions.html.heex:52
 #, elixir-autogen, elixir-format
 msgid "Status"
@@ -507,15 +507,15 @@ msgstr "Налаштування податків"
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:194
 #: lib/phoenix_kit_billing/web/index.html.heex:123
 #: lib/phoenix_kit_billing/web/index.html.heex:175
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:370
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:421
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:448
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:460
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:511
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:538
 #: lib/phoenix_kit_billing/web/invoices.html.heex:190
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:111
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:174
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:231
 #: lib/phoenix_kit_billing/web/orders.html.heex:198
-#: lib/phoenix_kit_billing/web/project_billing_live.ex:120
+#: lib/phoenix_kit_billing/web/project_billing_live.ex:121
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:27
 #, elixir-autogen, elixir-format
 msgid "Total"
@@ -535,15 +535,15 @@ msgstr "Усього замовлень"
 #: lib/phoenix_kit_billing/web/invoices.html.heex:270
 #: lib/phoenix_kit_billing/web/orders.html.heex:183
 #: lib/phoenix_kit_billing/web/orders.html.heex:260
-#: lib/phoenix_kit_billing/web/subscriptions.html.heex:140
-#: lib/phoenix_kit_billing/web/subscriptions.html.heex:229
+#: lib/phoenix_kit_billing/web/subscriptions.html.heex:145
+#: lib/phoenix_kit_billing/web/subscriptions.html.heex:239
 #, elixir-autogen, elixir-format
 msgid "View"
 msgstr "Переглянути"
 
 #: lib/phoenix_kit_billing/web/index.html.heex:100
 #: lib/phoenix_kit_billing/web/index.html.heex:158
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:441
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:531
 #, elixir-autogen, elixir-format
 msgid "View All"
 msgstr "Переглянути всі"
@@ -580,7 +580,7 @@ msgstr[0] "Пробний період: %{count} день"
 msgstr[1] "Пробний період: %{count} дні"
 msgstr[2] "Пробний період: %{count} днів"
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:421
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:426
 #, elixir-autogen, elixir-format
 msgid "%{count} days"
 msgstr "%{count} дн."
@@ -610,14 +610,14 @@ msgstr "Імпортовано: %{ok}, не вдалося: %{fail}"
 msgid "%{selected} of %{total} selected"
 msgstr "Вибрано %{selected} з %{total}"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:206
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:254
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:225
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:275
 #, elixir-autogen, elixir-format
 msgid "(%{count} days remaining)"
 msgstr "(залишилося днів: %{count})"
 
 #: lib/phoenix_kit_billing/web/order_form.html.heex:92
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:325
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:330
 #, elixir-autogen, elixir-format
 msgid "(Default)"
 msgstr "(За замовчуванням)"
@@ -647,18 +647,18 @@ msgstr "Доступ заборонено"
 msgid "Account Name"
 msgstr "Назва облікового запису"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:635
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:725
 #, elixir-autogen, elixir-format
 msgid "Account:"
 msgstr "Отримувач:"
 
 #: lib/phoenix_kit_billing/web/currencies.html.heex:148
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:520
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:610
 #, elixir-autogen, elixir-format
 msgid "Actions"
 msgstr "Дії"
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:463
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:473
 #: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:184
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:31
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:110
@@ -736,8 +736,8 @@ msgid "All available currencies have already been added"
 msgstr "Усі доступні валюти вже додано"
 
 #: lib/phoenix_kit_billing/web/credit_note_print.html.heex:504
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:514
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:975
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:604
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1065
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:487
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:625
 #: lib/phoenix_kit_billing/web/receipt_print.html.heex:658
@@ -764,7 +764,7 @@ msgstr "Застосувати"
 msgid "Are you sure you want to delete this billing profile?"
 msgstr "Ви впевнені, що хочете видалити цей платіжний профіль?"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:629
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:719
 #: lib/phoenix_kit_billing/web/settings.html.heex:202
 #, elixir-autogen, elixir-format
 msgid "Bank Details"
@@ -781,7 +781,7 @@ msgstr "Банківський переказ"
 msgid "Bank details not configured (optional)"
 msgstr "Банківські реквізити не налаштовано (необов'язково)"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:632
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:722
 #: lib/phoenix_kit_billing/web/invoice_print.ex:109
 #, elixir-autogen, elixir-format
 msgid "Bank:"
@@ -803,7 +803,7 @@ msgstr "Основні відомості"
 msgid "Billing Address"
 msgstr "Адреса для рахунку"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:765
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:855
 #, elixir-autogen, elixir-format
 msgid "Billing Details"
 msgstr "Платіжні дані"
@@ -818,7 +818,7 @@ msgstr "Платіжна інформація"
 msgid "Billing Interval"
 msgstr "Періодичність оплати"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:186
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:205
 #, elixir-autogen, elixir-format
 msgid "Billing Period"
 msgstr "Розрахунковий період"
@@ -871,53 +871,53 @@ msgstr "Корпоративний платіжний профіль"
 msgid "Callback URL"
 msgstr "Callback URL"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:70
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:75
 #, elixir-autogen, elixir-format
 msgid "Cancel Now"
 msgstr "Скасувати зараз"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:37
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:42
 #, elixir-autogen, elixir-format
 msgid "Cancel at Period End"
 msgstr "Скасувати в кінці періоду"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:35
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:40
 #, elixir-autogen, elixir-format
 msgid "Cancel subscription at period end?"
 msgstr "Скасувати підписку в кінці поточного періоду?"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:44
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:68
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:49
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:73
 #, elixir-autogen, elixir-format
 msgid "Cancel subscription immediately?"
 msgstr "Негайно скасувати підписку?"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:60
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:65
 #, elixir-autogen, elixir-format
 msgid "Cancel subscription?"
 msgstr "Скасувати підписку?"
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:215
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:233
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:220
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:238
 #, elixir-autogen, elixir-format
 msgid "Cancel this subscription? It will end at the current period."
 msgstr "Скасувати цю підписку? Вона завершиться в кінці поточного періоду."
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:271
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:292
 #, elixir-autogen, elixir-format
 msgid "Cancellation"
 msgstr "Скасування"
 
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:393
 #: lib/phoenix_kit_billing/web/orders.html.heex:154
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:278
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:299
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:43
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:113
 #, elixir-autogen, elixir-format
 msgid "Cancelled"
 msgstr "Скасовано"
 
-#: lib/phoenix_kit_billing/web/subscriptions.html.heex:200
+#: lib/phoenix_kit_billing/web/subscriptions.html.heex:210
 #, elixir-autogen, elixir-format
 msgid "Cancels at end"
 msgstr "Скасується наприкінці періоду"
@@ -958,9 +958,9 @@ msgstr "Картки, Apple Pay, Google Pay"
 msgid "Change"
 msgstr "Змінити"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:17
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:382
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:454
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:22
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:408
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:480
 #, elixir-autogen, elixir-format
 msgid "Change Subscription Type"
 msgstr "Змінити тип підписки"
@@ -970,7 +970,7 @@ msgstr "Змінити тип підписки"
 msgid "Change subscription type"
 msgstr "Змінити тип підписки"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:414
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:440
 #: lib/phoenix_kit_billing/web/subscription_form.html.heex:132
 #, elixir-autogen, elixir-format
 msgid "Choose a subscription type..."
@@ -1129,7 +1129,7 @@ msgid "Create Profile"
 msgstr "Створити профіль"
 
 #: lib/phoenix_kit_billing/web/subscription_form.html.heex:7
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:368
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:373
 #, elixir-autogen, elixir-format
 msgid "Create Subscription"
 msgstr "Створити підписку"
@@ -1196,15 +1196,15 @@ msgstr "Створіть свій перший тип підписки, щоб �
 
 #: lib/phoenix_kit_billing/web/billing_profiles.html.heex:130
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:12
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:818
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:908
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:12
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:11
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:355
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:16
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:381
 #, elixir-autogen, elixir-format
 msgid "Created"
 msgstr "Створено"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:916
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1006
 #, elixir-autogen, elixir-format
 msgid "Credit Note Sent"
 msgstr "Кредит-ноту надіслано"
@@ -1242,12 +1242,12 @@ msgstr "Валюту оновлено"
 msgid "Currency updated successfully"
 msgstr "Валюту успішно оновлено"
 
-#: lib/phoenix_kit_billing/web/subscriptions.html.heex:158
+#: lib/phoenix_kit_billing/web/subscriptions.html.heex:163
 #, elixir-autogen, elixir-format
 msgid "Current Period"
 msgstr "Поточний період"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:387
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:413
 #, elixir-autogen, elixir-format
 msgid "Current Subscription Type"
 msgstr "Поточний тип підписки"
@@ -1257,17 +1257,17 @@ msgstr "Поточний тип підписки"
 msgid "Custom name to identify this profile"
 msgstr "Довільна назва для ідентифікації профілю"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:705
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:795
 #: lib/phoenix_kit_billing/web/invoices.html.heex:110
 #: lib/phoenix_kit_billing/web/invoices.html.heex:188
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:286
 #: lib/phoenix_kit_billing/web/order_form.html.heex:32
 #: lib/phoenix_kit_billing/web/orders.html.heex:114
 #: lib/phoenix_kit_billing/web/orders.html.heex:195
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:291
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:312
 #: lib/phoenix_kit_billing/web/subscription_form.html.heex:36
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:383
-#: lib/phoenix_kit_billing/web/subscriptions.html.heex:155
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:388
+#: lib/phoenix_kit_billing/web/subscriptions.html.heex:160
 #, elixir-autogen, elixir-format
 msgid "Customer"
 msgstr "Клієнт"
@@ -1317,7 +1317,7 @@ msgid "Default profile updated"
 msgstr "Профіль за замовчуванням оновлено"
 
 #: lib/phoenix_kit_billing/web/credit_note_print.html.heex:503
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:517
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:607
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:484
 #: lib/phoenix_kit_billing/web/order_form.html.heex:142
 #: lib/phoenix_kit_billing/web/receipt_print.html.heex:655
@@ -1329,7 +1329,7 @@ msgstr "Профіль за замовчуванням оновлено"
 msgid "Description"
 msgstr "Опис"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1009
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1099
 #: lib/phoenix_kit_billing/web/order_form.html.heex:169
 #, elixir-autogen, elixir-format
 msgid "Description (optional)"
@@ -1413,10 +1413,10 @@ msgstr "Редагування типу підписки та тарифікац
 msgid "Email"
 msgstr "Email"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1270
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1303
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1335
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1375
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1390
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1423
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1455
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1495
 #, elixir-autogen, elixir-format
 msgid "Email Address"
 msgstr "Адреса email"
@@ -1432,7 +1432,7 @@ msgstr "Увімкнути податок"
 msgid "Enabled"
 msgstr "Увімкнена"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:366
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:392
 #, elixir-autogen, elixir-format
 msgid "Ended"
 msgstr "Завершена"
@@ -1442,7 +1442,7 @@ msgstr "Завершена"
 msgid "Enter email address..."
 msgstr "Введіть адресу електронної пошти..."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1055
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1149
 #, elixir-autogen, elixir-format
 msgid "Enter refund amount"
 msgstr "Введіть суму повернення"
@@ -1474,14 +1474,14 @@ msgstr "Обмінний курс"
 msgid "Failed to cancel order: %{reason}"
 msgstr "Не вдалося скасувати замовлення: %{reason}"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:200
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:201
 #: lib/phoenix_kit_billing/web/subscription_form.ex:390
 #: lib/phoenix_kit_billing/web/subscriptions.ex:226
 #, elixir-autogen, elixir-format
 msgid "Failed to cancel: %{reason}"
 msgstr "Не вдалося скасувати: %{reason}"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:386
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:420
 #, elixir-autogen, elixir-format
 msgid "Failed to change subscription type: %{reason}"
 msgstr "Не вдалося змінити тип підписки: %{reason}"
@@ -1527,13 +1527,13 @@ msgstr "Не вдалося продовжити: %{reason}"
 msgid "Failed to mark as paid: %{reason}"
 msgstr "Не вдалося позначити як оплачене: %{reason}"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:342
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:376
 #: lib/phoenix_kit_billing/web/subscription_form.ex:341
 #, elixir-autogen, elixir-format
 msgid "Failed to pause: %{reason}"
 msgstr "Не вдалося призупинити: %{reason}"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:326
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:360
 #: lib/phoenix_kit_billing/web/subscription_form.ex:362
 #, elixir-autogen, elixir-format
 msgid "Failed to resume: %{reason}"
@@ -1569,7 +1569,7 @@ msgstr "Не вдалося оновити тип підписки: %{reason}"
 msgid "Failed to update subscription: %{reason}"
 msgstr "Не вдалося оновити підписку: %{reason}"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:164
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:183
 #: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:145
 #, elixir-autogen, elixir-format
 msgid "Features"
@@ -1580,12 +1580,12 @@ msgstr "Можливості"
 msgid "First Name"
 msgstr "Ім'я"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:865
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:955
 #, elixir-autogen, elixir-format
 msgid "Fully Paid"
 msgstr "Повністю оплачено"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:953
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1043
 #, elixir-autogen, elixir-format
 msgid "Fully Refunded"
 msgstr "Повністю повернено"
@@ -1613,7 +1613,7 @@ msgstr "Сформувати часткову квитанцію"
 msgid "Generate Receipt"
 msgstr "Сформувати квитанцію"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:666
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:756
 #, elixir-autogen, elixir-format
 msgid "Generated"
 msgstr "Сформовано"
@@ -1643,17 +1643,17 @@ msgstr "Отримайте Key ID і Secret у розділі Settings → API K
 msgid "Get started by creating your first order"
 msgstr "Створіть перше замовлення, щоб почати роботу"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:245
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:266
 #, elixir-autogen, elixir-format
 msgid "Grace Period"
 msgstr "Пільговий період"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:251
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:272
 #, elixir-autogen, elixir-format
 msgid "Grace period ends"
 msgstr "Пільговий період закінчується"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:638
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:728
 #: lib/phoenix_kit_billing/web/invoice_print.ex:110
 #: lib/phoenix_kit_billing/web/settings.html.heex:219
 #, elixir-autogen, elixir-format
@@ -1719,7 +1719,7 @@ msgstr "Кількість періодів"
 #: lib/phoenix_kit_billing/email_defaults.ex:291
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:133
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:442
-#: lib/phoenix_kit_billing/web/project_billing_live.ex:117
+#: lib/phoenix_kit_billing/web/project_billing_live.ex:118
 #: lib/phoenix_kit_billing/web/transactions.html.heex:117
 #, elixir-autogen, elixir-format
 msgid "Invoice"
@@ -1730,14 +1730,14 @@ msgstr "Рахунок"
 msgid "Invoice %{number} created"
 msgstr "Рахунок %{number} створено"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:360
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:450
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:469
 #, elixir-autogen, elixir-format
 msgid "Invoice Details"
 msgstr "Деталі рахунку"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:827
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:837
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:917
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:927
 #, elixir-autogen, elixir-format
 msgid "Invoice Sent"
 msgstr "Рахунок надіслано"
@@ -1762,19 +1762,19 @@ msgid "Invoices are generated from orders"
 msgstr "Рахунки формуються на підставі замовлень"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:85
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1031
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1144
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1121
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1264
 #, elixir-autogen, elixir-format
 msgid "Issue Refund"
 msgstr "Оформити повернення"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1034
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1124
 #, elixir-autogen, elixir-format
 msgid "Issue refund for invoice %{number}"
 msgstr "Повернення коштів за рахунком %{number}"
 
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:176
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:367
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:457
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:108
 #, elixir-autogen, elixir-format
 msgid "Item"
@@ -1867,7 +1867,7 @@ msgstr "Створення підписки для клієнта вручну"
 msgid "Mark as Paid"
 msgstr "Позначити як оплачене"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1044
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1138
 #, elixir-autogen, elixir-format
 msgid "Max:"
 msgstr "Макс.:"
@@ -1948,7 +1948,7 @@ msgstr "Ні"
 msgid "No Subscription Types Created"
 msgstr "Типів підписок не створено"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:794
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:884
 #, elixir-autogen, elixir-format
 msgid "No billing details"
 msgstr "Платіжні дані відсутні"
@@ -1979,9 +1979,9 @@ msgstr "Платіжних профілів ще немає"
 msgid "No changes to save"
 msgstr "Немає змін для збереження"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:730
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:820
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:301
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:308
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:329
 #, elixir-autogen, elixir-format
 msgid "No customer linked"
 msgstr "Клієнта не прив'язано"
@@ -2003,18 +2003,18 @@ msgstr "Рахунки ще не сформовано"
 msgid "No orders found"
 msgstr "Замовлень не знайдено"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:338
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:317
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:359
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:322
 #, elixir-autogen, elixir-format
 msgid "No payment method"
 msgstr "Спосіб оплати не вказано"
 
-#: lib/phoenix_kit_billing/web/subscriptions.html.heex:194
+#: lib/phoenix_kit_billing/web/subscriptions.html.heex:199
 #, elixir-autogen, elixir-format
 msgid "No subscription type"
 msgstr "Тип підписки не вказано"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:177
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:196
 #, elixir-autogen, elixir-format
 msgid "No subscription type associated"
 msgstr "Тип підписки не прив'язано"
@@ -2029,13 +2029,13 @@ msgstr "Підписок не знайдено"
 msgid "No transactions found"
 msgstr "Транзакцій не знайдено"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:503
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:593
 #: lib/phoenix_kit_billing/web/user_orders.html.heex:60
 #, elixir-autogen, elixir-format
 msgid "No transactions recorded yet"
 msgstr "Транзакцій ще не записано"
 
-#: lib/phoenix_kit_billing/web/subscriptions.html.heex:179
+#: lib/phoenix_kit_billing/web/subscriptions.html.heex:184
 #, elixir-autogen, elixir-format
 msgid "No user"
 msgstr "Користувача не вказано"
@@ -2050,14 +2050,14 @@ msgstr "Користувачів за запитом «%{query}» не знай�
 msgid "None configured"
 msgstr "Не налаштовано"
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:387
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:412
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:392
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:417
 #, elixir-autogen, elixir-format
 msgid "Not selected"
 msgstr "Не вибрано"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:194
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:210
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:213
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:229
 #, elixir-autogen, elixir-format
 msgid "Not set"
 msgstr "Не задано"
@@ -2067,7 +2067,7 @@ msgstr "Не задано"
 msgid "Not specified"
 msgstr "Не вказано"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:648
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:738
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:659
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:189
 #: lib/phoenix_kit_billing/web/order_form.html.heex:250
@@ -2081,7 +2081,7 @@ msgstr "Примітки"
 msgid "Notes visible to customer..."
 msgstr "Примітки для клієнта..."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:511
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:601
 #, elixir-autogen, elixir-format
 msgid "Number"
 msgstr "Номер"
@@ -2091,7 +2091,7 @@ msgstr "Номер"
 msgid "Only active plans are shown to customers"
 msgstr "Клієнтам показуються лише активні тарифи"
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:307
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:312
 #, elixir-autogen, elixir-format
 msgid "Optional"
 msgstr "Необов'язково"
@@ -2148,7 +2148,7 @@ msgid "Overdue"
 msgstr "Прострочено"
 
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:200
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:454
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:544
 #: lib/phoenix_kit_billing/web/invoices.html.heex:146
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:385
 #: lib/phoenix_kit_billing/web/orders.html.heex:152
@@ -2163,13 +2163,13 @@ msgstr "Оплачено"
 msgid "Past Due"
 msgstr "Платіж прострочено"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:30
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:210
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:35
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:215
 #, elixir-autogen, elixir-format
 msgid "Pause"
 msgstr "Призупинити"
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:207
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:212
 #, elixir-autogen, elixir-format
 msgid "Pause this subscription? The customer will lose access."
 msgstr "Призупинити цю підписку? Клієнт втратить доступ."
@@ -2195,7 +2195,7 @@ msgstr "PayPal увімкнено"
 msgid "PayPal settings saved"
 msgstr "Налаштування PayPal збережено"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:846
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:936
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:638
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:361
 #: lib/phoenix_kit_billing/web/orders.html.heex:118
@@ -2205,43 +2205,43 @@ msgstr "Налаштування PayPal збережено"
 msgid "Payment"
 msgstr "Оплата"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:249
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:270
 #, elixir-autogen, elixir-format
 msgid "Payment Failed - Grace Period Active"
 msgstr "Платіж не пройшов — діє пільговий період"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:620
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:710
 #, elixir-autogen, elixir-format
 msgid "Payment Information"
 msgstr "Платіжна інформація"
 
 #: lib/phoenix_kit_billing/web/credit_note_print.html.heex:456
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:994
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1084
 #: lib/phoenix_kit_billing/web/receipt_print.html.heex:588
 #: lib/phoenix_kit_billing/web/receipt_print.html.heex:640
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:316
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:306
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:428
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:337
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:311
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:433
 #, elixir-autogen, elixir-format
 msgid "Payment Method"
 msgstr "Спосіб оплати"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:623
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:713
 #, elixir-autogen, elixir-format
 msgid "Payment Terms"
 msgstr "Умови оплати"
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:334
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:339
 #, elixir-autogen, elixir-format
 msgid "Payment method is optional for manually created subscriptions"
 msgstr "Спосіб оплати необов'язковий для підписок, створених вручну"
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:250
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:255
 #, elixir-autogen, elixir-format
 msgid "Payment overdue — renewal will be retried automatically"
 msgstr "Оплату прострочено — спробу продовження буде повторено автоматично"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1015
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1105
 #, elixir-autogen, elixir-format
 msgid "Payment reference, notes..."
 msgstr "Призначення платежу, примітки..."
@@ -2251,7 +2251,7 @@ msgstr "Призначення платежу, примітки..."
 msgid "Payments"
 msgstr "Платежі"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:436
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:526
 #, elixir-autogen, elixir-format
 msgid "Payments & Transactions"
 msgstr "Платежі та транзакції"
@@ -2261,14 +2261,14 @@ msgstr "Платежі та транзакції"
 msgid "Period"
 msgstr "Період"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:199
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:269
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:218
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:274
 #, elixir-autogen, elixir-format
 msgid "Period End"
 msgstr "Кінець періоду"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:189
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:259
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:208
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:264
 #, elixir-autogen, elixir-format
 msgid "Period Start"
 msgstr "Початок періоду"
@@ -2310,7 +2310,7 @@ msgstr "Увійдіть, щоб переглянути свої платіжн�
 msgid "Please select a customer"
 msgstr "Виберіть клієнта"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:393
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:427
 #, elixir-autogen, elixir-format
 msgid "Please select a different subscription type"
 msgstr "Виберіть інший тип підписки"
@@ -2336,7 +2336,7 @@ msgid "Preview"
 msgstr "Попередній перегляд"
 
 #: lib/phoenix_kit_billing/web/subscription_type_form.html.heex:75
-#: lib/phoenix_kit_billing/web/subscriptions.html.heex:159
+#: lib/phoenix_kit_billing/web/subscriptions.html.heex:164
 #, elixir-autogen, elixir-format
 msgid "Price"
 msgstr "Ціна"
@@ -2378,7 +2378,7 @@ msgstr "Профіль успішно видалено"
 msgid "Profile not found"
 msgstr "Профіль не знайдено"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:328
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:349
 #, elixir-autogen, elixir-format
 msgid "Provider:"
 msgstr "Платіжна система:"
@@ -2389,7 +2389,7 @@ msgid "Publishable Key"
 msgstr "Публічний ключ"
 
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:177
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:368
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:458
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:485
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:109
 #: lib/phoenix_kit_billing/web/order_form.html.heex:143
@@ -2398,7 +2398,7 @@ msgstr "Публічний ключ"
 msgid "Qty"
 msgstr "К-сть"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:348
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:369
 #, elixir-autogen, elixir-format
 msgid "Quick Info"
 msgstr "Коротка інформація"
@@ -2418,40 +2418,40 @@ msgstr "Razorpay увімкнено"
 msgid "Razorpay settings saved"
 msgstr "Налаштування Razorpay збережено"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1062
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1156
 #, elixir-autogen, elixir-format
 msgid "Reason"
 msgstr "Причина"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1068
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1162
 #, elixir-autogen, elixir-format
 msgid "Reason for refund (required)"
 msgstr "Причина повернення коштів (обов'язково)"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:663
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:875
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:753
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:965
 #, elixir-autogen, elixir-format
 msgid "Receipt Generated"
 msgstr "Квитанцію сформовано"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:886
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:976
 #, elixir-autogen, elixir-format
 msgid "Receipt Sent"
 msgstr "Квитанцію надіслано"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:45
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:966
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1023
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1056
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1113
 #, elixir-autogen, elixir-format
 msgid "Record Payment"
 msgstr "Внести оплату"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:969
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1059
 #, elixir-autogen, elixir-format
 msgid "Recording payment for invoice %{number}"
 msgstr "Запис оплати за рахунком %{number}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:897
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:987
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:636
 #: lib/phoenix_kit_billing/web/user_orders.html.heex:78
 #, elixir-autogen, elixir-format
@@ -2459,12 +2459,12 @@ msgid "Refund"
 msgstr "Повернення коштів"
 
 #: lib/phoenix_kit_billing/web/credit_note_print.html.heex:444
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1042
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1136
 #, elixir-autogen, elixir-format
 msgid "Refund Amount"
 msgstr "Сума повернення"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1076
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1170
 #, elixir-autogen, elixir-format
 msgid "Refund Method"
 msgstr "Спосіб повернення"
@@ -2502,7 +2502,7 @@ msgstr "Юридична адреса за реєстрацією"
 msgid "Registration Number"
 msgstr "Реєстраційний номер"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:681
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:771
 #, elixir-autogen, elixir-format
 msgid "Related Order"
 msgstr "Пов'язане замовлення"
@@ -2512,41 +2512,41 @@ msgstr "Пов'язане замовлення"
 msgid "Related Settings"
 msgstr "Пов'язані налаштування"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:479
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:569
 #, elixir-autogen, elixir-format
 msgid "Remaining"
 msgstr "Залишок"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:977
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1067
 #, elixir-autogen, elixir-format
 msgid "Remaining:"
 msgstr "Залишок:"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:258
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:279
 #, elixir-autogen, elixir-format
 msgid "Renewal attempts:"
 msgstr "Спроби продовження:"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:38
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1259
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1286
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1379
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1406
 #, elixir-autogen, elixir-format
 msgid "Resend Invoice"
 msgstr "Надіслати рахунок повторно"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1264
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1384
 #, elixir-autogen, elixir-format
 msgid "Resend invoice to customer's email address"
 msgstr "Надіслати рахунок повторно на email клієнта"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:26
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:55
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:228
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:31
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:60
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:233
 #, elixir-autogen, elixir-format
 msgid "Resume"
 msgstr "Відновити"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:641
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:731
 #, elixir-autogen, elixir-format
 msgid "SWIFT/BIC:"
 msgstr "SWIFT/BIC:"
@@ -2562,7 +2562,7 @@ msgstr "SWIFT:"
 msgid "Sandbox (Test)"
 msgstr "Пісочниця (тест)"
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:357
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:362
 #: lib/phoenix_kit_billing/web/user_billing_profile_form.ex:259
 #, elixir-autogen, elixir-format
 msgid "Save Changes"
@@ -2618,7 +2618,7 @@ msgstr "Вибрати все"
 msgid "Select Customer"
 msgstr "Вибрати клієнта"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:405
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:431
 #, elixir-autogen, elixir-format
 msgid "Select New Subscription Type"
 msgstr "Виберіть новий тип підписки"
@@ -2644,7 +2644,7 @@ msgstr "Виберіть платіжний профіль..."
 msgid "Select a customer..."
 msgstr "Виберіть клієнта..."
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:312
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:317
 #, elixir-autogen, elixir-format
 msgid "Select a saved payment method"
 msgstr "Виберіть збережений спосіб оплати"
@@ -2664,41 +2664,41 @@ msgstr "Виберіть користувача..."
 msgid "Select country..."
 msgstr "Виберіть країну..."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1392
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1512
 #, elixir-autogen, elixir-format
 msgid "Send Confirmation"
 msgstr "Надіслати підтвердження"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:38
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1259
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1286
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1379
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1406
 #, elixir-autogen, elixir-format
 msgid "Send Invoice"
 msgstr "Надіслати рахунок"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:134
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1294
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1318
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1414
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1438
 #, elixir-autogen, elixir-format
 msgid "Send Receipt"
 msgstr "Надіслати квитанцію"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1329
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1449
 #, elixir-autogen, elixir-format
 msgid "Send credit note (refund document) to customer's email address"
 msgstr "Надіслати кредит-ноту (документ про повернення коштів) на email клієнта"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1263
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1383
 #, elixir-autogen, elixir-format
 msgid "Send invoice to customer's email address"
 msgstr "Надіслати рахунок на email клієнта"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1366
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1486
 #, elixir-autogen, elixir-format
 msgid "Send payment confirmation to customer's email address"
 msgstr "Надіслати підтвердження оплати на email клієнта"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1297
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1417
 #, elixir-autogen, elixir-format
 msgid "Send payment receipt to customer's email address"
 msgstr "Надіслати квитанцію про оплату на email клієнта"
@@ -2770,7 +2770,7 @@ msgstr "Порядок сортування:"
 msgid "Start with trial period"
 msgstr "Почати з пробного періоду"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:360
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:386
 #, elixir-autogen, elixir-format
 msgid "Started"
 msgstr "Розпочато"
@@ -2817,18 +2817,18 @@ msgid "Subscription #%{uuid}"
 msgstr "Підписка №%{uuid}"
 
 #: lib/phoenix_kit_billing/web/subscription_form.html.heex:116
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:395
-#: lib/phoenix_kit_billing/web/subscriptions.html.heex:156
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:400
+#: lib/phoenix_kit_billing/web/subscriptions.html.heex:161
 #, elixir-autogen, elixir-format
 msgid "Subscription Type"
 msgstr "Тип підписки"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:136
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:155
 #, elixir-autogen, elixir-format
 msgid "Subscription Type Details"
 msgstr "Деталі типу підписки"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:247
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:286
 #, elixir-autogen, elixir-format
 msgid "Subscription cancelled immediately"
 msgstr "Підписку скасовано негайно"
@@ -2838,8 +2838,8 @@ msgstr "Підписку скасовано негайно"
 msgid "Subscription created successfully"
 msgstr "Підписку успішно створено"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:46
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:208
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:47
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:209
 #: lib/phoenix_kit_billing/web/subscription_form.ex:83
 #: lib/phoenix_kit_billing/web/subscription_form.ex:588
 #: lib/phoenix_kit_billing/web/subscriptions.ex:230
@@ -2847,13 +2847,13 @@ msgstr "Підписку успішно створено"
 msgid "Subscription not found"
 msgstr "Підписку не знайдено"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:339
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:373
 #: lib/phoenix_kit_billing/web/subscription_form.ex:338
 #, elixir-autogen, elixir-format
 msgid "Subscription paused"
 msgstr "Підписку призупинено"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:323
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:357
 #: lib/phoenix_kit_billing/web/subscription_form.ex:359
 #, elixir-autogen, elixir-format
 msgid "Subscription resumed"
@@ -2864,7 +2864,7 @@ msgstr "Підписку відновлено"
 msgid "Subscription type activated"
 msgstr "Тип підписки активовано"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:378
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:412
 #, elixir-autogen, elixir-format
 msgid "Subscription type changed successfully"
 msgstr "Тип підписки успішно змінено"
@@ -2908,7 +2908,7 @@ msgstr "Підписку успішно оновлено"
 msgid "Subscription will be cancelled at period end"
 msgstr "Підписку буде скасовано наприкінці періоду"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:266
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:305
 #, elixir-autogen, elixir-format
 msgid "Subscription will cancel at period end"
 msgstr "Підписку буде скасовано наприкінці періоду"
@@ -2918,7 +2918,7 @@ msgstr "Підписку буде скасовано наприкінці пер
 msgid "Subscriptions will appear here when customers subscribe to plans"
 msgstr "Підписки з'являться тут, коли клієнти оформлять підписку на тарифи"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:397
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:487
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:135
 #, elixir-autogen, elixir-format
 msgid "Subtotal"
@@ -2929,7 +2929,7 @@ msgstr "Проміжна сума"
 msgid "Suggested rate for selected country:"
 msgstr "Рекомендована ставка для вибраної країни:"
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:378
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:383
 #, elixir-autogen, elixir-format
 msgid "Summary"
 msgstr "Підсумок"
@@ -2941,7 +2941,7 @@ msgstr "Підсумок"
 msgid "Symbol"
 msgstr "Символ"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:405
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:495
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:143
 #, elixir-autogen, elixir-format
 msgid "Tax"
@@ -2972,13 +2972,13 @@ msgstr "У цього клієнта немає платіжного профі�
 msgid "This profile will be used by default for new orders"
 msgstr "Цей профіль використовуватиметься за замовчуванням для нових замовлень"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:259
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:327
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:295
 #, elixir-autogen, elixir-format
 msgid "This subscription will cancel at the end of the current billing period."
 msgstr "Цю підписку буде скасовано наприкінці поточного розрахункового періоду."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:802
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:892
 #, elixir-autogen, elixir-format
 msgid "Timeline"
 msgstr "Хронологія"
@@ -3005,18 +3005,18 @@ msgstr "Транзакції з'являться тут, коли буде за�
 msgid "Trial Days"
 msgstr "Днів пробного періоду"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:231
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:250
 #, elixir-autogen, elixir-format
 msgid "Trial End"
 msgstr "Кінець пробного періоду"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:218
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:420
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:237
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:425
 #, elixir-autogen, elixir-format
 msgid "Trial Period"
 msgstr "Пробний період"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:221
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:240
 #, elixir-autogen, elixir-format
 msgid "Trial Start"
 msgstr "Початок пробного періоду"
@@ -3026,7 +3026,7 @@ msgstr "Початок пробного періоду"
 msgid "Trial days"
 msgstr "Днів пробного періоду"
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:461
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:471
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:35
 #: lib/phoenix_kit_billing/web/subscriptions.html.heex:111
 #, elixir-autogen, elixir-format
@@ -3045,7 +3045,7 @@ msgid "Try adjusting your filters or search terms"
 msgstr "Спробуйте змінити фільтри або пошуковий запит"
 
 #: lib/phoenix_kit_billing/web/billing_profiles.html.heex:126
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:512
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:602
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:623
 #: lib/phoenix_kit_billing/web/transactions.html.heex:43
 #: lib/phoenix_kit_billing/web/transactions.html.heex:118
@@ -3064,7 +3064,7 @@ msgstr "Унікальний ідентифікатор для URL"
 msgid "US Dollar"
 msgstr "Долар США"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:369
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:459
 #: lib/phoenix_kit_billing/web/invoice_print.html.heex:486
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:110
 #: lib/phoenix_kit_billing/web/order_form.html.heex:144
@@ -3073,7 +3073,7 @@ msgstr "Долар США"
 msgid "Unit Price"
 msgstr "Ціна за одиницю"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:937
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1027
 #, elixir-autogen, elixir-format
 msgid "Unknown Event"
 msgstr "Невідома подія"
@@ -3135,7 +3135,7 @@ msgstr "Номер ПДВ"
 #: lib/phoenix_kit_billing/web/billing_profiles.html.heex:157
 #: lib/phoenix_kit_billing/web/components/print_document.ex:174
 #: lib/phoenix_kit_billing/web/components/print_document.ex:200
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:772
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:862
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:325
 #: lib/phoenix_kit_billing/web/settings.html.heex:185
 #: lib/phoenix_kit_billing/web/user_billing_profiles.ex:169
@@ -3153,9 +3153,9 @@ msgstr "Переглянути платіжний профіль"
 msgid "View Orders"
 msgstr "Переглянути замовлення"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:717
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:807
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:296
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:303
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:324
 #, elixir-autogen, elixir-format
 msgid "View Profile"
 msgstr "Переглянути профіль"
@@ -3166,13 +3166,13 @@ msgid "View Receipt"
 msgstr "Переглянути квитанцію"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:108
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1251
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1371
 #, elixir-autogen, elixir-format
 msgid "Void"
 msgstr "Анулювати"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:164
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:929
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1019
 #: lib/phoenix_kit_billing/web/invoices.html.heex:147
 #, elixir-autogen, elixir-format
 msgid "Voided"
@@ -3306,12 +3306,12 @@ msgstr[0] "за рік"
 msgstr[1] "за рік"
 msgstr[2] "за рік"
 
-#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:88
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:100
 #, elixir-autogen, elixir-format
 msgid "Daily"
 msgstr "Щодня"
 
-#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:89
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:101
 #, elixir-autogen, elixir-format
 msgid "Every %{count} days"
 msgid_plural "Every %{count} days"
@@ -3319,7 +3319,7 @@ msgstr[0] "Кожен %{count} день"
 msgstr[1] "Кожні %{count} дні"
 msgstr[2] "Кожні %{count} днів"
 
-#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:83
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:95
 #, elixir-autogen, elixir-format
 msgid "Every %{count} months"
 msgid_plural "Every %{count} months"
@@ -3327,7 +3327,7 @@ msgstr[0] "Кожен %{count} місяць"
 msgstr[1] "Кожні %{count} місяці"
 msgstr[2] "Кожні %{count} місяців"
 
-#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:87
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:99
 #, elixir-autogen, elixir-format
 msgid "Every %{count} weeks"
 msgid_plural "Every %{count} weeks"
@@ -3335,7 +3335,7 @@ msgstr[0] "Кожен %{count} тиждень"
 msgstr[1] "Кожні %{count} тижні"
 msgstr[2] "Кожні %{count} тижнів"
 
-#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:85
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:97
 #, elixir-autogen, elixir-format
 msgid "Every %{count} years"
 msgid_plural "Every %{count} years"
@@ -3343,57 +3343,57 @@ msgstr[0] "Кожен %{count} рік"
 msgstr[1] "Кожні %{count} роки"
 msgstr[2] "Кожні %{count} років"
 
-#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:82
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:94
 #, elixir-autogen, elixir-format
 msgid "Monthly"
 msgstr "Щомісяця"
 
-#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:86
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:98
 #, elixir-autogen, elixir-format
 msgid "Weekly"
 msgstr "Щотижня"
 
-#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:84
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:96
 #, elixir-autogen, elixir-format
 msgid "Yearly"
 msgstr "Щороку"
 
-#: lib/phoenix_kit_billing.ex:300
+#: lib/phoenix_kit_billing.ex:301
 #, elixir-autogen, elixir-format
 msgid "Orders, invoices, billing profiles and multi-currency support"
 msgstr "Замовлення, рахунки, платіжні профілі та підтримка кількох валют"
 
-#: lib/phoenix_kit_billing/web/project_billing_live.ex:94
+#: lib/phoenix_kit_billing/web/project_billing_live.ex:95
 #, elixir-autogen, elixir-format
 msgid "Customer billing — everything on this customer's profile, not a per-project total."
 msgstr "Платежі клієнта — усе, що є в профілі цього клієнта, а не підсумок за проєктом."
 
-#: lib/phoenix_kit_billing/web/project_billing_live.ex:98
+#: lib/phoenix_kit_billing/web/project_billing_live.ex:99
 #, elixir-autogen, elixir-format
 msgid "Open in Billing"
 msgstr "Відкрити в «Білінгу»"
 
-#: lib/phoenix_kit_billing/web/project_billing_live.ex:105
+#: lib/phoenix_kit_billing/web/project_billing_live.ex:106
 #, elixir-autogen, elixir-format
 msgid "No invoices for this customer yet."
 msgstr "Рахунків для цього клієнта ще немає."
 
-#: lib/phoenix_kit_billing/web/project_billing_live.ex:153
+#: lib/phoenix_kit_billing/web/project_billing_live.ex:154
 #, elixir-autogen, elixir-format
 msgid "Showing the %{count} most recent invoices."
 msgstr "Показано %{count} останніх рахунків."
 
-#: lib/phoenix_kit_billing/web/project_billing_live.ex:160
+#: lib/phoenix_kit_billing/web/project_billing_live.ex:161
 #, elixir-autogen, elixir-format
 msgid "No customer linked to this project yet."
 msgstr "До цього проєкту ще не прив'язано жодного клієнта."
 
-#: lib/phoenix_kit_billing/web/project_billing_live.ex:163
+#: lib/phoenix_kit_billing/web/project_billing_live.ex:164
 #, elixir-autogen, elixir-format
 msgid "Paste a billing profile UUID into this tab's settings in the project's Modules & features panel."
 msgstr "Вставте UUID платіжного профілю в налаштування цієї вкладки на панелі «Модулі та функції» проєкту."
 
-#: lib/phoenix_kit_billing/web/project_billing_live.ex:166
+#: lib/phoenix_kit_billing/web/project_billing_live.ex:167
 #, elixir-autogen, elixir-format
 msgid "Find it on the profile page in"
 msgstr "Знайдіть його на сторінці профілю в розділі"
@@ -3403,7 +3403,7 @@ msgstr "Знайдіть його на сторінці профілю в роз
 msgid "Acme Corp OÜ"
 msgstr "ТОВ «Приклад»"
 
-#: lib/phoenix_kit_billing/web/project_billing_live.ex:168
+#: lib/phoenix_kit_billing/web/project_billing_live.ex:169
 #, elixir-autogen, elixir-format
 msgid "Billing › Profiles"
 msgstr "Білінг › Профілі"
@@ -3428,7 +3428,7 @@ msgstr "Іван"
 msgid "Tallinn"
 msgstr "Київ"
 
-#: lib/phoenix_kit_billing/web/project_billing_live.ex:180
+#: lib/phoenix_kit_billing/web/project_billing_live.ex:181
 #, elixir-autogen, elixir-format
 msgid "Unnamed profile"
 msgstr "Профіль без назви"
@@ -3504,7 +3504,7 @@ msgstr "Не оновлювалися понад %{days} дн.: %{codes}. Цін
 msgid "out of date"
 msgstr "застарілий"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:726
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:816
 #, elixir-autogen, elixir-format
 msgid "Guest payer — no account"
 msgstr "Гість-платник — без облікового запису"
@@ -3882,8 +3882,8 @@ msgid "Amount Received"
 msgstr "Отримана сума"
 
 #: lib/phoenix_kit_billing/web/components/print_document.ex:125
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1415
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1435
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1535
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1555
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:429
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:474
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:516
@@ -4344,21 +4344,21 @@ msgstr "Разом:"
 msgid "Transaction Number"
 msgstr "Номер операції"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:504
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:593
 #: lib/phoenix_kit_billing/web/payment_confirmation_print.ex:61
 #, elixir-autogen, elixir-format
 msgid "Transaction is not a payment"
 msgstr "Операція не є платежем"
 
 #: lib/phoenix_kit_billing/web/credit_note_print.ex:65
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:456
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:545
 #, elixir-autogen, elixir-format
 msgid "Transaction is not a refund"
 msgstr "Операція не є поверненням"
 
 #: lib/phoenix_kit_billing/web/credit_note_print.ex:72
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:453
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:501
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:542
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:590
 #: lib/phoenix_kit_billing/web/payment_confirmation_print.ex:68
 #, elixir-autogen, elixir-format
 msgid "Transaction not found"
@@ -4474,24 +4474,24 @@ msgstr "Не вдалося зберегти налаштування докум
 msgid "The footer text is too long: at most %{max} characters."
 msgstr "Текст нижнього колонтитула задовгий: не більше %{max} символів."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1152
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1272
 #, elixir-autogen, elixir-format
 msgid "Void Invoice"
 msgstr "Анулювати рахунок"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1155
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1275
 #, elixir-autogen, elixir-format
 msgid "Void invoice %{number}? This cannot be undone."
 msgstr "Анулювати рахунок %{number}? Цю дію неможливо скасувати."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1177
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1297
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:416
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:503
 #, elixir-autogen, elixir-format
 msgid "Reason (optional)"
 msgstr "Причина (необов'язково)"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1184
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1304
 #, elixir-autogen, elixir-format
 msgid "Why is this invoice being voided?"
 msgstr "Чому рахунок анулюється?"
@@ -4523,7 +4523,7 @@ msgstr "АНУЛЬОВАНО"
 msgid "Voided on %{date}"
 msgstr "Анульовано: %{date}"
 
-#: lib/phoenix_kit_billing/errors.ex:285
+#: lib/phoenix_kit_billing/errors.ex:293
 #, elixir-autogen, elixir-format
 msgid "This order has invoices and cannot be deleted."
 msgstr "У замовлення є рахунки, його не можна видалити."
@@ -4538,7 +4538,7 @@ msgstr "Платіж отримано після анулювання — пов
 msgid "amount not reported by the provider — check the charge (invoice balance: %{amount} %{currency})"
 msgstr "суму не вказано провайдером — перевірте списання (залишок за рахунком: %{amount} %{currency})"
 
-#: lib/phoenix_kit_billing/errors.ex:239
+#: lib/phoenix_kit_billing/errors.ex:247
 #, elixir-autogen, elixir-format
 msgid "This invoice has not been voided."
 msgstr "Цей рахунок не анульовано."
@@ -4558,7 +4558,7 @@ msgstr "У кошику рахунків: %{count}"
 msgid "By %{user}"
 msgstr "Користувач: %{user}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:708
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:849
 #, elixir-autogen, elixir-format
 msgid "Failed to move the invoice to the trash: %{reason}"
 msgstr "Не вдалося перемістити рахунок у кошик: %{reason}"
@@ -4568,7 +4568,7 @@ msgstr "Не вдалося перемістити рахунок у кошик:
 msgid "Failed to move the order to the trash: %{reason}"
 msgstr "Не вдалося перемістити замовлення в кошик: %{reason}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:739
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:880
 #, elixir-autogen, elixir-format
 msgid "Failed to restore the invoice: %{reason}"
 msgstr "Не вдалося відновити рахунок: %{reason}"
@@ -4584,12 +4584,12 @@ msgstr "Не вдалося відновити замовлення: %{reason}"
 msgid "In trash"
 msgstr "У кошику"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:699
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:840
 #, elixir-autogen, elixir-format
 msgid "Invoice moved to the trash"
 msgstr "Рахунок переміщено в кошик"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:730
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:871
 #, elixir-autogen, elixir-format
 msgid "Invoice restored from the trash"
 msgstr "Рахунок відновлено з кошика"
@@ -4604,7 +4604,7 @@ msgstr "Рахунки, переміщені в кошик, зберігають
 msgid "Orders you move to the trash are kept here until you restore them"
 msgstr "Замовлення, переміщені в кошик, зберігаються тут, доки ви їх не відновите"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1404
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1524
 #, elixir-autogen, elixir-format
 msgid "Move invoice %{number} to the trash?"
 msgstr "Перемістити рахунок %{number} у кошик?"
@@ -4615,8 +4615,8 @@ msgid "Move order %{number} to the trash?"
 msgstr "Перемістити замовлення %{number} у кошик?"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:141
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1401
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1418
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1521
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1538
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:80
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:527
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:544
@@ -4629,7 +4629,7 @@ msgstr "Перемістити в кошик"
 msgid "Moved to the trash"
 msgstr "Переміщено в кошик"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1407
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1527
 #, elixir-autogen, elixir-format
 msgid "Nothing is deleted. The invoice number stays used and is never given to another invoice. Only a draft that was never sent can be moved to the trash; to cancel an issued invoice, void it instead."
 msgstr "Нічого не видаляється. Номер рахунку лишається зайнятим і ніколи не дістанеться іншому рахунку. У кошик можна перемістити лише чернетку, яку не надсилали; виставлений рахунок анулюйте."
@@ -4639,12 +4639,12 @@ msgstr "Нічого не видаляється. Номер рахунку ли
 msgid "Nothing is deleted. The order keeps its status and number and stays in the trash until you restore it."
 msgstr "Нічого не видаляється. Замовлення зберігає статус і номер та лишається в кошику, доки ви його не відновите."
 
-#: lib/phoenix_kit_billing/errors.ex:235
+#: lib/phoenix_kit_billing/errors.ex:243
 #, elixir-autogen, elixir-format
 msgid "Only a draft invoice that was never sent can be moved to the trash. Void an issued invoice instead."
 msgstr "У кошик можна перемістити лише чернетку рахунку, яку не надсилали. Виставлений рахунок анулюйте."
 
-#: lib/phoenix_kit_billing/errors.ex:314
+#: lib/phoenix_kit_billing/errors.ex:322
 #, elixir-autogen, elixir-format
 msgid "Only a draft or cancelled order can be moved to the trash."
 msgstr "У кошик можна перемістити лише чернетку або скасоване замовлення."
@@ -4660,8 +4660,8 @@ msgid "Order restored from the trash"
 msgstr "Замовлення відновлено з кошика"
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex:22
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1426
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1438
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1546
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1558
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:22
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:552
 #: lib/phoenix_kit_billing/web/order_detail.html.heex:564
@@ -4669,7 +4669,7 @@ msgstr "Замовлення відновлено з кошика"
 msgid "Restore"
 msgstr "Відновити"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1429
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1549
 #, elixir-autogen, elixir-format
 msgid "Restore invoice %{number} from the trash?"
 msgstr "Відновити рахунок %{number} з кошика?"
@@ -4690,32 +4690,32 @@ msgstr "Відновіть його, щоб знову працювати з н�
 msgid "The trash is empty"
 msgstr "Кошик порожній"
 
-#: lib/phoenix_kit_billing/errors.ex:251
+#: lib/phoenix_kit_billing/errors.ex:259
 #, elixir-autogen, elixir-format
 msgid "This invoice is in the trash. Restore it to change it."
 msgstr "Цей рахунок у кошику. Відновіть його, щоб змінити."
 
-#: lib/phoenix_kit_billing/errors.ex:248
+#: lib/phoenix_kit_billing/errors.ex:256
 #, elixir-autogen, elixir-format
 msgid "This invoice no longer matches its order. Void it and start the payment again."
 msgstr "Цей рахунок більше не відповідає замовленню. Анулюйте його та почніть оплату знову."
 
-#: lib/phoenix_kit_billing/errors.ex:297
+#: lib/phoenix_kit_billing/errors.ex:305
 #, elixir-autogen, elixir-format
 msgid "This order has an invoice that is neither void nor in the trash."
 msgstr "У замовлення є рахунок, який не анульовано й не в кошику."
 
-#: lib/phoenix_kit_billing/errors.ex:316
+#: lib/phoenix_kit_billing/errors.ex:324
 #, elixir-autogen, elixir-format
 msgid "This order is in the trash. Restore it to change it."
 msgstr "Це замовлення в кошику. Відновіть його, щоб змінити."
 
-#: lib/phoenix_kit_billing/errors.ex:162
+#: lib/phoenix_kit_billing/errors.ex:170
 #, elixir-autogen, elixir-format
 msgid "This record is already in the trash."
 msgstr "Цей запис уже в кошику."
 
-#: lib/phoenix_kit_billing/errors.ex:281
+#: lib/phoenix_kit_billing/errors.ex:289
 #, elixir-autogen, elixir-format
 msgid "This record is not in the trash."
 msgstr "Цей запис не в кошику."
@@ -4740,32 +4740,32 @@ msgstr "Переміщено"
 msgid "Trashed by"
 msgstr "Хто перемістив"
 
-#: lib/phoenix_kit_billing/errors.ex:288
+#: lib/phoenix_kit_billing/errors.ex:296
 #, elixir-autogen, elixir-format
 msgid "This order is cancelled and cannot take this invoice."
 msgstr "Замовлення скасовано, цей рахунок до нього не повернути."
 
-#: lib/phoenix_kit_billing/errors.ex:323
+#: lib/phoenix_kit_billing/errors.ex:331
 #, elixir-autogen, elixir-format
 msgid "A receipt has already been generated."
 msgstr "Квитанцію вже створено."
 
-#: lib/phoenix_kit_billing/errors.ex:261
+#: lib/phoenix_kit_billing/errors.ex:269
 #, elixir-autogen, elixir-format
 msgid "A required reference is missing."
 msgstr "Відсутнє обов'язкове посилання."
 
-#: lib/phoenix_kit_billing/errors.ex:332
+#: lib/phoenix_kit_billing/errors.ex:380
 #, elixir-autogen, elixir-format
 msgid "Additional action is required to complete the payment."
 msgstr "Для завершення оплати потрібна додаткова дія."
 
-#: lib/phoenix_kit_billing/errors.ex:320
+#: lib/phoenix_kit_billing/errors.ex:328
 #, elixir-autogen, elixir-format
 msgid "An error occurred while processing the payment."
 msgstr "Під час обробки платежу сталася помилка."
 
-#: lib/phoenix_kit_billing/errors.ex:165
+#: lib/phoenix_kit_billing/errors.ex:173
 #, elixir-autogen, elixir-format
 msgid "Authentication with the payment provider failed."
 msgstr "Не вдалося пройти автентифікацію в платіжній системі."
@@ -4775,73 +4775,74 @@ msgstr "Не вдалося пройти автентифікацію в пла�
 msgid "Cannot extend a subscription that has no current billing period."
 msgstr "Не можна продовжити підписку без поточного розрахункового періоду."
 
-#: lib/phoenix_kit_billing/errors.ex:200
+#: lib/phoenix_kit_billing/errors.ex:208
 #, elixir-autogen, elixir-format
 msgid "Cannot proceed while there are active subscriptions."
 msgstr "Неможливо продовжити, поки є активні підписки."
 
-#: lib/phoenix_kit_billing/errors.ex:203
+#: lib/phoenix_kit_billing/errors.ex:211
 #, elixir-autogen, elixir-format
 msgid "Cannot proceed while there are existing subscriptions."
 msgstr "Неможливо продовжити, поки існують підписки."
 
-#: lib/phoenix_kit_billing.ex:316
+#: lib/phoenix_kit_billing.ex:317
 #, elixir-autogen, elixir-format
 msgid "Create, edit and cancel orders and their transactions"
 msgstr "Створення, редагування та скасування замовлень і їхніх транзакцій"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:131
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:133
 #, elixir-autogen, elixir-format
 msgid "Failed to create checkout session: %{reason}"
 msgstr "Не вдалося створити сесію оплати: %{reason}"
 
-#: lib/phoenix_kit_billing/errors.ex:191
+#: lib/phoenix_kit_billing/errors.ex:199
 #, elixir-autogen, elixir-format
 msgid "Failed to record the billing event."
 msgstr "Не вдалося записати подію білінгу."
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:559
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:571
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:648
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:894
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:905
 #, elixir-autogen, elixir-format
 msgid "Failed to void invoice: %{reason}"
 msgstr "Не вдалося анулювати рахунок: %{reason}"
 
-#: lib/phoenix_kit_billing/errors.ex:224
+#: lib/phoenix_kit_billing/errors.ex:232
 #, elixir-autogen, elixir-format
 msgid "Invoice not found."
 msgstr "Рахунок не знайдено."
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:548
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:637
 #, elixir-autogen, elixir-format
 msgid "Invoice voided"
 msgstr "Рахунок анульовано"
 
-#: lib/phoenix_kit_billing.ex:321
+#: lib/phoenix_kit_billing.ex:322
 #, elixir-autogen, elixir-format
 msgid "Issue, edit and void invoices and credit notes"
 msgstr "Виставлення, редагування та анулювання рахунків і кредит-нот"
 
-#: lib/phoenix_kit_billing.ex:330
+#: lib/phoenix_kit_billing.ex:331
 #, elixir-autogen, elixir-format
 msgid "Manage billing settings"
 msgstr "Керування налаштуваннями білінгу"
 
-#: lib/phoenix_kit_billing.ex:320
+#: lib/phoenix_kit_billing.ex:321
 #, elixir-autogen, elixir-format
 msgid "Manage invoices"
 msgstr "Керування рахунками"
 
-#: lib/phoenix_kit_billing.ex:315
+#: lib/phoenix_kit_billing.ex:316
 #, elixir-autogen, elixir-format
 msgid "Manage orders"
 msgstr "Керування замовленнями"
 
-#: lib/phoenix_kit_billing.ex:325
+#: lib/phoenix_kit_billing.ex:326
 #, elixir-autogen, elixir-format
 msgid "Manage subscriptions"
 msgstr "Керування підписками"
 
-#: lib/phoenix_kit_billing/errors.ex:262
+#: lib/phoenix_kit_billing/errors.ex:270
 #, elixir-autogen, elixir-format
 msgid "No charge identifier is available."
 msgstr "Ідентифікатор платежу недоступний."
@@ -4851,47 +4852,47 @@ msgstr "Ідентифікатор платежу недоступний."
 msgid "No invoices yet for this order"
 msgstr "Для цього замовлення ще немає рахунків"
 
-#: lib/phoenix_kit_billing/errors.ex:263
+#: lib/phoenix_kit_billing/errors.ex:271
 #, elixir-autogen, elixir-format
 msgid "No payment method is available."
 msgstr "Немає доступного способу оплати."
 
-#: lib/phoenix_kit_billing/errors.ex:265
+#: lib/phoenix_kit_billing/errors.ex:273
 #, elixir-autogen, elixir-format
 msgid "No plan is associated with this record."
 msgstr "З цим записом не пов'язано тариф."
 
-#: lib/phoenix_kit_billing/errors.ex:324
+#: lib/phoenix_kit_billing/errors.ex:332
 #, elixir-autogen, elixir-format
 msgid "No receipt has been generated yet."
 msgstr "Квитанцію ще не створено."
 
-#: lib/phoenix_kit_billing/errors.ex:271
+#: lib/phoenix_kit_billing/errors.ex:279
 #, elixir-autogen, elixir-format
 msgid "No recipient email address is available."
 msgstr "Email одержувача недоступний."
 
-#: lib/phoenix_kit_billing/errors.ex:273
+#: lib/phoenix_kit_billing/errors.ex:281
 #, elixir-autogen, elixir-format
 msgid "No user is associated with this record."
 msgstr "З цим записом не пов'язано користувача."
 
-#: lib/phoenix_kit_billing/errors.ex:167
+#: lib/phoenix_kit_billing/errors.ex:175
 #, elixir-autogen, elixir-format
 msgid "Only draft records can be deleted."
 msgstr "Видаляти можна лише чернетки."
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:122
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:124
 #, elixir-autogen, elixir-format
 msgid "Payment provider %{provider} is not available"
 msgstr "Платіжна система %{provider} недоступна"
 
-#: lib/phoenix_kit_billing.ex:332
+#: lib/phoenix_kit_billing.ex:333
 #, elixir-autogen, elixir-format
 msgid "Payment providers and their credentials, currencies and tax settings"
 msgstr "Платіжні системи та їхні облікові дані, валюти й податкові налаштування"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:68
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:70
 #, elixir-autogen, elixir-format
 msgid "Payment recorded successfully"
 msgstr "Платіж успішно записано"
@@ -4901,12 +4902,12 @@ msgstr "Платіж успішно записано"
 msgid "Please log in to view your orders"
 msgstr "Увійдіть, щоб переглянути свої замовлення"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:666
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:807
 #, elixir-autogen, elixir-format
 msgid "Receipt generated: %{number}"
 msgstr "Квитанцію створено: %{number}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:307
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:396
 #, elixir-autogen, elixir-format
 msgid "Refund recorded successfully"
 msgstr "Повернення коштів успішно записано"
@@ -4921,12 +4922,12 @@ msgstr "Вибраний спосіб оплати недоступний"
 msgid "Subscription extended by %{days} days"
 msgstr "Підписку продовжено на %{days} дн."
 
-#: lib/phoenix_kit_billing/errors.ex:366
+#: lib/phoenix_kit_billing/errors.ex:414
 #, elixir-autogen, elixir-format
 msgid "Subscription type not found."
 msgstr "Тип підписки не знайдено."
 
-#: lib/phoenix_kit_billing.ex:326
+#: lib/phoenix_kit_billing.ex:327
 #, elixir-autogen, elixir-format
 msgid "Subscriptions and subscription types"
 msgstr "Підписки та типи підписок"
@@ -4936,232 +4937,232 @@ msgstr "Підписки та типи підписок"
 msgid "Tax rate must be between 0 and 100"
 msgstr "Ставка податку має бути від 0 до 100"
 
-#: lib/phoenix_kit_billing/errors.ex:192
+#: lib/phoenix_kit_billing/errors.ex:200
 #, elixir-autogen, elixir-format
 msgid "The amount exceeds the amount paid."
 msgstr "Сума перевищує сплачену суму."
 
-#: lib/phoenix_kit_billing/errors.ex:197
+#: lib/phoenix_kit_billing/errors.ex:205
 #, elixir-autogen, elixir-format
 msgid "The amount exceeds the remaining balance."
 msgstr "Сума перевищує залишок до сплати."
 
-#: lib/phoenix_kit_billing/errors.ex:208
+#: lib/phoenix_kit_billing/errors.ex:216
 #, elixir-autogen, elixir-format
 msgid "The amount is invalid."
 msgstr "Неприпустима сума."
 
-#: lib/phoenix_kit_billing/errors.ex:168
+#: lib/phoenix_kit_billing/errors.ex:176
 #, elixir-autogen, elixir-format
 msgid "The card was declined."
 msgstr "Картку відхилено."
 
-#: lib/phoenix_kit_billing/errors.ex:253
+#: lib/phoenix_kit_billing/errors.ex:261
 #, elixir-autogen, elixir-format
 msgid "The default item cannot be removed."
 msgstr "Елемент за замовчуванням не можна видалити."
 
-#: lib/phoenix_kit_billing/errors.ex:210
+#: lib/phoenix_kit_billing/errors.ex:218
 #, elixir-autogen, elixir-format
 msgid "The format is invalid."
 msgstr "Неприпустимий формат."
 
-#: lib/phoenix_kit_billing/errors.ex:318
+#: lib/phoenix_kit_billing/errors.ex:326
 #, elixir-autogen, elixir-format
 msgid "The payment method has expired."
 msgstr "Термін дії способу оплати минув."
 
-#: lib/phoenix_kit_billing/errors.ex:321
+#: lib/phoenix_kit_billing/errors.ex:329
 #, elixir-autogen, elixir-format
 msgid "The payment provider is not available."
 msgstr "Платіжна система недоступна."
 
-#: lib/phoenix_kit_billing/errors.ex:276
+#: lib/phoenix_kit_billing/errors.ex:284
 #, elixir-autogen, elixir-format
 msgid "The payment provider is not configured."
 msgstr "Платіжну систему не налаштовано."
 
-#: lib/phoenix_kit_billing/errors.ex:215
+#: lib/phoenix_kit_billing/errors.ex:223
 #, elixir-autogen, elixir-format
 msgid "The payment provider returned an invalid response."
 msgstr "Платіжна система повернула неприпустиму відповідь."
 
-#: lib/phoenix_kit_billing/errors.ex:322
+#: lib/phoenix_kit_billing/errors.ex:330
 #, elixir-autogen, elixir-format
 msgid "The payment provider was not found."
 msgstr "Платіжну систему не знайдено."
 
-#: lib/phoenix_kit_billing/errors.ex:329
+#: lib/phoenix_kit_billing/errors.ex:377
 #, elixir-autogen, elixir-format
 msgid "The request to the payment provider failed."
 msgstr "Запит до платіжної системи не виконано."
 
-#: lib/phoenix_kit_billing/errors.ex:277
+#: lib/phoenix_kit_billing/errors.ex:285
 #, elixir-autogen, elixir-format
 msgid "The requested record was not found."
 msgstr "Запитаний запис не знайдено."
 
-#: lib/phoenix_kit_billing/errors.ex:211
+#: lib/phoenix_kit_billing/errors.ex:219
 #, elixir-autogen, elixir-format
 msgid "The response was not valid JSON."
 msgstr "Відповідь не є коректним JSON."
 
-#: lib/phoenix_kit_billing/errors.ex:376
+#: lib/phoenix_kit_billing/errors.ex:424
 #, elixir-autogen, elixir-format
 msgid "The webhook event type is not recognized."
 msgstr "Тип події вебхука не розпізнано."
 
-#: lib/phoenix_kit_billing/errors.ex:212
+#: lib/phoenix_kit_billing/errors.ex:220
 #, elixir-autogen, elixir-format
 msgid "The webhook payload is invalid."
 msgstr "Неприпустимий вміст вебхука."
 
-#: lib/phoenix_kit_billing/errors.ex:270
+#: lib/phoenix_kit_billing/errors.ex:278
 #, elixir-autogen, elixir-format
 msgid "The webhook request body is missing."
 msgstr "Відсутнє тіло запиту вебхука."
 
-#: lib/phoenix_kit_billing/errors.ex:334
+#: lib/phoenix_kit_billing/errors.ex:382
 #, elixir-autogen, elixir-format
 msgid "The webhook signature does not match."
 msgstr "Підпис вебхука не збігається."
 
-#: lib/phoenix_kit_billing/errors.ex:272
+#: lib/phoenix_kit_billing/errors.ex:280
 #, elixir-autogen, elixir-format
 msgid "The webhook signature header is missing."
 msgstr "Відсутній заголовок підпису вебхука."
 
-#: lib/phoenix_kit_billing/errors.ex:217
+#: lib/phoenix_kit_billing/errors.ex:225
 #, elixir-autogen, elixir-format
 msgid "The webhook signature is invalid."
 msgstr "Неприпустимий підпис вебхука."
 
-#: lib/phoenix_kit_billing/errors.ex:218
+#: lib/phoenix_kit_billing/errors.ex:226
 #, elixir-autogen, elixir-format
 msgid "The webhook timestamp is invalid."
 msgstr "Неприпустима позначка часу вебхука."
 
-#: lib/phoenix_kit_billing/errors.ex:374
+#: lib/phoenix_kit_billing/errors.ex:422
 #, elixir-autogen, elixir-format
 msgid "The webhook timestamp is too old."
 msgstr "Позначка часу вебхука застаріла."
 
-#: lib/phoenix_kit_billing/errors.ex:264
+#: lib/phoenix_kit_billing/errors.ex:272
 #, elixir-autogen, elixir-format
 msgid "There are no payments to process."
 msgstr "Немає платежів для обробки."
 
-#: lib/phoenix_kit_billing/errors.ex:179
+#: lib/phoenix_kit_billing/errors.ex:187
 #, elixir-autogen, elixir-format
 msgid "This currency is in use and cannot be removed."
 msgstr "Ця валюта використовується, її не можна видалити."
 
-#: lib/phoenix_kit_billing/errors.ex:259
+#: lib/phoenix_kit_billing/errors.ex:267
 #, elixir-autogen, elixir-format
 msgid "This event exceeded the maximum number of retries."
 msgstr "Для цієї події перевищено максимальну кількість повторних спроб."
 
-#: lib/phoenix_kit_billing/errors.ex:190
+#: lib/phoenix_kit_billing/errors.ex:198
 #, elixir-autogen, elixir-format
 msgid "This event has already been processed."
 msgstr "Цю подію вже оброблено."
 
-#: lib/phoenix_kit_billing/errors.ex:156
+#: lib/phoenix_kit_billing/errors.ex:164
 #, elixir-autogen, elixir-format
 msgid "This has already been paid."
 msgstr "Це вже сплачено."
 
-#: lib/phoenix_kit_billing/errors.ex:223
+#: lib/phoenix_kit_billing/errors.ex:231
 #, elixir-autogen, elixir-format
 msgid "This invoice can no longer be edited."
 msgstr "Цей рахунок більше не можна редагувати."
 
-#: lib/phoenix_kit_billing/errors.ex:228
+#: lib/phoenix_kit_billing/errors.ex:236
 #, elixir-autogen, elixir-format
 msgid "This invoice cannot be paid in its current state."
 msgstr "Цей рахунок не можна сплатити в поточному стані."
 
-#: lib/phoenix_kit_billing/errors.ex:231
+#: lib/phoenix_kit_billing/errors.ex:239
 #, elixir-autogen, elixir-format
 msgid "This invoice cannot be sent in its current state."
 msgstr "Цей рахунок не можна надіслати в поточному стані."
 
-#: lib/phoenix_kit_billing/errors.ex:242
+#: lib/phoenix_kit_billing/errors.ex:250
 #, elixir-autogen, elixir-format
 msgid "This invoice cannot be voided in its current state."
 msgstr "Цей рахунок не можна анулювати в поточному стані."
 
-#: lib/phoenix_kit_billing/errors.ex:225
+#: lib/phoenix_kit_billing/errors.ex:233
 #, elixir-autogen, elixir-format
 msgid "This invoice has not been paid."
 msgstr "Цей рахунок не сплачено."
 
-#: lib/phoenix_kit_billing/errors.ex:280
+#: lib/phoenix_kit_billing/errors.ex:288
 #, elixir-autogen, elixir-format
 msgid "This operation is not supported."
 msgstr "Ця операція не підтримується."
 
-#: lib/phoenix_kit_billing/errors.ex:305
+#: lib/phoenix_kit_billing/errors.ex:313
 #, elixir-autogen, elixir-format
 msgid "This order can no longer be edited."
 msgstr "Це замовлення більше не можна редагувати."
 
-#: lib/phoenix_kit_billing/errors.ex:300
+#: lib/phoenix_kit_billing/errors.ex:308
 #, elixir-autogen, elixir-format
 msgid "This order cannot be cancelled in its current state."
 msgstr "Це замовлення не можна скасувати в поточному стані."
 
-#: lib/phoenix_kit_billing/errors.ex:307
+#: lib/phoenix_kit_billing/errors.ex:315
 #, elixir-autogen, elixir-format
 msgid "This order cannot be paid in its current state."
 msgstr "Це замовлення не можна сплатити в поточному стані."
 
-#: lib/phoenix_kit_billing/errors.ex:308
+#: lib/phoenix_kit_billing/errors.ex:316
 #, elixir-autogen, elixir-format
 msgid "This order cannot be refunded."
 msgstr "За цим замовленням не можна повернути кошти."
 
-#: lib/phoenix_kit_billing/errors.ex:157
+#: lib/phoenix_kit_billing/errors.ex:165
 #, elixir-autogen, elixir-format
 msgid "This payment has already been refunded."
 msgstr "За цим платежем кошти вже повернуто."
 
-#: lib/phoenix_kit_billing/errors.ex:319
+#: lib/phoenix_kit_billing/errors.ex:327
 #, elixir-autogen, elixir-format
 msgid "This payment method cannot be used."
 msgstr "Цей спосіб оплати не можна використати."
 
-#: lib/phoenix_kit_billing/errors.ex:327
+#: lib/phoenix_kit_billing/errors.ex:335
 #, elixir-autogen, elixir-format
 msgid "This receipt cannot be sent in its current state."
 msgstr "Цю квитанцію не можна надіслати в поточному стані."
 
-#: lib/phoenix_kit_billing/errors.ex:278
+#: lib/phoenix_kit_billing/errors.ex:286
 #, elixir-autogen, elixir-format
 msgid "This record cannot be paid in its current state."
 msgstr "Цей запис не можна сплатити в поточному стані."
 
-#: lib/phoenix_kit_billing/errors.ex:279
+#: lib/phoenix_kit_billing/errors.ex:287
 #, elixir-autogen, elixir-format
 msgid "This record cannot be refunded."
 msgstr "За цим записом не можна повернути кошти."
 
-#: lib/phoenix_kit_billing/errors.ex:274
+#: lib/phoenix_kit_billing/errors.ex:282
 #, elixir-autogen, elixir-format
 msgid "This transaction is not a payment."
 msgstr "Ця транзакція не є платежем."
 
-#: lib/phoenix_kit_billing/errors.ex:275
+#: lib/phoenix_kit_billing/errors.ex:283
 #, elixir-autogen, elixir-format
 msgid "This transaction is not a refund."
 msgstr "Ця транзакція не є поверненням коштів."
 
-#: lib/phoenix_kit_billing/errors.ex:375
+#: lib/phoenix_kit_billing/errors.ex:423
 #, elixir-autogen, elixir-format
 msgid "Transaction not found."
 msgstr "Транзакцію не знайдено."
 
-#: lib/phoenix_kit_billing/errors.ex:457
+#: lib/phoenix_kit_billing/errors.ex:511
 #, elixir-autogen, elixir-format
 msgid "Unexpected error: %{reason}"
 msgstr "Непередбачена помилка: %{reason}"
@@ -5181,57 +5182,57 @@ msgstr "Історія ваших замовлень, рахунки та пла
 msgid "Your orders will appear here once you place one"
 msgstr "Ваші замовлення з'являться тут, коли ви оформите перше"
 
-#: lib/phoenix_kit_billing/errors.ex:245
+#: lib/phoenix_kit_billing/errors.ex:253
 #, elixir-autogen, elixir-format
 msgid "This invoice has payments on it. Refund them before voiding it."
 msgstr "За цим рахунком є платежі. Спочатку поверніть їх, а потім анулюйте рахунок."
 
-#: lib/phoenix_kit_billing/errors.ex:303
+#: lib/phoenix_kit_billing/errors.ex:311
 #, elixir-autogen
 msgid "The currency of this order was changed. Check the amounts and save again."
 msgstr "Валюту цього замовлення змінено. Перевірте суми та збережіть ще раз."
 
-#: lib/phoenix_kit_billing/errors.ex:292
+#: lib/phoenix_kit_billing/errors.ex:300
 #, elixir-autogen, elixir-format
 msgid "The total and currency of this order cannot change while it has an open invoice. Void the invoice or move it to the trash first."
 msgstr "Суму та валюту цього замовлення не можна змінити, поки в нього є відкритий рахунок. Спочатку анулюйте рахунок або перемістіть його в кошик."
 
-#: lib/phoenix_kit_billing/errors.ex:306
+#: lib/phoenix_kit_billing/errors.ex:314
 #, elixir-autogen, elixir-format
 msgid "Order not found."
 msgstr "Замовлення не знайдено."
 
-#: lib/phoenix_kit_billing/errors.ex:346
+#: lib/phoenix_kit_billing/errors.ex:394
 #, elixir-autogen, elixir-format
 msgid "Only an active or trialing subscription can be paused."
 msgstr "Призупинити можна лише активну або пробну підписку."
 
-#: lib/phoenix_kit_billing/errors.ex:355
+#: lib/phoenix_kit_billing/errors.ex:403
 #, elixir-autogen, elixir-format
 msgid "Only a paused subscription or a pending cancellation can be resumed."
 msgstr "Відновити можна лише призупинену підписку або підписку із запланованим скасуванням."
 
-#: lib/phoenix_kit_billing/errors.ex:350
+#: lib/phoenix_kit_billing/errors.ex:398
 #, elixir-autogen, elixir-format
 msgid "This subscription cannot be extended while it is past due or its current period is already billed. If the customer has paid another way, mark the invoice of the period as paid: the next period then starts by itself."
 msgstr "Підписку не можна продовжити, доки вона прострочена або на поточний період уже виставлено рахунок. Якщо клієнт заплатив іншим способом, позначте рахунок періоду оплаченим: наступний період почнеться сам."
 
-#: lib/phoenix_kit_billing/errors.ex:340
+#: lib/phoenix_kit_billing/errors.ex:388
 #, elixir-autogen, elixir-format
 msgid "The subscription has changed since the page was opened. Check it and try again."
 msgstr "Підписка змінилася після відкриття сторінки. Перевірте її та повторіть."
 
-#: lib/phoenix_kit_billing/errors.ex:256
+#: lib/phoenix_kit_billing/errors.ex:264
 #, elixir-autogen, elixir-format
 msgid "A payment for this order is already being started. Try again in a moment."
 msgstr "Оплату цього замовлення вже розпочато. Спробуйте ще раз трохи пізніше."
 
-#: lib/phoenix_kit_billing/errors.ex:206
+#: lib/phoenix_kit_billing/errors.ex:214
 #, elixir-autogen, elixir-format
 msgid "A payment cannot be started inside a database transaction."
 msgstr "Оплату не можна розпочати всередині транзакції бази даних."
 
-#: lib/phoenix_kit_billing/errors.ex:282
+#: lib/phoenix_kit_billing/errors.ex:290
 #, elixir-autogen, elixir-format
 msgid "There is nothing left to pay."
 msgstr "Більше нічого сплачувати."
@@ -5271,7 +5272,7 @@ msgstr "Перше списання відбудеться після закін
 msgid "The first period is charged when you create this subscription. If the card is declined, the subscription does not start."
 msgstr "Перший період списується під час створення цієї підписки. Якщо картку відхилено, підписка не почнеться."
 
-#: lib/phoenix_kit_billing/errors.ex:423
+#: lib/phoenix_kit_billing/errors.ex:471
 #, elixir-autogen, elixir-format
 msgid "The payment was taken but could not be recorded. Reconcile it by hand."
 msgstr "Платіж списано, але його не вдалося записати. Звірте його вручну."
@@ -5281,7 +5282,7 @@ msgstr "Платіж списано, але його не вдалося зап�
 msgid "This order has an open invoice. Mark that invoice as paid: it records the payment and settles the order."
 msgstr "У замовлення є відкритий рахунок. Позначте цей рахунок як оплачений: так платіж буде записано, а замовлення оплачено."
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:364
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:369
 #, elixir-autogen, elixir-format
 msgid "Creating..."
 msgstr "Створення..."
@@ -5291,7 +5292,7 @@ msgstr "Створення..."
 msgid "Failed to reinstate the order: %{reason}"
 msgstr "Не вдалося поновити замовлення: %{reason}"
 
-#: lib/phoenix_kit_billing/errors.ex:311
+#: lib/phoenix_kit_billing/errors.ex:319
 #, elixir-autogen, elixir-format
 msgid "Only a cancelled order can be reinstated."
 msgstr "Поновити можна лише скасоване замовлення."
@@ -5323,7 +5324,7 @@ msgstr "Замовлення повернеться до статусу, яки�
 msgid "Why is this order being reinstated?"
 msgstr "Чому замовлення поновлюється?"
 
-#: lib/phoenix_kit_billing/errors.ex:177
+#: lib/phoenix_kit_billing/errors.ex:185
 #, elixir-autogen, elixir-format
 msgid "A new checkout was opened for this invoice meanwhile. Try again."
 msgstr "Тим часом для цього рахунку відкрито нову оплату. Спробуйте ще раз."
@@ -5333,7 +5334,7 @@ msgstr "Тим часом для цього рахунку відкрито но
 msgid "Amount due"
 msgstr "До сплати"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:743
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:833
 #, elixir-autogen, elixir-format
 msgid "Anyone with this link can view and pay the invoice. Send it only to the payer."
 msgstr "Будь-хто з цим посиланням може переглянути й сплатити рахунок. Надсилайте його лише платнику."
@@ -5343,7 +5344,7 @@ msgstr "Будь-хто з цим посиланням може переглян
 msgid "Due date:"
 msgstr "Термін оплати:"
 
-#: lib/phoenix_kit_billing/errors.ex:268
+#: lib/phoenix_kit_billing/errors.ex:276
 #, elixir-autogen, elixir-format
 msgid "Nothing on this invoice was paid through a payment provider."
 msgstr "За цим рахунком нічого не сплачено через платіжного провайдера."
@@ -5353,22 +5354,22 @@ msgstr "За цим рахунком нічого не сплачено чере
 msgid "Online payment is not available. Please use the payment details on the invoice."
 msgstr "Онлайн-оплата недоступна. Скористайтеся платіжними реквізитами з рахунку."
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:259
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:293
 #, elixir-autogen, elixir-format
 msgid "Only part of the refund was made: %{reason}"
 msgstr "Повернення виконано лише частково: %{reason}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:735
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:825
 #, elixir-autogen, elixir-format
 msgid "Payment link"
 msgstr "Посилання на оплату"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:282
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:324
 #, elixir-autogen, elixir-format
 msgid "Refund failed: %{reason}"
 msgstr "Повернення не виконано: %{reason}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:247
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:270
 #, elixir-autogen, elixir-format
 msgid "Refund made at %{provider} and recorded"
 msgstr "Повернення виконано в %{provider} і записано"
@@ -5378,42 +5379,42 @@ msgstr "Повернення виконано в %{provider} і записано
 msgid "Thank you! Your payment is being confirmed; this page updates when it is."
 msgstr "Дякуємо! Ваш платіж підтверджується; сторінка оновиться, щойно це станеться."
 
-#: lib/phoenix_kit_billing/errors.ex:195
+#: lib/phoenix_kit_billing/errors.ex:203
 #, elixir-autogen, elixir-format
 msgid "The amount exceeds what the provider payments can give back."
 msgstr "Сума перевищує те, що можна повернути за платежами через провайдера."
 
-#: lib/phoenix_kit_billing/errors.ex:172
+#: lib/phoenix_kit_billing/errors.ex:180
 #, elixir-autogen, elixir-format
 msgid "The customer has already paid through the open checkout; the payment is on its way."
 msgstr "Клієнт уже сплатив через відкриту форму оплати; платіж у дорозі."
 
-#: lib/phoenix_kit_billing/errors.ex:209
+#: lib/phoenix_kit_billing/errors.ex:217
 #, elixir-autogen, elixir-format
 msgid "The email address is invalid."
 msgstr "Неправильна адреса електронної пошти."
 
-#: lib/phoenix_kit_billing/errors.ex:433
+#: lib/phoenix_kit_billing/errors.ex:487
 #, elixir-autogen, elixir-format
 msgid "The open checkout could not be closed at the payment provider, so the invoice was not voided."
 msgstr "Не вдалося закрити відкриту форму оплати в платіжного провайдера, тому рахунок не анульовано."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1093
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1187
 #, elixir-autogen, elixir-format
 msgid "The refund is made at %{provider} and returns the money to the customer (up to %{amount})."
 msgstr "Повернення виконується в %{provider}, гроші повертаються клієнту (до %{amount})."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1136
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1230
 #, elixir-autogen, elixir-format
 msgid "The refund is only recorded here: return the money yourself."
 msgstr "Повернення тут лише записується: поверніть гроші самостійно."
 
-#: lib/phoenix_kit_billing/errors.ex:439
+#: lib/phoenix_kit_billing/errors.ex:493
 #, elixir-autogen, elixir-format
 msgid "The refund was made at the provider but could not be recorded. Reconcile it by hand."
 msgstr "Повернення виконано в провайдера, але не записано. Звірте його вручну."
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:269
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:303
 #, elixir-autogen, elixir-format
 msgid "The refund was made at the provider but could not be recorded; the provider's webhook will record it."
 msgstr "Повернення виконано в провайдера, але не записано; його запише сповіщення провайдера."
@@ -5434,7 +5435,7 @@ msgstr "Цей рахунок анульовано, і його не можна 
 msgid "This link is invalid or has expired."
 msgstr "Це посилання недійсне або застаріле."
 
-#: lib/phoenix_kit_billing/errors.ex:401
+#: lib/phoenix_kit_billing/errors.ex:449
 #: lib/phoenix_kit_billing/web/guest_invoice.ex:114
 #, elixir-autogen, elixir-format
 msgid "The payment could not be started. Please try again later."
@@ -5445,73 +5446,73 @@ msgstr "Не вдалося розпочати оплату. Будь ласка
 msgid "This payment method is not available."
 msgstr "Цей спосіб оплати недоступний."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:752
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:842
 #, elixir-autogen, elixir-format
 msgid "The link sent so far will stop working. Make a new one?"
 msgstr "Надіслане раніше посилання перестане працювати. Створити нове?"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:755
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:845
 #, elixir-autogen, elixir-format
 msgid "New link"
 msgstr "Нове посилання"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:592
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:679
 #, elixir-autogen, elixir-format
 msgid "The old payment link no longer works. Send the new one."
 msgstr "Старе посилання на оплату більше не працює. Надішліть нове."
 
-#: lib/phoenix_kit_billing/errors.ex:186
+#: lib/phoenix_kit_billing/errors.ex:194
 #, elixir-autogen, elixir-format
 msgid "This currency has more than two decimal places, which billing's amounts cannot hold."
 msgstr "Ця валюта має більше двох знаків після коми, а суми в білінгу зберігають лише два."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:208
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:283
 #, elixir-autogen, elixir-format
 msgid "A refund failed at the payment provider — the customer did not get the money back"
 msgstr "Повернення не пройшло в платіжного провайдера — клієнт не отримав гроші"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:213
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:288
 #, elixir-autogen, elixir-format
 msgid "%{amount} %{currency} through %{provider} was put back on this invoice. Refund it again or settle it by hand."
 msgstr "%{amount} %{currency} (%{provider}) повернуто на цей рахунок. Зробіть повернення ще раз або врегулюйте вручну."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:222
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:297
 #, elixir-autogen, elixir-format
 msgid "The order is still marked refunded."
 msgstr "Замовлення досі позначене як повернене."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1194
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1314
 #, elixir-autogen, elixir-format
 msgid "The payment provider could not be reached to close the customer's open checkout. If you void anyway, the customer may still be able to pay through it; such a payment is kept on the void invoice for a refund."
 msgstr "Не вдалося зв'язатися з платіжним провайдером, щоб закрити відкриту оплату клієнта. Якщо анулювати все одно, клієнт ще зможе сплатити через неї; такий платіж зберігається на анульованому рахунку для повернення."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1245
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1365
 #, elixir-autogen, elixir-format
 msgid "The customer's checkout may still be payable. Void the invoice anyway?"
 msgstr "Оплата клієнта може бути ще доступна. Все одно анулювати рахунок?"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1248
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1368
 #, elixir-autogen, elixir-format
 msgid "Void anyway"
 msgstr "Все одно анулювати"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1108
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1202
 #, elixir-autogen, elixir-format
 msgid "Already refunded at the provider — only record it"
 msgstr "Вже повернуто в провайдера — лише записати"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1113
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1207
 #, elixir-autogen, elixir-format
 msgid "Refund id at the provider (optional)"
 msgstr "ID повернення в провайдера (необов'язково)"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1131
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1225
 #, elixir-autogen, elixir-format
 msgid "Without the provider's refund id, a later refund of this payment made at the provider may not be booked."
 msgstr "Без ID повернення в провайдера пізніше повернення за цим платежем у провайдера може не потрапити в облік."
 
-#: lib/phoenix_kit_billing/errors.ex:160
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:311
+#: lib/phoenix_kit_billing/errors.ex:168
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:400
 #, elixir-autogen, elixir-format
 msgid "This refund id is already recorded on this invoice."
 msgstr "Цей ID повернення вже записано за цим рахунком."
@@ -5531,183 +5532,183 @@ msgstr "У замовленні є податок, але немає прида�
 msgid "Enter a positive whole quantity and a non-negative unit price."
 msgstr "Введіть цілу додатну кількість і невід’ємну ціну за одиницю."
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:72
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:74
 #, elixir-autogen
 msgid "Invoice cannot receive payments in current status"
 msgstr "Рахунок не може приймати платежі в поточному статусі"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:75
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:77
 #, elixir-autogen
 msgid "Payment amount exceeds remaining balance"
 msgstr "Сума платежу перевищує залишок до сплати"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:78
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:80
 #, elixir-autogen
 msgid "Invalid payment amount"
 msgstr "Неправильна сума платежу"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:81
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:83
 #, elixir-autogen
 msgid "Failed to record payment"
 msgstr "Не вдалося записати платіж"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:88
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:90
 #, elixir-autogen
 msgid "Failed to record payment: %{reason}"
 msgstr "Не вдалося записати платіж: %{reason}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:147
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:160
 #, elixir-autogen
 msgid "Refund reason is required"
 msgstr "Вкажіть причину повернення"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:314
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:403
 #, elixir-autogen
 msgid "Invoice has no payments to refund"
 msgstr "За рахунком немає платежів для повернення"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:317
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:406
 #, elixir-autogen
 msgid "Refund amount exceeds paid amount"
 msgstr "Сума повернення перевищує сплачену суму"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:320
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:409
 #, elixir-autogen
 msgid "Invalid refund amount"
 msgstr "Неправильна сума повернення"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:326
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:415
 #, elixir-autogen
 msgid "Failed to record refund"
 msgstr "Не вдалося записати повернення"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:376
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:465
 #, elixir-autogen
 msgid "Failed to send invoice: %{reason}"
 msgstr "Не вдалося надіслати рахунок: %{reason}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:408
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:497
 #, elixir-autogen
 msgid "Invoice must be paid before sending receipt"
 msgstr "Перед надсиланням квитанції рахунок має бути сплачено"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:411
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:500
 #, elixir-autogen
 msgid "Receipt has not been generated yet"
 msgstr "Квитанцію ще не створено"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:418
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:507
 #, elixir-autogen
 msgid "Failed to send receipt: %{reason}"
 msgstr "Не вдалося надіслати квитанцію: %{reason}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:459
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:507
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:548
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:596
 #, elixir-autogen
 msgid "No recipient email address"
 msgstr "Немає електронної адреси отримувача"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:466
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:555
 #, elixir-autogen
 msgid "Failed to send credit note: %{reason}"
 msgstr "Не вдалося надіслати кредит-ноту: %{reason}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:514
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:603
 #, elixir-autogen
 msgid "Failed to send payment confirmation: %{reason}"
 msgstr "Не вдалося надіслати підтвердження платежу: %{reason}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:675
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:816
 #, elixir-autogen
 msgid "Failed to generate receipt: %{reason}"
 msgstr "Не вдалося створити квитанцію: %{reason}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:794
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:956
 #, elixir-autogen
 msgid "Invoice saved, but no email was sent — the emails module isn't installed"
 msgstr "Рахунок збережено, але листа не надіслано — модуль листів не встановлено"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:797
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:959
 #, elixir-autogen
 msgid "Receipt saved, but no email was sent — the emails module isn't installed"
 msgstr "Квитанцію збережено, але листа не надіслано — модуль листів не встановлено"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:800
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:962
 #, elixir-autogen
 msgid "Credit note saved, but no email was sent — the emails module isn't installed"
 msgstr "Кредит-ноту збережено, але листа не надіслано — модуль листів не встановлено"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:804
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:966
 #, elixir-autogen
 msgid "Payment confirmation saved, but no email was sent — the emails module isn't installed"
 msgstr "Підтвердження платежу збережено, але листа не надіслано — модуль листів не встановлено"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:809
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:971
 #, elixir-autogen
 msgid "Invoice saved, but the email failed: %{reason}"
 msgstr "Рахунок збережено, але лист не надіслався: %{reason}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:812
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:974
 #, elixir-autogen
 msgid "Receipt saved, but the email failed: %{reason}"
 msgstr "Квитанцію збережено, але лист не надіслався: %{reason}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:815
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:977
 #, elixir-autogen
 msgid "Credit note saved, but the email failed: %{reason}"
 msgstr "Кредит-ноту збережено, але лист не надіслався: %{reason}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:818
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:980
 #, elixir-autogen
 msgid "Payment confirmation saved, but the email failed: %{reason}"
 msgstr "Підтвердження платежу збережено, але лист не надіслався: %{reason}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:820
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:982
 #, elixir-autogen
 msgid "Invoice saved (no email requested)"
 msgstr "Рахунок збережено (лист не запитано)"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:821
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:983
 #, elixir-autogen
 msgid "Receipt saved (no email requested)"
 msgstr "Квитанцію збережено (лист не запитано)"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:822
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:984
 #, elixir-autogen
 msgid "Credit note saved (no email requested)"
 msgstr "Кредит-ноту збережено (лист не запитано)"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:825
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:987
 #, elixir-autogen
 msgid "Payment confirmation saved (no email requested)"
 msgstr "Підтвердження платежу збережено (лист не запитано)"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:827
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:989
 #, elixir-autogen
 msgid "Invoice sent to %{email}"
 msgstr "Рахунок надіслано на %{email}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:828
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:990
 #, elixir-autogen
 msgid "Receipt sent to %{email}"
 msgstr "Квитанцію надіслано на %{email}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:829
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:991
 #, elixir-autogen
 msgid "Credit note sent to %{email}"
 msgstr "Кредит-ноту надіслано на %{email}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:832
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:994
 #, elixir-autogen
 msgid "Payment confirmation sent to %{email}"
 msgstr "Підтвердження платежу надіслано на %{email}"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1161
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1281
 #, elixir-autogen
 msgid "The customer's open checkout at %{provider} is closed too, so it can no longer be paid."
 msgstr "Відкриту сторінку оплати клієнта в %{provider} теж буде закрито, тож сплатити через неї більше не можна."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1167
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1287
 #, elixir-autogen
 msgid "The customer's open checkout at %{provider} cannot be closed from here. A payment made through it is kept on the void invoice for a refund."
 msgstr "Відкриту сторінку оплати клієнта в %{provider} звідси закрити не можна. Платіж через неї залишиться на анульованому рахунку для повернення."
@@ -5744,106 +5745,120 @@ msgstr "Пошук…"
 msgid "No matches"
 msgstr "Збігів немає"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:302
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:377
 #, elixir-autogen, elixir-format
 msgid "The customer's open checkout at %{provider} could not be closed: it may still take money for this invoice."
 msgstr "Відкриту сторінку оплати клієнта в %{provider} закрити не вдалося: за цим рахунком з неї все ще можуть надійти гроші."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1214
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1334
 #, elixir-autogen, elixir-format
 msgid "The last charge for this invoice may have gone through at the payment provider."
 msgstr "Останнє списання за цим рахунком могло пройти в платіжного провайдера."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1217
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1337
 #, elixir-autogen, elixir-format
 msgid "A payment is held on this invoice and has not been dealt with."
 msgstr "За цим рахунком є утриманий платіж, його ще не розібрано."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1220
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1340
 #, elixir-autogen, elixir-format
 msgid "Voided, it is out of the way of a new invoice, and the same money may be taken again."
 msgstr "Після анулювання він не завадить новому рахунку, і ті самі гроші можуть списати ще раз."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1231
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1351
 #, elixir-autogen, elixir-format
 msgid "I checked the payment at the provider: void the invoice anyway"
 msgstr "Я перевірив платіж у провайдера: все одно анулювати рахунок"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:324
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:90
+#: lib/phoenix_kit_billing/errors.ex:373
 #, elixir-autogen, elixir-format
 msgid "The payment provider did not say whether the refund was made. Check there before refunding again."
 msgstr "Платіжний провайдер не повідомив, чи зроблено повернення. Перевірте у провайдера, перш ніж повертати знову."
 
+#: lib/phoenix_kit_billing/errors.ex:367
 #, elixir-autogen, elixir-format
 msgid "An earlier refund on this invoice has no clear outcome yet. Settle it first: it is shown on the invoice page."
 msgstr "Попереднє повернення за цим рахунком ще без визначеного результату. Спершу з'ясуйте його: воно показане на сторінці рахунку."
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:208
 #, elixir-autogen, elixir-format
 msgid "A refund of %{amount} %{currency} through %{provider} has no confirmed outcome"
 msgstr "Повернення %{amount} %{currency} через %{provider}: результат не підтверджено"
 
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex:356
 #, elixir-autogen, elixir-format
 msgid "The provider made it, but it could not be recorded on the invoice."
 msgstr "Провайдер його виконав, але записати на рахунок не вдалося."
 
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex:365
 #, elixir-autogen, elixir-format
 msgid "The provider did not say whether the refund was made."
 msgstr "Провайдер не повідомив, чи зроблено повернення."
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:216
 #, elixir-autogen, elixir-format
 msgid "No other refund is sent for this invoice until this one is settled. If the money was returned, record the refund instead, with the provider chosen."
 msgstr "Доки його не з'ясовано, інші повернення за рахунком не надсилаються. Якщо гроші повернулися, запишіть повернення вручну, обравши цього провайдера."
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:222
 #, elixir-autogen, elixir-format
 msgid "Refunding the same amount again repeats this request without paying twice."
 msgstr "Повторне повернення тієї самої суми повторює цей запит і не сплачує двічі."
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:248
 #, elixir-autogen, elixir-format
 msgid "I checked at the provider: the refund did not go through"
 msgstr "Я перевірив у провайдера: повернення не пройшло"
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:251
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:270
 #, elixir-autogen, elixir-format
 msgid "Clear and allow refunding again"
 msgstr "Зняти й дозволити повернення знову"
 
+#: lib/phoenix_kit_billing/web/invoice_detail.ex:545
 #, elixir-autogen, elixir-format
 msgid "Tick the box once you have checked the provider: the refund did not go through."
 msgstr "Позначте, коли перевірите у провайдера: повернення не пройшло."
 
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:737
 #, elixir-autogen, elixir-format
 msgid "Cleared: the invoice can be refunded again."
 msgstr "Знято: за рахунком знову можна зробити повернення."
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:267
 #, elixir-autogen, elixir-format
 msgid "The refund was made: I recorded it by hand, or it needs no record here"
 msgstr "Повернення зроблено: я записав його вручну, або запис тут не потрібен"
 
+#: lib/phoenix_kit_billing/web/invoice_detail.ex:538
 #, elixir-autogen, elixir-format
 msgid "Tick the box once you have dealt with it."
 msgstr "Позначте, коли з ним розберетеся."
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:407
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:103
 #, elixir-autogen, elixir-format
 msgid "The checkout of this invoice may have been paid: %{provider} could not be asked in time. Check the provider before charging again."
 msgstr "Цей рахунок, можливо, уже оплачено на сторінці оплати: %{provider} не вдалося запитати вчасно. Перевірте у провайдера перед повторним списанням."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:328
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:98
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:411
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:111
 #, elixir-autogen, elixir-format
 msgid "The customer paid through the payment page of %{provider}, and the payment has not arrived yet: look up checkout session %{session} there. It is not a card charge."
 msgstr "Клієнт оплатив через сторінку оплати %{provider}, а платіж ще не надійшов: знайдіть там сесію оплати %{session}. Це не списання з картки."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1206
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1326
 #, elixir-autogen, elixir-format
 msgid "The customer paid through the payment page, and the payment has not arrived yet: checkout session %{session}."
 msgstr "Клієнт оплатив через сторінку оплати, а платіж ще не надійшов: сесія оплати %{session}."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1211
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1331
 #, elixir-autogen, elixir-format
 msgid "The checkout of this invoice may have been paid, and the payment provider could not be asked."
 msgstr "Цей рахунок, можливо, уже оплачено на сторінці оплати, а платіжного провайдера не вдалося запитати."
 
-#: lib/phoenix_kit_billing/errors.ex:405
+#: lib/phoenix_kit_billing/errors.ex:453
 #, elixir-autogen, elixir-format
 msgid "The payment page is still open until %{time}, and the payment provider did not answer: try again later."
 msgstr "Сторінка оплати ще діє до %{time}, а платіжний провайдер не відповів: повторіть пізніше."
@@ -5863,32 +5878,32 @@ msgstr "Замовлення призначено користувачеві"
 msgid "Failed to assign the order: %{reason}"
 msgstr "Не вдалося призначити замовлення: %{reason}"
 
-#: lib/phoenix_kit_billing/errors.ex:155
+#: lib/phoenix_kit_billing/errors.ex:163
 #, elixir-autogen, elixir-format
 msgid "This order already belongs to another user."
 msgstr "Це замовлення вже належить іншому користувачеві."
 
-#: lib/phoenix_kit_billing/errors.ex:221
+#: lib/phoenix_kit_billing/errors.ex:229
 #, elixir-autogen, elixir-format
 msgid "An invoice of this order is being changed. Try again."
 msgstr "Рахунок цього замовлення зараз змінюється. Спробуйте ще раз."
 
-#: lib/phoenix_kit_billing/errors.ex:382
+#: lib/phoenix_kit_billing/errors.ex:430
 #, elixir-autogen, elixir-format
 msgid "User not found."
 msgstr "Користувача не знайдено."
 
-#: lib/phoenix_kit_billing/errors.ex:380
+#: lib/phoenix_kit_billing/errors.ex:428
 #, elixir-autogen, elixir-format
 msgid "This user cannot be given an order: the account is inactive or a service account."
 msgstr "Цьому користувачеві не можна призначити замовлення: обліковий запис неактивний або є службовим."
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:242
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:247
 #, elixir-autogen, elixir-format
 msgid "Cancel this subscription? It will end when the trial ends."
 msgstr "Скасувати цю підписку? Вона завершиться після закінчення пробного періоду."
 
-#: lib/phoenix_kit_billing/web/subscription_form.html.heex:293
+#: lib/phoenix_kit_billing/web/subscription_form.html.heex:298
 #, elixir-autogen, elixir-format
 msgid "Extend by %{days} days"
 msgstr "Продовжити на %{days} дн."
@@ -5928,7 +5943,7 @@ msgstr "Створіть вебхук із подіями: checkout.session.*, p
 msgid "A field left blank keeps the value already stored."
 msgstr "Порожнє поле залишає вже збережене значення."
 
-#: lib/phoenix_kit_billing/errors.ex:427
+#: lib/phoenix_kit_billing/errors.ex:481
 #, elixir-autogen, elixir-format
 msgid "The first payment did not go through (a provider or connection problem, not a refusal). The subscription is past due and the payment will be retried."
 msgstr "Перший платіж не пройшов (проблема в платіжного провайдера або зі зв'язком, а не відмова). Підписка прострочена, платіж буде повторено."
@@ -5971,12 +5986,12 @@ msgstr "Ключі видалено, провайдера вимкнено"
 msgid "Account currency"
 msgstr "Валюта рахунку"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:258
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:333
 #, elixir-autogen, elixir-format
 msgid "amount not reported by the provider — check the charge"
 msgstr "провайдер не повідомив суму — перевірте платіж"
 
-#: lib/phoenix_kit_billing/errors.ex:411
+#: lib/phoenix_kit_billing/errors.ex:459
 #, elixir-autogen, elixir-format
 msgid "A payment for this invoice is being reviewed."
 msgstr "Платіж за цим рахунком перевіряється."
@@ -5986,79 +6001,79 @@ msgstr "Платіж за цим рахунком перевіряється."
 msgid "A payment for this invoice is being reviewed. We will contact you; please do not pay it again."
 msgstr "Платіж за цим рахунком перевіряється. Ми зв’яжемося з вами; будь ласка, не сплачуйте його повторно."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:347
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:436
 #, elixir-autogen, elixir-format
 msgid "Clear and allow charging again"
 msgstr "Зняти позначку й дозволити списання знову"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:399
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:433
 #, elixir-autogen, elixir-format
 msgid "Cleared: the charge is retried now, under the usual dunning rules."
 msgstr "Позначку знято: списання повторюється зараз, за звичайними правилами повторних спроб."
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:640
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:402
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:780
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:436
 #, elixir-autogen, elixir-format
 msgid "Cleared: the invoice can be paid or charged again."
 msgstr "Позначку знято: рахунок знову можна сплатити або списати за ним."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:263
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:338
 #, elixir-autogen, elixir-format
 msgid "Dealt with"
 msgstr "Опрацьовано"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:344
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:122
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:427
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:141
 #, elixir-autogen, elixir-format
 msgid "I checked: no payment was taken"
 msgstr "Я перевірив: платіж не списано"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:112
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:125
 #, elixir-autogen, elixir-format
 msgid "Invoice %{number} is not charged again, and dunning is stopped, until this is cleared. If the money was taken, record the payment on the invoice instead."
 msgstr "За рахунком %{number} не буде повторного списання, і повторні спроби зупинено, доки позначку не знято. Якщо гроші було списано, натомість внесіть платіж у рахунок."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:287
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:362
 #, elixir-autogen, elixir-format
 msgid "Mark as dealt with"
 msgstr "Позначити як опрацьоване"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:617
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:704
 #, elixir-autogen, elixir-format
 msgid "Marked as dealt with."
 msgstr "Позначено як опрацьоване."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:339
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:422
 #, elixir-autogen, elixir-format
 msgid "Nothing charges this invoice, and its payment page takes no payment, until this is cleared. If the money was taken, record the payment instead."
 msgstr "За цим рахунком нічого не списується, і його сторінка оплати не приймає платежів, доки позначку не знято. Якщо гроші було списано, натомість внесіть платіж."
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:116
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:129
 #, elixir-autogen, elixir-format
 msgid "Open the invoice"
 msgstr "Відкрити рахунок"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:240
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:315
 #, elixir-autogen, elixir-format
 msgid "Payment in %{currency} held for review: refund it at the provider or record it by hand."
 msgstr "Платіж у %{currency} затримано для перевірки: поверніть його у провайдера або внесіть вручну."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:246
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:321
 #, elixir-autogen, elixir-format
 msgid "Payment of more than was left to pay held for review: refund it at the provider or record it by hand."
 msgstr "Платіж, більший за залишок, затримано для перевірки: поверніть його у провайдера або внесіть вручну."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:233
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:308
 #, elixir-autogen, elixir-format
 msgid "Payments not booked on this invoice"
 msgstr "Платежі, не проведені за цим рахунком"
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:124
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:143
 #, elixir-autogen, elixir-format
 msgid "Retry the charge"
 msgstr "Повторити списання"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:244
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:319
 #, elixir-autogen, elixir-format
 msgid "Second payment received on a paid invoice: refund it at the provider."
 msgstr "За сплаченим рахунком отримано другий платіж: поверніть його у провайдера."
@@ -6068,59 +6083,59 @@ msgstr "За сплаченим рахунком отримано другий �
 msgid "The account currency is a three-letter code (EUR), or blank when unknown."
 msgstr "Валюта рахунку — трилітерний код (EUR) або порожньо, якщо невідома."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:333
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:107
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:416
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:120
 #, elixir-autogen, elixir-format
 msgid "The last charge attempt may have gone through at %{provider}. Check the provider before charging again."
 msgstr "Остання спроба списання могла пройти в %{provider}. Перевірте у провайдера, перш ніж списувати знову."
 
-#: lib/phoenix_kit_billing/errors.ex:414
+#: lib/phoenix_kit_billing/errors.ex:462
 #, elixir-autogen, elixir-format
 msgid "This payment method does not take payments in this invoice's currency."
 msgstr "Цей спосіб оплати не приймає платежі у валюті цього рахунку."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.ex:493
-#: lib/phoenix_kit_billing/web/subscription_detail.ex:311
+#: lib/phoenix_kit_billing/web/invoice_detail.ex:566
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:345
 #, elixir-autogen, elixir-format
 msgid "Tick the box once you have checked the provider: no payment was taken."
 msgstr "Поставте позначку, коли перевірите у провайдера, що платіж не списано."
 
-#: lib/phoenix_kit_billing/errors.ex:385
+#: lib/phoenix_kit_billing/errors.ex:433
 #, elixir-autogen, elixir-format
 msgid "The payment was taken in another currency than the invoice's and was not recorded. It is held on the invoice: refund it at the provider or record it by hand."
 msgstr "Платіж списано у валюті, відмінній від валюти рахунку, і не проведено. Його затримано на рахунку: поверніть його у провайдера або внесіть вручну."
 
-#: lib/phoenix_kit_billing/errors.ex:395
+#: lib/phoenix_kit_billing/errors.ex:443
 #, elixir-autogen, elixir-format
 msgid "The charge may have gone through at the payment provider. Check the provider before charging again."
 msgstr "Списання могло пройти у платіжного провайдера. Перевірте у провайдера, перш ніж списувати знову."
 
-#: lib/phoenix_kit_billing/errors.ex:417
+#: lib/phoenix_kit_billing/errors.ex:465
 #, elixir-autogen, elixir-format
 msgid "The invoice of the period that ended while the subscription was paused is still open. Void it, or record its payment, before resuming."
 msgstr "Рахунок за період, що закінчився під час паузи підписки, ще відкритий. Анулюйте його або внесіть платіж за ним, перш ніж поновлювати."
 
-#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:102
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:114
 #, elixir-autogen, elixir-format
 msgid "Its period ended on %{ended} while it was paused. Resuming starts a new period today: the customer is charged %{amount} %{currency} (one full period) at the next daily run, and is next billed on %{next}. The unused days before the pause are not credited."
 msgstr "Його період закінчився %{ended}, поки підписка була на паузі. Поновлення починає новий період сьогодні: з клієнта буде списано %{amount} %{currency} (один повний період) під час наступного щоденного запуску, а наступне списання — %{next}. Невикористані до паузи дні не компенсуються."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:281
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:356
 #, elixir-autogen, elixir-format
 msgid "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here."
 msgstr "Позначити цей платіж як опрацьований (повернуто у провайдера або внесено вручну)? Тут нічого не повертається й не проводиться."
 
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:437
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:463
 #, elixir-autogen
 msgid "The new plan takes effect immediately and its price is charged from the next period. The end of the current period does not change."
 msgstr "Новий тариф діє одразу, а його ціна списується з наступного періоду. Кінець поточного періоду не змінюється."
 
-#: lib/phoenix_kit_billing/errors.ex:343
+#: lib/phoenix_kit_billing/errors.ex:391
 #, elixir-autogen
 msgid "This subscription's plan cannot be changed in its current state."
 msgstr "У поточному стані підписки змінити тариф не можна."
 
-#: lib/phoenix_kit_billing/errors.ex:358
+#: lib/phoenix_kit_billing/errors.ex:406
 #, elixir-autogen
 msgid "This subscription type is no longer offered."
 msgstr "Цей тип підписки більше не пропонується."
@@ -6130,12 +6145,12 @@ msgstr "Цей тип підписки більше не пропонуєтьс�
 msgid "The invoice of the current period does not record its billing length, so only a type with the same billing interval can be chosen. To choose another, void that invoice, or record its payment and wait for the next period to start."
 msgstr "У рахунку поточного періоду не записано тривалість розрахункового періоду, тому вибрати можна лише тип із тим самим інтервалом. Щоб вибрати інший, анулюйте цей рахунок або внесіть його оплату й дочекайтеся початку наступного періоду."
 
-#: lib/phoenix_kit_billing/errors.ex:361
+#: lib/phoenix_kit_billing/errors.ex:409
 #, elixir-autogen
 msgid "The billing interval cannot change while subscriptions use this type. Create a new subscription type for another interval."
 msgstr "Розрахунковий інтервал не можна змінити, доки підписки використовують цей тип. Для іншого інтервалу створіть новий тип підписки."
 
-#: lib/phoenix_kit_billing/errors.ex:369
+#: lib/phoenix_kit_billing/errors.ex:417
 #, elixir-autogen
 msgid "The terms of this subscription type have changed since the page was opened. Check the price and the billing interval, then confirm again."
 msgstr "Умови цього типу підписки змінилися після відкриття сторінки. Перевірте ціну та розрахунковий інтервал і підтвердьте ще раз."
@@ -6175,38 +6190,38 @@ msgstr "Введіть цілу кількість днів від 1 до %{max}
 msgid "Tax rate takes at most two decimal places"
 msgstr "У податковій ставці не більше двох знаків після коми"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:248
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:323
 #, elixir-autogen, elixir-format
 msgid "The payment was taken but could not be recorded: record it by hand or refund it at the provider."
 msgstr "Платіж отримано, але його не вдалося врахувати: запишіть його вручну або поверніть у провайдера."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:250
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:325
 #, elixir-autogen, elixir-format
 msgid "Payment held for review: refund it at the provider or record it by hand."
 msgstr "Платіж відкладено на перевірку: поверніть його у провайдера або запишіть вручну."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:267
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:342
 #, elixir-autogen, elixir-format
 msgid "Closed: the payment is recorded on the invoice."
 msgstr "Закрито: платіж враховано в рахунку."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:277
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:352
 #, elixir-autogen, elixir-format
 msgid "Mark this payment as dealt with (refunded at the provider, or recorded by hand)? Nothing is refunded or booked here. An unpaid subscription invoice is then charged again: if that is not wanted, cancel the subscription first. Past the grace period, the retry cancels it."
 msgstr "Позначити цей платіж розібраним (повернений у провайдера або записаний вручну)? Тут нічого не повертається і не враховується. За неоплаченим рахунком підписки після цього знову спишуть кошти: якщо це не потрібно, спершу скасуйте підписку. Після пільгового строку повторна спроба скасує її."
 
-#: lib/phoenix_kit_billing/errors.ex:337
+#: lib/phoenix_kit_billing/errors.ex:385
 #, elixir-autogen, elixir-format
 msgid "A charge is in progress: try again in a minute."
 msgstr "Зараз триває списання, спробуйте за хвилину."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:313
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:81
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:395
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:93
 #, elixir-autogen, elixir-format
 msgid "A charge is in progress at the provider. Reload the page in a minute."
 msgstr "У провайдера зараз триває списання. Оновіть сторінку за хвилину."
 
-#: lib/phoenix_kit_billing/errors.ex:182
+#: lib/phoenix_kit_billing/errors.ex:190
 #, elixir-autogen, elixir-format
 msgid "The exchange rate of this currency is missing or zero."
 msgstr "Курс цієї валюти не задано або він дорівнює нулю."
@@ -6236,104 +6251,148 @@ msgstr "Валюта процесингового рахунку EveryPay, як 
 msgid "Unknown"
 msgstr "Невідома"
 
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:333
 #, elixir-autogen, elixir-format
 msgid "%{done} of %{requested} %{currency} refunded, %{left} remain."
 msgstr "Повернено %{done} із %{requested} %{currency}, залишилося %{left}."
 
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex:360
 #, elixir-autogen, elixir-format
 msgid "The request was sent at %{time} and no answer has been noted."
 msgstr "Запит надіслано %{time}, відповідь не отримано."
 
+#: lib/phoenix_kit_billing/web/invoice_detail.ex:163
 #, elixir-autogen, elixir-format
 msgid "The refund of %{amount} %{currency} is recorded."
 msgstr "Повернення %{amount} %{currency} записано."
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1239
 #, elixir-autogen, elixir-format
 msgid "A refund of %{amount} %{currency} was recorded at %{time}."
 msgstr "Повернення %{amount} %{currency} записано %{time}."
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1245
 #, elixir-autogen, elixir-format
 msgid "Another refund was recorded on this invoice after the request was sent."
 msgstr "Після надсилання запиту на рахунку записано інше повернення."
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1255
 #, elixir-autogen, elixir-format
 msgid "This is one more refund"
 msgstr "Це ще одне повернення"
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:1256
 #, elixir-autogen, elixir-format
 msgid "Send it again anyway"
 msgstr "Все одно повторити"
 
+#: lib/phoenix_kit_billing/errors.ex:339
 #, elixir-autogen, elixir-format
 msgid "A refund of %{amount} is already recorded on this invoice. Nothing was sent: confirm that this is one more refund."
 msgstr "Повернення %{amount} на цьому рахунку вже записано. Нічого не надіслано: підтвердьте, що це ще одне повернення."
 
+#: lib/phoenix_kit_billing/errors.ex:346
 #, elixir-autogen, elixir-format
 msgid "Another refund was recorded after this request was sent. Nothing was sent: confirm before sending it again."
 msgstr "Після надсилання цього запиту записано інше повернення. Нічого не надіслано: підтвердьте перед повторним надсиланням."
 
+#: lib/phoenix_kit_billing/errors.ex:351
 #, elixir-autogen, elixir-format
 msgid "This idempotency key belongs to a refund of another amount."
 msgstr "Цей ключ ідемпотентності належить поверненню на іншу суму."
 
+#: lib/phoenix_kit_billing/errors.ex:354
 #, elixir-autogen, elixir-format
 msgid "The refund under this key failed at the payment provider: use a new key."
 msgstr "Повернення з цим ключем не пройшло у платіжного провайдера: потрібен новий ключ."
 
+#: lib/phoenix_kit_billing/errors.ex:358
 #, elixir-autogen, elixir-format
 msgid "The payment provider shows a refund that is not recorded here: record it on the invoice."
 msgstr "У платіжного провайдера є повернення, не записане тут: запишіть його на рахунку."
 
+#: lib/phoenix_kit_billing/errors.ex:363
 #, elixir-autogen, elixir-format
 msgid "%{amount} remain to be refunded."
 msgstr "Залишилося повернути %{amount}."
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:229
 #, elixir-autogen, elixir-format
 msgid "Reload the page after %{time} to say that it did not go through."
 msgstr "Щоб позначити, що повернення не пройшло, оновіть сторінку після %{time}."
 
-#: lib/phoenix_kit_billing/errors.ex
+#: lib/phoenix_kit_billing/errors.ex:475
 #, elixir-autogen, elixir-format
 msgid "The payment provider did not answer. The subscription is past due and the same payment is asked again every hour; it will not be taken twice."
 msgstr "Платіжний провайдер не відповів. Підписку прострочено, і той самий платіж повторюється щогодини; двічі кошти не спишуться."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
-#: lib/phoenix_kit_billing/web/subscription_detail.html.heex
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:390
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex:88
 #, elixir-autogen, elixir-format
 msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
 msgstr "Платіжний провайдер не відповів на останнє списання. Той самий запит повторюється щогодини до %{time} і не може списати кошти двічі. Поки нічого робити не потрібно."
 
-#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex:41
 #, elixir-autogen, elixir-format
 msgid "Cleared: the subscription has ended, so the invoice is voided."
 msgstr "Позначку знято: підписка завершена, тому рахунок анульовано."
 
-#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex:49
 #, elixir-autogen, elixir-format
 msgid "Cleared: the invoice is not charged again, the subscription is set to cancel."
 msgstr "Позначку знято: за рахунком більше не спишуть, підписку буде скасовано."
 
-#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex:44
 #, elixir-autogen, elixir-format
 msgid "Cleared: the subscription has ended, but the invoice could not be voided and is still open."
 msgstr "Позначку знято: підписка завершена, але рахунок не вдалося анулювати, він залишається відкритим."
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:432
 #, elixir-autogen, elixir-format
 msgid "Clear and void the invoice"
 msgstr "Зняти позначку й анулювати рахунок"
 
-#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex:434
 #, elixir-autogen, elixir-format
 msgid "Clear the mark"
 msgstr "Зняти позначку"
 
-#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex:897
 #, elixir-autogen, elixir-format
 msgid "The payment provider has not answered the last charge: the invoice can be voided after %{time}, or sooner if the charge is settled first."
 msgstr "Платіжний провайдер не відповів на останнє списання: рахунок можна анулювати після %{time} або раніше, якщо списання з’ясується раніше."
 
-#: lib/phoenix_kit_billing/web/subscription_detail.ex
+#: lib/phoenix_kit_billing/web/subscription_detail.ex:323
 #, elixir-autogen, elixir-format
 msgid "This subscription has ended: nothing is charged for it."
 msgstr "Цю підписку завершено: за нею нічого не списується."
+
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:79
+#, elixir-autogen, elixir-format
+msgctxt "subscription status"
+msgid "Active"
+msgstr "Активна"
+
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:83
+#, elixir-autogen, elixir-format
+msgctxt "subscription status"
+msgid "Cancelled"
+msgstr "Скасована"
+
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:81
+#, elixir-autogen, elixir-format
+msgctxt "subscription status"
+msgid "Past due"
+msgstr "Прострочена"
+
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:82
+#, elixir-autogen, elixir-format
+msgctxt "subscription status"
+msgid "Paused"
+msgstr "Призупинена"
+
+#: lib/phoenix_kit_billing/web/components/subscription_helpers.ex:80
+#, elixir-autogen, elixir-format
+msgctxt "subscription status"
+msgid "Trialing"
+msgstr "Пробний період"
