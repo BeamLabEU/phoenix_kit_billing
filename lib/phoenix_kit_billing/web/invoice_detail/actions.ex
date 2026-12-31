@@ -769,6 +769,8 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Actions do
           metadata: %{"invoice_number" => invoice.invoice_number}
         )
 
+        Helpers.log_void_on_clearing(socket, invoice, cleared)
+
         {:noreply,
          socket
          |> reload_invoice()

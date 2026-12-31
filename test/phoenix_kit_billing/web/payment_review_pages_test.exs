@@ -9,6 +9,8 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
   use PhoenixKitBilling.LiveCase, async: false
   use Oban.Testing, repo: PhoenixKitBilling.Test.Repo
 
+  import PhoenixKitBilling.ActivityLogAssertions
+
   alias PhoenixKit.Settings
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.{CheckoutClosing, Invoice, InvoiceLinks, Subscription}
@@ -492,6 +494,26 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
       assert flash =~ "voided"
       refute flash =~ "charged again"
       assert Billing.get_invoice!(invoice.uuid).status == "void"
+      assert_activity_logged("billing.invoice_voided", resource_uuid: invoice.uuid)
+    end
+
+    test "says that the invoice stays open when it cannot be voided",
+         %{conn: conn, user: user} do
+      {_subscription, invoice} = marked_subscription!(user, %{status: "cancelled"})
+
+      {:ok, _} =
+        Billing.record_payment(
+          invoice,
+          %{amount: Decimal.new("2.00"), payment_method: "bank"},
+          nil
+        )
+
+      {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+      flash = clear_mark(view)
+
+      assert flash =~ "could not be voided and is still open"
+      assert Billing.get_invoice!(invoice.uuid).status == "sent"
+      refute_activity_logged("billing.invoice_voided", resource_uuid: invoice.uuid)
     end
 
     test "clearing the mark of one set to cancel promises no charge", %{conn: conn, user: user} do

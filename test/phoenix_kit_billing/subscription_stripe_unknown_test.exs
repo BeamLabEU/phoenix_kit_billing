@@ -1515,7 +1515,7 @@ defmodule PhoenixKitBilling.SubscriptionStripeUnknownTest do
       assert mark(subscription) == nil
       assert queued(subscription) == []
 
-      assert {:error, _} =
+      assert {:error, :invoice_not_payable} =
                Billing.create_checkout_session(invoice(subscription), :stripe,
                  success_url: "https://example.test/ok"
                )

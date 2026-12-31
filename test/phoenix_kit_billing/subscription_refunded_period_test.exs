@@ -401,6 +401,37 @@ defmodule PhoenixKitBilling.SubscriptionRefundedPeriodTest do
       assert_closed(subscription)
     end
 
+    test "part of a part payment given back leaves the period to be charged" do
+      subscription = due!()
+      stripe(declined())
+      renew(subscription)
+
+      capture_log(fn ->
+        {:ok, _} =
+          Billing.record_payment(
+            invoice(subscription),
+            %{amount: Decimal.new("3.00"), payment_method: "bank", description: "Part"},
+            nil
+          )
+
+        {:ok, _} =
+          Billing.record_refund(
+            invoice(subscription),
+            %{amount: Decimal.new("1.00"), payment_method: "bank", description: "Some back"},
+            nil
+          )
+      end)
+
+      assert invoice(subscription).status != "void"
+      charges()
+      stripe(succeeded())
+
+      run_everything(subscription)
+
+      assert charges() == 1
+      assert [%Invoice{status: "paid"}] = invoices(subscription)
+    end
+
     test "a refund that failed leaves the period paid, as before it" do
       subscription = due!()
       stripe(fn _conn -> raise "the node went down" end)

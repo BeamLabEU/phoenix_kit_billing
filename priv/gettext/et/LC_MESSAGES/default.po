@@ -6493,8 +6493,11 @@ msgstr "Makseteenuse pakkuja ei vastanud viimasele maksele. Sama päringut korra
 msgid "Cleared: the subscription has ended, so the invoice is voided."
 msgstr "Märge eemaldatud: tellimus on lõppenud, seega on arve tühistatud."
 
-msgid "Cleared: the invoice is not charged again, the subscription is ending or has ended."
-msgstr "Märge eemaldatud: arvelt uuesti tasu ei võeta, tellimus lõpeb või on lõppenud."
+msgid "Cleared: the invoice is not charged again, the subscription is set to cancel."
+msgstr "Märge eemaldatud: arvelt uuesti tasu ei võeta, tellimus on märgitud tühistamisele."
+
+msgid "Cleared: the subscription has ended, but the invoice could not be voided and is still open."
+msgstr "Märge eemaldatud: tellimus on lõppenud, kuid arvet ei saanud tühistada ja see on endiselt avatud."
 
 msgid "Clear and void the invoice"
 msgstr "Eemalda märge ja tühista arve"

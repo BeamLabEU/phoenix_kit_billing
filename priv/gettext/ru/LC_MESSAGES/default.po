@@ -6507,8 +6507,11 @@ msgstr "Платёжный провайдер не ответил на посл�
 msgid "Cleared: the subscription has ended, so the invoice is voided."
 msgstr "Отметка снята: подписка завершена, поэтому счёт аннулирован."
 
-msgid "Cleared: the invoice is not charged again, the subscription is ending or has ended."
-msgstr "Отметка снята: по счёту больше не спишут, подписка отменяется или уже завершена."
+msgid "Cleared: the invoice is not charged again, the subscription is set to cancel."
+msgstr "Отметка снята: по счёту больше не спишут, подписка будет отменена."
+
+msgid "Cleared: the subscription has ended, but the invoice could not be voided and is still open."
+msgstr "Отметка снята: подписка завершена, но счёт не удалось аннулировать, он остаётся открытым."
 
 msgid "Clear and void the invoice"
 msgstr "Снять отметку и аннулировать счёт"

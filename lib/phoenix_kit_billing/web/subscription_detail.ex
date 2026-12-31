@@ -221,6 +221,8 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
           %{"invoice_uuid" => invoice.uuid}
         )
 
+        Helpers.log_void_on_clearing(socket, invoice, cleared)
+
         {:noreply,
          socket
          |> assign_subscription(reload_subscription(socket.assigns.subscription.uuid))

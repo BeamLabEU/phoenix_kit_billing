@@ -10,6 +10,7 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
 
   alias PhoenixKit.Utils.Date, as: UtilsDate
   alias PhoenixKitBilling, as: Billing
+  alias PhoenixKitBilling.Activity
   alias PhoenixKitBilling.Subscription
   alias PhoenixKitBilling.Web.InvoiceDetail.TimelineEvent
 
@@ -31,16 +32,40 @@ defmodule PhoenixKitBilling.Web.InvoiceDetail.Helpers do
   What to say after "no payment was taken" when nothing will charge the invoice:
   `nil` when the usual message holds.
   """
-  def ending_cleared_message(%{status: "void"}),
-    do: gettext("Cleared: the subscription has ended, so the invoice is voided.")
-
   def ending_cleared_message(invoice) do
-    if subscription_end(invoice),
-      do:
+    case {subscription_end(invoice), invoice.status} do
+      {nil, _} ->
+        nil
+
+      {:ended, "void"} ->
+        gettext("Cleared: the subscription has ended, so the invoice is voided.")
+
+      {:ended, _} ->
         gettext(
-          "Cleared: the invoice is not charged again, the subscription is ending or has ended."
+          "Cleared: the subscription has ended, but the invoice could not be voided and is still open."
         )
+
+      {:ending, _} ->
+        gettext("Cleared: the invoice is not charged again, the subscription is set to cancel.")
+    end
   end
+
+  @doc """
+  The activity row for the void that "no payment was taken" made of an ended
+  subscription's invoice.
+  """
+  def log_void_on_clearing(socket, %{status: before}, %{status: "void"} = voided)
+      when before != "void" do
+    Activity.log("billing.invoice_voided",
+      actor_uuid: Activity.actor_uuid(socket),
+      actor_role: Activity.actor_role(socket),
+      resource_type: "invoice",
+      resource_uuid: voided.uuid,
+      metadata: %{"invoice_number" => voided.invoice_number, "status" => voided.status}
+    )
+  end
+
+  def log_void_on_clearing(_socket, _before, _cleared), do: :ok
 
   @doc """
   Gets the default email address from invoice billing details or user.

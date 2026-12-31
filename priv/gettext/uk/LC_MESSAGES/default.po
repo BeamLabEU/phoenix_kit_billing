@@ -6364,8 +6364,11 @@ msgstr "Платіжний провайдер не відповів на ост�
 msgid "Cleared: the subscription has ended, so the invoice is voided."
 msgstr "Позначку знято: підписка завершена, тому рахунок анульовано."
 
-msgid "Cleared: the invoice is not charged again, the subscription is ending or has ended."
-msgstr "Позначку знято: за рахунком більше не спишуть, підписка скасовується або вже завершена."
+msgid "Cleared: the invoice is not charged again, the subscription is set to cancel."
+msgstr "Позначку знято: за рахунком більше не спишуть, підписку буде скасовано."
+
+msgid "Cleared: the subscription has ended, but the invoice could not be voided and is still open."
+msgstr "Позначку знято: підписка завершена, але рахунок не вдалося анулювати, він залишається відкритим."
 
 msgid "Clear and void the invoice"
 msgstr "Зняти позначку й анулювати рахунок"

@@ -6351,7 +6351,10 @@ msgstr "Der Zahlungsanbieter hat auf die letzte Abbuchung nicht geantwortet. Die
 msgid "Cleared: the subscription has ended, so the invoice is voided."
 msgstr ""
 
-msgid "Cleared: the invoice is not charged again, the subscription is ending or has ended."
+msgid "Cleared: the invoice is not charged again, the subscription is set to cancel."
+msgstr ""
+
+msgid "Cleared: the subscription has ended, but the invoice could not be voided and is still open."
 msgstr ""
 
 msgid "Clear and void the invoice"
