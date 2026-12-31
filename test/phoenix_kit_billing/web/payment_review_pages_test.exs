@@ -341,6 +341,41 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
       refute has_element?(view, "#subscription-payment-uncertain")
     end
 
+    test "Retry the charge is refused for a subscription set to cancel",
+         %{conn: conn, user: user} do
+      ends = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second)
+
+      subscription =
+        subscription!(user, %{
+          status: "past_due",
+          current_period_start: DateTime.add(ends, -30, :day),
+          current_period_end: ends
+        })
+
+      {:ok, invoice} =
+        Billing.create_invoice(user.uuid, %{
+          subscription_uuid: subscription.uuid,
+          total: Decimal.new("5.00"),
+          currency: "EUR",
+          status: "sent",
+          metadata: %{"period_end" => DateTime.to_iso8601(ends)}
+        })
+
+      flag!(invoice)
+      {:ok, view, _html} = live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}")
+
+      # Cancelled after the page was read: the stored row decides.
+      {:ok, _} = Billing.cancel_subscription(Repo.get!(Subscription, subscription.uuid))
+
+      view |> form("#subscription-confirm-no-payment", %{"checked" => "true"}) |> render_submit()
+
+      assert view |> element("#flash-error") |> render() =~
+               "will cancel at the end of the current billing period"
+
+      assert Invoice.payment_uncertain(Billing.get_invoice!(invoice.uuid))
+      assert all_enqueued(worker: SubscriptionDunningWorker) == []
+    end
+
     test "the payment method card shows the provider's name, not its key",
          %{conn: conn, user: user} do
       {:ok, method} =

@@ -5578,7 +5578,9 @@ defmodule PhoenixKitBilling do
   `{:error, :payment_under_review}`, and its checkout is left alone. Voided, it
   would be out of the way of a new invoice for the same money, and a subscription
   period would be billed and charged again. Pass `void_under_review: true` once the
-  payment has been checked at the provider.
+  payment has been checked at the provider. While a charge may still be running, or
+  Stripe is still to be asked about one again, that is refused too:
+  `{:error, :subscription_busy}`.
 
   ## An open checkout is closed first
 
@@ -5610,7 +5612,7 @@ defmodule PhoenixKitBilling do
   Returns `{:ok, invoice}` with `:order` and `:user` loaded (as `send_invoice/2`
   does; the `{:invoice_voided, invoice}` event carries the same),
   `{:error, :invoice_not_voidable}`, `{:error, :invoice_has_payments}`,
-  `{:error, :payment_under_review}`,
+  `{:error, :payment_under_review}`, `{:error, :subscription_busy}`,
   `{:error, :checkout_completed}`, `{:error, {:checkout_not_closed, reason}}`,
   `{:error, :invoice_trashed}` for an invoice in the trash, `{:error, :invoice_not_found}` when the invoice is gone, or
   `{:error, changeset}`. Refusals are returned, not rolled
@@ -5656,8 +5658,9 @@ defmodule PhoenixKitBilling do
          # A part-paid invoice is refused under the lock below; its customer's
          # checkout for the rest must not be closed by a void that cannot happen.
          false <- Decimal.positive?(stored.paid_amount || Decimal.new(0)),
-         # Nor one a payment under review refuses.
-         false <- refused_for_review?(stored, opts) do
+         # Nor one a payment under review, or a charge still under way, refuses.
+         false <- refused_for_review?(stored, opts),
+         false <- charge_under_way?(stored) do
       CheckoutClosing.before_void(stored, Keyword.get(opts, :void_under_review, false))
     else
       _ -> {:ok, %{}}
@@ -5669,6 +5672,11 @@ defmodule PhoenixKitBilling do
   defp refused_for_review?(%Invoice{} = invoice, opts),
     do:
       not Keyword.get(opts, :void_under_review, false) and Invoice.payment_under_review?(invoice)
+
+  # A charge that may still be running, or a request still to be repeated: voided now,
+  # the period would be billed and charged again while that one can still take the money.
+  defp charge_under_way?(%Invoice{} = invoice),
+    do: SubscriptionCharge.charge_in_progress?(Invoice.payment_uncertain(invoice))
 
   # The checkout session recorded on an invoice, while it can still be paid: not
   # closed by billing and not past the expiry the provider gave it.
@@ -5709,6 +5717,7 @@ defmodule PhoenixKitBilling do
           not Invoice.voidable?(locked) -> {:error, :invoice_not_voidable}
           Decimal.positive?(locked.paid_amount) -> {:error, :invoice_has_payments}
           refused_for_review?(locked, opts) -> {:error, :payment_under_review}
+          charge_under_way?(locked) -> {:error, :subscription_busy}
           checkout_reopened?(locked, handled, opts) -> {:error, :checkout_reopened}
           true -> void_locked(locked, reason, opts, handled)
         end

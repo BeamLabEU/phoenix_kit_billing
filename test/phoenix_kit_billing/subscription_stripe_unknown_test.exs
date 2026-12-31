@@ -188,9 +188,11 @@ defmodule PhoenixKitBilling.SubscriptionStripeUnknownTest do
   end
 
   # The first send was this long ago.
-  defp first_sent(subscription, hours) do
+  defp first_sent(subscription, hours), do: first_sent_ago(subscription, hours * 3600)
+
+  defp first_sent_ago(subscription, seconds) do
     invoice = invoice(subscription)
-    at = DateTime.utc_now() |> DateTime.add(-hours, :hour) |> DateTime.to_iso8601()
+    at = DateTime.utc_now() |> DateTime.add(-seconds, :second) |> DateTime.to_iso8601()
 
     metadata =
       put_in(invoice.metadata, ["payment_uncertain", "request", "first_sent_at"], at)
@@ -361,10 +363,11 @@ defmodule PhoenixKitBilling.SubscriptionStripeUnknownTest do
       assert key != first.key
     end
 
-    for status <- [401, 403, 429] do
+    for status <- [400, 401, 403, 404, 429] do
       test "a #{status} is not the first request's answer: the request is kept" do
         {subscription, first} = unanswered!()
-        stripe(failed(unquote(status), %{"type" => "invalid_request_error", "message" => "no"}))
+        error = %{"type" => "invalid_request_error", "code" => "resource_missing"}
+        stripe(failed(unquote(status), error))
 
         capture_log(fn -> dun(subscription) end)
 
@@ -403,37 +406,6 @@ defmodule PhoenixKitBilling.SubscriptionStripeUnknownTest do
 
       assert [_] = asked()
       assert stored(subscription).status == "active"
-    end
-
-    test "comes before a cancellation at the end of the period" do
-      {subscription, _first} = unanswered!()
-
-      stored(subscription)
-      |> Ecto.Changeset.change(
-        cancel_at_period_end: true,
-        current_period_end: DateTime.utc_now() |> DateTime.add(-60) |> DateTime.truncate(:second)
-      )
-      |> Repo.update!()
-
-      # The period moved, so the invoice has to be of the new end.
-      invoice = invoice(subscription)
-
-      invoice
-      |> Ecto.Changeset.change(
-        metadata:
-          Map.put(
-            invoice.metadata,
-            "period_end",
-            DateTime.to_iso8601(stored(subscription).current_period_end)
-          )
-      )
-      |> Repo.update!()
-
-      Repo.delete_all(Oban.Job)
-      capture_log(fn -> renew(subscription) end)
-
-      assert stored(subscription).status == "past_due"
-      assert [_job] = queued(subscription)
     end
 
     test "after the payment arrived by webhook asks nothing" do
@@ -727,6 +699,35 @@ defmodule PhoenixKitBilling.SubscriptionStripeUnknownTest do
       assert_new_key_after_no_payment(subscription)
     end
 
+    test "leaves no mark on the invoice once the payment arrives after all" do
+      subscription = due!()
+      stripe(key_reused())
+      capture_log(fn -> renew(subscription) end)
+      asked()
+
+      event = %WebhookEventData{
+        provider: :stripe,
+        event_id: "evt_late",
+        type: "payment.succeeded",
+        data: %{
+          invoice_uuid: invoice(subscription).uuid,
+          amount_total: 500,
+          currency: "eur",
+          charge_id: "ch_1",
+          payment_intent_id: "pi_1"
+        }
+      }
+
+      capture_log(fn -> assert {:ok, _} = WebhookProcessor.process(event) end)
+      stripe(succeeded())
+      capture_log(fn -> retry(subscription) end)
+
+      assert asked() == []
+      assert invoice(subscription).status == "paid"
+      assert mark(subscription) == nil
+      assert stored(subscription).status == "active"
+    end
+
     test "on a dunning attempt goes to an admin", %{admin: admin} do
       subscription = due!()
       stripe(declined())
@@ -762,6 +763,662 @@ defmodule PhoenixKitBilling.SubscriptionStripeUnknownTest do
     end
   end
 
+  # -- set to cancel at the period end ------------------------------------------
+
+  defp cancel!(subscription) do
+    {:ok, cancelled} = Billing.cancel_subscription(stored(subscription))
+    cancelled
+  end
+
+  # The period ended a minute ago, and its invoice with it.
+  defp period_over!(subscription) do
+    ends = DateTime.utc_now() |> DateTime.add(-60) |> DateTime.truncate(:second)
+
+    stored(subscription)
+    |> Ecto.Changeset.change(
+      current_period_start: DateTime.add(ends, -30, :day),
+      current_period_end: ends
+    )
+    |> Repo.update!()
+
+    invoice = invoice(subscription)
+    metadata = Map.put(invoice.metadata, "period_end", DateTime.to_iso8601(ends))
+    invoice |> Ecto.Changeset.change(metadata: metadata) |> Repo.update!()
+  end
+
+  # The retry, with nothing left in the queue to shadow the one it schedules.
+  defp retry(subscription) do
+    stored = stored(subscription)
+    Repo.delete_all(Oban.Job)
+
+    perform_job(SubscriptionDunningWorker, %{
+      subscription_uuid: stored.uuid,
+      period_end: DateTime.to_iso8601(stored.current_period_end)
+    })
+  end
+
+  defp queued_tomorrow?(subscription) do
+    case queued(subscription) do
+      [job] -> DateTime.diff(job.scheduled_at, DateTime.utc_now()) > 80_000
+      _ -> false
+    end
+  end
+
+  # A renewal Stripe refused.
+  defp declined! do
+    subscription = due!()
+    stripe(declined())
+    capture_log(fn -> renew(subscription) end)
+    asked()
+    subscription
+  end
+
+  defp open_checkout!(subscription) do
+    invoice = invoice(subscription)
+
+    checkout = %{
+      "provider" => "stripe",
+      "provider_session_id" => "cs_open",
+      "created_at" => DateTime.to_iso8601(DateTime.utc_now()),
+      "expires_at" => DateTime.utc_now() |> DateTime.add(3600) |> DateTime.to_iso8601()
+    }
+
+    invoice
+    |> Ecto.Changeset.change(metadata: Map.put(invoice.metadata, "checkout", checkout))
+    |> Repo.update!()
+  end
+
+  # `fun` runs while the open checkout is being closed, between the two transactions
+  # of the charge.
+  defp while_closing(fun) do
+    stripe(fn conn ->
+      if conn.request_path =~ "/checkout/sessions/" do
+        unless Process.put(:closing_ran, true), do: fun.()
+        Req.Test.json(conn, %{"id" => "cs_open", "status" => "expired"})
+      else
+        succeeded().(conn)
+      end
+    end)
+  end
+
+  defp charges(requests), do: Enum.filter(requests, &(&1.path == "/v1/payment_intents"))
+
+  defp unanswered_first_period!(:signup) do
+    user = fixture_user()
+    method = card!(user)
+    stripe(server_error())
+
+    capture_log(fn ->
+      Billing.create_subscription(user.uuid, %{
+        subscription_type_uuid: plan!().uuid,
+        payment_method_uuid: method.uuid
+      })
+    end)
+
+    asked()
+    Repo.get_by!(Subscription, user_uuid: user.uuid)
+  end
+
+  defp unanswered_first_period!(:resume) do
+    subscription = due!()
+    ended = DateTime.utc_now() |> DateTime.add(-2, :day) |> DateTime.truncate(:second)
+
+    paused =
+      subscription
+      |> Ecto.Changeset.change(status: "paused", current_period_end: ended)
+      |> Repo.update!()
+
+    {:ok, resumed} = Billing.resume_subscription(paused)
+    assert DateTime.compare(resumed.current_period_start, resumed.current_period_end) == :eq
+
+    stripe(server_error())
+    capture_log(fn -> renew(resumed) end)
+    asked()
+    resumed
+  end
+
+  describe "set to cancel at the period end, with no answer about the charge" do
+    test "goes to an admin with the period still running, and is not repeated", %{admin: admin} do
+      {subscription, _first} = unanswered!()
+      cancel!(subscription)
+      stripe(succeeded())
+
+      capture_log(fn -> assert {:ok, :payment_uncertain} = retry(subscription) end)
+
+      assert asked() == []
+      assert %{"reason" => ":charge_interrupted"} = mark(subscription)
+      assert payments(subscription) == []
+      assert alerts(admin) == 1
+      assert queued(subscription) == []
+      assert stored(subscription).renewal_attempts == 0
+    end
+
+    test "goes to an admin once the period is over, and the daily run ends it", %{admin: admin} do
+      {subscription, _first} = unanswered!()
+      cancel!(subscription)
+      period_over!(subscription)
+      stripe(succeeded())
+
+      capture_log(fn -> renew(subscription) end)
+
+      assert asked() == []
+      assert %{"reason" => ":charge_interrupted"} = mark(subscription)
+      assert stored(subscription).status == "cancelled"
+      assert alerts(admin) == 1
+    end
+
+    test "waits for a charge still running before it is ended" do
+      {subscription, _first} = unanswered!()
+      cancel!(subscription)
+      period_over!(subscription)
+      current = invoice(subscription)
+
+      metadata =
+        current.metadata
+        |> put_in(["payment_uncertain", "reason"], ":charge_started")
+        |> put_in(["payment_uncertain", "at"], DateTime.to_iso8601(DateTime.utc_now()))
+
+      current |> Ecto.Changeset.change(metadata: metadata) |> Repo.update!()
+      stripe(succeeded())
+
+      assert {:snooze, _} = renew(subscription)
+
+      assert asked() == []
+      assert %{"reason" => ":charge_started"} = mark(subscription)
+      assert stored(subscription).status == "past_due"
+    end
+
+    for {name, started_by} <- [{"a signup", :signup}, {"a resume", :resume}] do
+      test "after #{name} with no answer, cancelled an hour before the repeat", %{admin: admin} do
+        subscription = unanswered_first_period!(unquote(started_by))
+        cancel!(subscription)
+        stripe(succeeded())
+
+        capture_log(fn -> retry(subscription) end)
+
+        assert asked() == []
+        assert %{"reason" => ":charge_interrupted"} = mark(subscription)
+        assert payments(subscription) == []
+        assert alerts(admin) == 1
+
+        capture_log(fn -> renew(subscription) end)
+        assert asked() == []
+        assert stored(subscription).status == "cancelled"
+      end
+    end
+  end
+
+  describe "a cancellation taken back while the daily run is ending it" do
+    test "the request is queued again, not ended" do
+      subscription = due!()
+      stripe(server_error())
+      capture_log(fn -> renew(subscription) end)
+      asked()
+      Repo.delete_all(Oban.Job)
+
+      # What the job read a moment ago; the stored row no longer says so.
+      read = %{stored(subscription) | cancel_at_period_end: true}
+
+      assert {:ok, :charge_unanswered} = SubscriptionCharge.ask_again_before_ending(read)
+      assert [_retry] = Repo.all(Oban.Job)
+      assert stored(subscription).status == "past_due"
+      assert asked() == []
+    end
+  end
+
+  describe "set to cancel at the period end, after a decline" do
+    test "dunning charges nothing and counts nothing, one job a day", %{admin: admin} do
+      subscription = declined!()
+      cancel!(subscription)
+      stripe(succeeded())
+
+      for _ <- 1..3 do
+        capture_log(fn -> retry(subscription) end)
+        assert queued_tomorrow?(subscription)
+      end
+
+      assert asked() == []
+      assert mark(subscription) == nil
+      assert %Subscription{status: "past_due", renewal_attempts: 1} = stored(subscription)
+      assert alerts(admin) == 0
+    end
+
+    test "neither the attempts cap nor the grace period ends it: the date does" do
+      subscription = declined!()
+      cancel!(subscription)
+
+      stored(subscription)
+      |> Ecto.Changeset.change(
+        renewal_attempts: 3,
+        grace_period_end: DateTime.utc_now() |> DateTime.add(-60) |> DateTime.truncate(:second)
+      )
+      |> Repo.update!()
+
+      capture_log(fn -> retry(subscription) end)
+
+      assert stored(subscription).status == "past_due"
+      assert queued_tomorrow?(subscription)
+    end
+
+    test "the daily run ends it, and the waiting job then does nothing" do
+      subscription = declined!()
+      cancel!(subscription)
+      capture_log(fn -> retry(subscription) end)
+      [job] = queued(subscription)
+      period_over!(subscription)
+      stripe(succeeded())
+
+      capture_log(fn -> daily_run() end)
+
+      assert_enqueued(
+        worker: SubscriptionRenewalWorker,
+        args: %{subscription_uuid: subscription.uuid}
+      )
+
+      capture_log(fn -> renew(subscription) end)
+      assert stored(subscription).status == "cancelled"
+      assert invoice(subscription).status == "void"
+
+      Repo.delete_all(Oban.Job)
+      capture_log(fn -> assert :ok = perform_job(SubscriptionDunningWorker, job.args) end)
+
+      assert asked() == []
+      assert queued(subscription) == []
+    end
+
+    test "with the cancellation taken back, the waiting job charges" do
+      subscription = declined!()
+      cancel!(subscription)
+      capture_log(fn -> retry(subscription) end)
+      [job] = queued(subscription)
+
+      # A past due subscription has no `resume_subscription/1`: a host writes the flag.
+      stored(subscription) |> Ecto.Changeset.change(cancel_at_period_end: false) |> Repo.update!()
+      stripe(succeeded())
+      Repo.delete_all(Oban.Job)
+
+      capture_log(fn -> perform_job(SubscriptionDunningWorker, job.args) end)
+
+      assert [_] = asked()
+      assert stored(subscription).status == "active"
+    end
+
+    test "after the admin found no payment, nothing is charged" do
+      {subscription, _first} = unanswered!()
+      first_sent(subscription, 24)
+      capture_log(fn -> dun(subscription) end)
+      cancel!(subscription)
+      assert {:ok, _} = Billing.confirm_no_payment_taken(invoice(subscription))
+      stripe(succeeded())
+
+      capture_log(fn -> retry(subscription) end)
+
+      assert asked() == []
+      assert queued_tomorrow?(subscription)
+    end
+
+    test "a cancellation made while the checkout is closed stops the charge" do
+      subscription = declined!()
+      open_checkout!(subscription)
+      while_closing(fn -> cancel!(subscription) end)
+
+      capture_log(fn -> retry(subscription) end)
+
+      assert charges(asked()) == []
+      assert stored(subscription).status == "past_due"
+      assert queued_tomorrow?(subscription)
+    end
+
+    test "a first payment that was declined is not collected either" do
+      user = fixture_user()
+      method = card!(user)
+      stripe(server_error())
+
+      capture_log(fn ->
+        Billing.create_subscription(user.uuid, %{
+          subscription_type_uuid: plan!().uuid,
+          payment_method_uuid: method.uuid
+        })
+      end)
+
+      subscription = Repo.get_by!(Subscription, user_uuid: user.uuid)
+      stripe(declined())
+      capture_log(fn -> retry(subscription) end)
+      asked()
+
+      cancel!(subscription)
+      stripe(succeeded())
+      capture_log(fn -> retry(subscription) end)
+
+      assert asked() == []
+      assert stored(subscription).status == "past_due"
+    end
+
+    test "a period already paid still moves on, with nothing asked" do
+      subscription = declined!()
+      cancel!(subscription)
+      ends = stored(subscription).current_period_end
+
+      capture_log(fn -> {:ok, _} = Billing.mark_invoice_paid(invoice(subscription)) end)
+      stripe(succeeded())
+      capture_log(fn -> retry(subscription) end)
+
+      assert asked() == []
+      assert %Subscription{status: "active"} = paid = stored(subscription)
+      assert DateTime.compare(paid.current_period_end, ends) == :gt
+    end
+
+    test "a trial is not charged: it ends" do
+      user = fixture_user()
+
+      {:ok, subscription} =
+        Billing.create_subscription(user.uuid, %{
+          subscription_type_uuid: plan!().uuid,
+          payment_method_uuid: card!(user).uuid,
+          trial_days: 3
+        })
+
+      cancel!(subscription)
+      ends = DateTime.utc_now() |> DateTime.add(-60) |> DateTime.truncate(:second)
+
+      stored(subscription)
+      |> Ecto.Changeset.change(current_period_end: ends, trial_end: ends)
+      |> Repo.update!()
+
+      stripe(succeeded())
+      capture_log(fn -> renew(subscription) end)
+
+      assert asked() == []
+      assert stored(subscription).status == "cancelled"
+    end
+  end
+
+  # -- voiding while the request waits ------------------------------------------
+
+  describe "voiding the invoice" do
+    test "is refused while the request may still be repeated, checked or not" do
+      {subscription, _first} = unanswered!()
+      open_checkout!(subscription)
+      stripe(succeeded())
+
+      assert {:error, :payment_under_review} =
+               Billing.void_invoice(invoice(subscription), "no longer owed")
+
+      assert {:error, :subscription_busy} =
+               Billing.void_invoice(invoice(subscription), "no longer owed",
+                 void_under_review: true
+               )
+
+      assert invoice(subscription).status == "sent"
+      assert asked() == []
+    end
+
+    test "with the check goes through once an admin has it" do
+      {subscription, _first} = unanswered!()
+      first_sent(subscription, 24)
+      capture_log(fn -> dun(subscription) end)
+
+      capture_log(fn ->
+        assert {:ok, %Invoice{status: "void"}} =
+                 Billing.void_invoice(invoice(subscription), "no longer owed",
+                   void_under_review: true
+                 )
+      end)
+    end
+  end
+
+  # -- what the repeat rests on ---------------------------------------------------
+
+  describe "the time of the first send" do
+    test "more than five minutes ahead of the clock cannot be trusted", %{admin: admin} do
+      {subscription, _first} = unanswered!()
+      first_sent_ago(subscription, -330)
+      stripe(succeeded())
+
+      refute SubscriptionCharge.charge_in_progress?(mark(subscription))
+      capture_log(fn -> dun(subscription) end)
+
+      assert asked() == []
+      assert %{"reason" => ":charge_interrupted"} = mark(subscription)
+      assert alerts(admin) == 1
+    end
+
+    test "a little ahead is a difference of clocks" do
+      {subscription, _first} = unanswered!()
+      first_sent_ago(subscription, -270)
+      stripe(succeeded())
+
+      capture_log(fn -> dun(subscription) end)
+
+      assert [_] = asked()
+      assert invoice(subscription).status == "paid"
+    end
+
+    test "a minute inside 23 hours the request is repeated" do
+      {subscription, _first} = unanswered!()
+      first_sent_ago(subscription, 23 * 3600 - 60)
+      stripe(succeeded())
+
+      capture_log(fn -> dun(subscription) end)
+
+      assert [_] = asked()
+    end
+
+    test "a minute past 23 hours it is not" do
+      {subscription, _first} = unanswered!()
+      first_sent_ago(subscription, 23 * 3600 + 60)
+      stripe(succeeded())
+
+      capture_log(fn -> dun(subscription) end)
+
+      assert asked() == []
+      assert %{"reason" => ":charge_interrupted"} = mark(subscription)
+    end
+  end
+
+  # The release before this one may have used the key of a first attempt at any time
+  # since the invoice was made.
+  describe "the key of a first attempt" do
+    test "is dated from the invoice: no repeat past what Stripe may remember", %{admin: admin} do
+      subscription = due!()
+      stripe(fn _conn -> raise "the old release died here" end)
+      capture_log(fn -> assert_raise RuntimeError, fn -> renew(subscription) end end)
+      [_first] = asked()
+      current = invoice(subscription)
+      made = DateTime.utc_now() |> DateTime.add(-23, :hour) |> DateTime.truncate(:second)
+
+      current
+      |> Ecto.Changeset.change(
+        inserted_at: made,
+        metadata: Map.delete(current.metadata, "payment_uncertain")
+      )
+      |> Repo.update!()
+
+      stripe(server_error())
+      capture_log(fn -> renew(subscription) end)
+      assert [_once] = asked()
+      assert mark(subscription)["request"]["first_sent_at"] == DateTime.to_iso8601(made)
+
+      stripe(succeeded())
+      capture_log(fn -> dun(subscription) end)
+
+      assert asked() == []
+      assert %{"reason" => ":charge_interrupted"} = mark(subscription)
+      assert alerts(admin) == 1
+    end
+
+    test "a key taken after \"no payment\" is dated from its own send" do
+      subscription = due!()
+      stripe(server_error())
+      capture_log(fn -> renew(subscription) end)
+      cancel!(subscription)
+      capture_log(fn -> retry(subscription) end)
+      made = DateTime.utc_now() |> DateTime.add(-30, :hour) |> DateTime.truncate(:second)
+      invoice(subscription) |> Ecto.Changeset.change(inserted_at: made) |> Repo.update!()
+      {:ok, _} = Billing.confirm_no_payment_taken(invoice(subscription))
+
+      stored(subscription)
+      |> Ecto.Changeset.change(cancel_at_period_end: false)
+      |> Repo.update!()
+
+      asked()
+
+      capture_log(fn -> retry(subscription) end)
+
+      assert [%{key: key}] = asked()
+      assert key == "#{invoice(subscription).uuid}-0-c1"
+      assert SubscriptionCharge.charge_in_progress?(mark(subscription))
+    end
+
+    test "a later attempt is dated from its own first send" do
+      subscription = declined!()
+      made = DateTime.utc_now() |> DateTime.add(-30, :hour) |> DateTime.truncate(:second)
+      invoice(subscription) |> Ecto.Changeset.change(inserted_at: made) |> Repo.update!()
+      stripe(server_error())
+
+      capture_log(fn -> retry(subscription) end)
+
+      assert [_] = asked()
+      assert SubscriptionCharge.charge_in_progress?(mark(subscription))
+    end
+  end
+
+  describe "a request that no longer fits its invoice or subscription" do
+    for {name, change} <- [
+          {"another currency", :currency},
+          {"an invoice that cannot be paid", :status},
+          {"a period that has moved", :period},
+          {"a plan that is gone", :plan}
+        ] do
+      test "for #{name} goes to an admin", %{admin: admin} do
+        {subscription, _first} = unanswered!()
+        misfit!(subscription, unquote(change))
+        stripe(succeeded())
+
+        capture_log(fn -> daily_run() end)
+
+        assert asked() == []
+        assert %{"reason" => ":charge_interrupted"} = mark(subscription)
+        assert alerts(admin) == 1
+      end
+    end
+
+    test "found so only under the lock is not sent, and stays on the invoice" do
+      {subscription, first} = unanswered!()
+      open_checkout!(subscription)
+
+      while_closing(fn ->
+        {:ok, _} =
+          Billing.record_payment(
+            invoice(subscription),
+            %{amount: Decimal.new("2.00"), payment_method: "bank"},
+            nil
+          )
+      end)
+
+      capture_log(fn -> dun(subscription) end)
+
+      assert charges(asked()) == []
+      assert %{"reason" => ":charge_unanswered", "request" => request} = mark(subscription)
+      assert request["key"] == first.key
+    end
+
+    test "with a payment held for an admin is not sent, and stays on the invoice" do
+      {subscription, first} = unanswered!()
+
+      {:ok, _} =
+        Billing.record_unbooked_payment(
+          invoice(subscription),
+          %{
+            provider: "stripe",
+            charge_id: "ch_x",
+            payment_intent_id: "pi_x",
+            amount: Decimal.new("5.00"),
+            currency: "USD",
+            event_id: "evt_x"
+          },
+          "currency_mismatch"
+        )
+
+      stripe(succeeded())
+      capture_log(fn -> dun(subscription) end)
+
+      assert asked() == []
+      assert %{"reason" => ":charge_unanswered", "request" => request} = mark(subscription)
+      assert request["key"] == first.key
+    end
+  end
+
+  defp misfit!(subscription, :currency),
+    do: invoice(subscription) |> Ecto.Changeset.change(currency: "USD") |> Repo.update!()
+
+  defp misfit!(subscription, :status),
+    do: invoice(subscription) |> Ecto.Changeset.change(status: "draft") |> Repo.update!()
+
+  defp misfit!(subscription, :period) do
+    current = stored(subscription)
+    ends = DateTime.add(current.current_period_end, 1, :day)
+    current |> Ecto.Changeset.change(current_period_end: ends) |> Repo.update!()
+  end
+
+  defp misfit!(subscription, :plan),
+    do:
+      stored(subscription)
+      |> Ecto.Changeset.change(subscription_type_uuid: nil)
+      |> Repo.update!()
+
+  describe "what settles a repeat" do
+    for {name, answer} <- [
+          {"a card that needs its holder",
+           {200, %{"id" => "pi_1", "status" => "requires_action"}}},
+          {"an expired card",
+           {402, %{"error" => %{"type" => "card_error", "code" => "expired_card"}}}},
+          {"another card error",
+           {402, %{"error" => %{"type" => "card_error", "code" => "incorrect_cvc"}}}}
+        ] do
+      test "#{name} does" do
+        {subscription, _first} = unanswered!()
+        {status, body} = unquote(Macro.escape(answer))
+        stripe(fn conn -> conn |> Plug.Conn.put_status(status) |> Req.Test.json(body) end)
+
+        capture_log(fn -> dun(subscription) end)
+
+        assert [_] = asked()
+        assert mark(subscription) == nil
+        assert stored(subscription).renewal_attempts == 1
+      end
+    end
+
+    test "the key sent again is the stored one, whatever has changed since" do
+      {subscription, first} = unanswered!()
+      stored(subscription) |> Ecto.Changeset.change(renewal_attempts: 1) |> Repo.update!()
+      stripe(succeeded())
+
+      capture_log(fn -> dun(subscription) end)
+
+      assert [again] = asked()
+      assert again.key == first.key
+    end
+
+    test "each time an admin finds no payment the next request has a key of its own" do
+      {subscription, first} = unanswered!()
+
+      second =
+        Enum.map_reduce(1..2, nil, fn _, _ ->
+          first_sent(subscription, 24)
+          capture_log(fn -> dun(subscription) end)
+          {:ok, _} = Billing.confirm_no_payment_taken(invoice(subscription))
+          stripe(server_error())
+          capture_log(fn -> dun(subscription) end)
+          [%{key: key}] = asked()
+          {key, nil}
+        end)
+        |> elem(0)
+
+      assert length(Enum.uniq([first.key | second])) == 3
+    end
+  end
+
   # -- signup -------------------------------------------------------------------
 
   describe "a first payment with no answer" do
@@ -783,6 +1440,7 @@ defmodule PhoenixKitBilling.SubscriptionStripeUnknownTest do
 
       subscription = Repo.get_by!(Subscription, user_uuid: user.uuid)
       assert subscription.status == "past_due"
+      assert subscription.renewal_attempts == 0
       assert queued_in_an_hour?(subscription)
       [first] = asked()
 

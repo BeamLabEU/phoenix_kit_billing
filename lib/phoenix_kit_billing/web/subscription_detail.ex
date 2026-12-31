@@ -210,6 +210,30 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
     end
   end
 
+  defp retry_checked_charge(socket, invoice) do
+    case LockWait.short(fn -> Billing.confirm_no_payment_taken(invoice) end) do
+      {:ok, _invoice} ->
+        log_subscription(
+          socket,
+          "billing.payment_uncertain_cleared",
+          socket.assigns.subscription,
+          %{"invoice_uuid" => invoice.uuid}
+        )
+
+        {:noreply,
+         socket
+         |> assign_subscription(reload_subscription(socket.assigns.subscription.uuid))
+         |> put_flash(:info, cleared_message(socket.assigns.subscription))}
+
+      # Another charge became uncertain since the page was read: show that one.
+      {:error, reason} ->
+        {:noreply,
+         socket
+         |> assign_subscription(reload_subscription(socket.assigns.subscription.uuid))
+         |> put_flash(:error, Errors.message(reason))}
+    end
+  end
+
   # Helper functions for template
 
   @doc false
@@ -276,32 +300,21 @@ defmodule PhoenixKitBilling.Web.SubscriptionDetail do
     end
   end
 
-  # The box is the admin's statement that the provider took no money.
+  # The box is the admin's statement that the provider took no money. The button also
+  # asks for the charge again, which a subscription set to cancel does not get: the
+  # invoice page clears the flag without it.
   defp gated_event("confirm_no_payment", %{"checked" => "true"}, socket) do
+    stored = reload_subscription(socket.assigns.subscription.uuid)
+
     case socket.assigns.period_invoice do
       %PhoenixKitBilling.Invoice{} = invoice ->
-        case LockWait.short(fn -> Billing.confirm_no_payment_taken(invoice) end) do
-          {:ok, _invoice} ->
-            log_subscription(
-              socket,
-              "billing.payment_uncertain_cleared",
-              socket.assigns.subscription,
-              %{
-                "invoice_uuid" => invoice.uuid
-              }
-            )
+        if stored && Subscription.cancelling?(stored) do
+          message =
+            gettext("This subscription will cancel at the end of the current billing period.")
 
-            {:noreply,
-             socket
-             |> assign_subscription(reload_subscription(socket.assigns.subscription.uuid))
-             |> put_flash(:info, cleared_message(socket.assigns.subscription))}
-
-          # Another charge became uncertain since the page was read: show that one.
-          {:error, reason} ->
-            {:noreply,
-             socket
-             |> assign_subscription(reload_subscription(socket.assigns.subscription.uuid))
-             |> put_flash(:error, Errors.message(reason))}
+          {:noreply, refused(socket, message)}
+        else
+          retry_checked_charge(socket, invoice)
         end
 
       nil ->

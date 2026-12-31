@@ -87,10 +87,11 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   do not say whether the money moved. Stripe
   answers the same request under the same key with the same payment for 24 hours, so
   its mark holds the request (`"request"`: key, amount, currency, card, description and
-  the time of the first send), and it is repeated as it was, every hour, for 23 hours
-  from that first time (`{:ok, :charge_unanswered}`, the subscription past due). No
-  attempt is counted, nothing ends the subscription meanwhile (attempts cap, grace
-  period, cancellation at the period's end) and nobody is alerted. Only an answer about
+  the time of the first send - for a first attempt, of the invoice, as the release
+  before this one may have used that key), and it is repeated as it was, every hour, for
+  23 hours from that first time (`{:ok, :charge_unanswered}`, the subscription past due). No
+  attempt is counted, neither the attempts cap nor the grace period ends the
+  subscription meanwhile, and nobody is alerted. Only an answer about
   the payment settles a repeat: a success, a decline, a card that needs its holder. Any
   other error leaves the request to be repeated.
 
@@ -101,8 +102,18 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
   It goes to an admin instead, as a charge that may have gone through, once the 23
   hours are over, or when the request no longer fits: another card or none, the invoice
-  asking another amount, the subscription cancelled or paused. After the admin found no
-  payment, the next charge has a key of its own.
+  asking another amount, the subscription cancelled, paused or set to cancel. After the
+  admin found no payment, the next charge has a key of its own. A first send dated more
+  than five minutes ahead of the clock cannot be trusted, and goes to an admin too.
+
+  ## Set to cancel at the period end
+
+  A charge pays for the period that starts at `current_period_end` (at signup, for the
+  first one). With `cancel_at_period_end` the customer declined it, so nothing is sent
+  or charged, whether or not that date has come: no repeat, no dunning, no charge after
+  an admin found no payment. A request with no answer goes to an admin, dunning waits,
+  looking again every day, and the daily run ends the subscription on its date. Only the
+  first send at signup (`first_charge/1`) does not look at the flag.
 
   ## An open checkout
 
@@ -184,6 +195,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   @started ":charge_started"
   # What `@started` becomes once nobody can still be on the charge.
   @interrupted ":charge_interrupted"
+  # Stripe holds the charge's key for another request: with an admin from the start.
+  @key_reused ":idempotency_key_reused"
   # A Stripe charge with no clear answer, to be asked again (see the moduledoc).
   @unanswered ":charge_unanswered"
   @abandoned_after_seconds 600
@@ -191,6 +204,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   # within 23 of the first time it was sent, every hour.
   @resend_window_seconds 23 * 3600
   @resend_after_seconds 3600
+  # How far ahead of the clock a first send may be dated: the clocks of two servers.
+  @clock_skew_seconds 300
   # The answers to a repeated request that settle it. Any other error says nothing about
   # the first time: Stripe saves nothing under the key when it rejects a request before
   # running it (a bad key, a rate limit).
@@ -441,9 +456,12 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
   defp resend_pending?(_none_or_settled), do: false
 
+  # One dated ahead of the clock would stretch the window past Stripe's key.
   defp first_sent_at(%{"request" => %{"first_sent_at" => at}}) do
-    case DateTime.from_iso8601(to_string(at)) do
-      {:ok, sent, _} -> sent
+    with {:ok, sent, _} <- DateTime.from_iso8601(to_string(at)),
+         true <- DateTime.diff(sent, UtilsDate.utc_now()) <= @clock_skew_seconds do
+      sent
+    else
       _ -> nil
     end
   end
@@ -581,9 +599,10 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   end
 
   @doc """
-  Before a subscription is ended at its period's end: a charge Stripe has not answered
-  for is asked about first. `:end` when nothing is waiting; otherwise what the job
-  returns, with the subscription left as it is (past due, the retry queued).
+  Before a subscription set to cancel is ended at its period's end: a request with no
+  answer about it goes to an admin (nothing is sent again for one set to cancel), and a
+  charge still running is waited for. `:end` when nothing is waiting; otherwise what the
+  job returns. It queues the repeat only if the cancellation was taken back meanwhile.
   """
   @spec ask_again_before_ending(Subscription.t()) ::
           :end | {:ok, :charge_unanswered} | {:snooze, pos_integer()}
@@ -620,13 +639,18 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   # The stored request can be sent again: within its window, for a subscription that
   # still wants that period, from the same card, for what the invoice still asks.
   defp repeatable?(%{"request" => request} = mark, %Invoice{} = invoice, locked) do
-    resend_pending?(mark) and locked.status in ["active", "trialing", "past_due"] and
+    resend_pending?(mark) and wants_the_period?(locked) and
       locked.subscription_type != nil and
       invoice.metadata["period_end"] == period_key(locked) and
       Invoice.payable?(invoice) and asks_the_same?(request, invoice, locked)
   end
 
   defp repeatable?(_without_request, _invoice, _locked), do: false
+
+  defp wants_the_period?(%Subscription{status: status} = subscription),
+    do:
+      status in ["active", "trialing", "past_due"] and
+        not Subscription.cancelling?(subscription)
 
   defp asks_the_same?(nil, _invoice, _locked), do: true
 
@@ -701,7 +725,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
 
   defp drop_charge_mark(%Invoice{} = invoice) do
     case Invoice.payment_uncertain(invoice) do
-      %{"reason" => reason} when reason in [@started, @unanswered, @interrupted] ->
+      %{"reason" => reason}
+      when reason in [@started, @unanswered, @interrupted, @key_reused] ->
         drop_mark(invoice)
 
       _another ->
@@ -738,15 +763,26 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   # What a charge asks for. Stored with a Stripe mark, so that a repeat is the same
   # request under the same key.
   defp new_request(%Invoice{} = invoice, %Subscription{payment_method: method} = sub, about) do
+    key = idempotency_key(invoice, sub)
+
     %{
-      "key" => idempotency_key(invoice, sub),
+      "key" => key,
       "amount" => Decimal.to_string(Invoice.remaining_amount(invoice), :normal),
       "currency" => invoice.currency,
       "payment_method_uuid" => method && method.uuid,
       "description" => about,
-      "first_sent_at" => now_iso()
+      "first_sent_at" => key_in_use_since(invoice, key)
     }
   end
+
+  # The key of a first attempt is the one the release before this one made too, at any
+  # time since the invoice was made, and it left no mark. Stripe counts its 24 hours
+  # from that send, not from this one.
+  defp key_in_use_since(%Invoice{uuid: uuid, inserted_at: %DateTime{} = made}, key) do
+    if key == "#{uuid}-0", do: DateTime.to_iso8601(made), else: now_iso()
+  end
+
+  defp key_in_use_since(%Invoice{}, _key), do: now_iso()
 
   defp abandoned?(%{"at" => at}) do
     case DateTime.from_iso8601(to_string(at)) do

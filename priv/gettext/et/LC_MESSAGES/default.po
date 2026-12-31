@@ -2970,6 +2970,7 @@ msgstr "Sellel kliendil pole arveldusprofiili. Tellimuse loomiseks on arvelduspr
 msgid "This profile will be used by default for new orders"
 msgstr "Seda profiili kasutatakse vaikimisi uute tellimuste jaoks"
 
+#: lib/phoenix_kit_billing/web/subscription_detail.ex
 #: lib/phoenix_kit_billing/web/subscription_detail.html.heex:259
 #, elixir-autogen, elixir-format
 msgid "This subscription will cancel at the end of the current billing period."
@@ -6484,6 +6485,7 @@ msgid "The payment provider did not answer. The subscription is past due and the
 msgstr "Makseteenuse pakkuja ei vastanud. Tellimus on tähtaja ületanud ja sama makset küsitakse uuesti iga tunni järel; raha ei võeta kaks korda."
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex
 #, elixir-autogen, elixir-format
 msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
 msgstr "Makseteenuse pakkuja ei vastanud viimasele maksele. Sama päringut korratakse iga tunni järel kuni %{time} ja see ei saa raha kaks korda võtta. Praegu pole midagi teha."

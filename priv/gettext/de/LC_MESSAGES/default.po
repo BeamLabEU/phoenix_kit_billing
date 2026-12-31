@@ -2970,6 +2970,7 @@ msgstr ""
 msgid "This profile will be used by default for new orders"
 msgstr "Dieses Profil wird standardmäßig für neue Bestellungen verwendet"
 
+#: lib/phoenix_kit_billing/web/subscription_detail.ex
 #: lib/phoenix_kit_billing/web/subscription_detail.html.heex:259
 #, elixir-autogen, elixir-format
 msgid "This subscription will cancel at the end of the current billing period."
@@ -6342,6 +6343,7 @@ msgid "The payment provider did not answer. The subscription is past due and the
 msgstr "Der Zahlungsanbieter hat nicht geantwortet. Das Abonnement ist überfällig und dieselbe Zahlung wird stündlich erneut angefragt; sie wird nicht zweimal abgebucht."
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex
 #, elixir-autogen, elixir-format
 msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
 msgstr "Der Zahlungsanbieter hat auf die letzte Abbuchung nicht geantwortet. Dieselbe Anfrage wird bis %{time} stündlich wiederholt und kann das Geld nicht zweimal abbuchen. Es ist noch nichts zu tun."

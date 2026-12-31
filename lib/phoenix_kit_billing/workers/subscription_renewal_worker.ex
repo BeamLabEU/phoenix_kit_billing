@@ -190,8 +190,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionRenewalWorker do
       else: {:ok, :period_not_over}
   end
 
-  # A charge Stripe has not answered for is asked about first: it may have paid for a
-  # period that is owed then.
+  # A charge Stripe has not answered for goes to an admin first, and one still running
+  # is waited for.
   defp end_unless_waiting(%Subscription{} = subscription) do
     case SubscriptionCharge.ask_again_before_ending(subscription) do
       :end ->

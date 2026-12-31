@@ -2972,6 +2972,7 @@ msgstr "У этого клиента нет платёжного профиля.
 msgid "This profile will be used by default for new orders"
 msgstr "Этот профиль будет использоваться по умолчанию для новых заказов"
 
+#: lib/phoenix_kit_billing/web/subscription_detail.ex
 #: lib/phoenix_kit_billing/web/subscription_detail.html.heex:259
 #, elixir-autogen, elixir-format
 msgid "This subscription will cancel at the end of the current billing period."
@@ -6498,6 +6499,7 @@ msgid "The payment provider did not answer. The subscription is past due and the
 msgstr "Платёжный провайдер не ответил. Подписка просрочена, и тот же платёж повторяется каждый час; дважды деньги списаны не будут."
 
 #: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#: lib/phoenix_kit_billing/web/subscription_detail.html.heex
 #, elixir-autogen, elixir-format
 msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
 msgstr "Платёжный провайдер не ответил на последнее списание. Тот же запрос повторяется каждый час до %{time} и не может списать деньги дважды. Пока ничего делать не нужно."
