@@ -244,6 +244,7 @@ defmodule PhoenixKitBilling.WebhookProcessor do
           end
 
           _ = Notifications.payment_received(updated_invoice, amount)
+          _ = warn_if_subscription_ended(updated_invoice)
 
           {:ok, updated_invoice}
 
@@ -457,6 +458,19 @@ defmodule PhoenixKitBilling.WebhookProcessor do
         {:error, reason}
     end
   end
+
+  # The money is recorded as it came, but it is for a period that was not given: an
+  # ended subscription's invoice stays open only while a charge of it may have gone
+  # through, or an operator left it.
+  defp warn_if_subscription_ended(%Invoice{subscription_uuid: uuid} = invoice)
+       when is_binary(uuid) do
+    case Billing.get_subscription(uuid) do
+      %{status: "cancelled"} -> Notifications.payment_failed(invoice, :subscription_ended)
+      _ -> :ok
+    end
+  end
+
+  defp warn_if_subscription_ended(_invoice), do: :ok
 
   # Receipt generation/sending is best-effort after a successful payment:
   # the payment itself already succeeded, so a receipt failure must not fail

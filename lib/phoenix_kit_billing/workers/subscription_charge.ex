@@ -608,7 +608,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
           :end | {:ok, :charge_unanswered} | {:snooze, pos_integer()}
   def ask_again_before_ending(%Subscription{} = subscription) do
     with %Invoice{} = invoice <- find_period_invoice(subscription),
-         true <- resend_pending?(Invoice.payment_uncertain(invoice)) do
+         true <- charge_in_progress?(Invoice.payment_uncertain(invoice)) do
       case take_up_charge(invoice) do
         :resend ->
           resend_later(invoice, 0)

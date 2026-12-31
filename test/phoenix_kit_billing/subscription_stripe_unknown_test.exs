@@ -907,6 +907,28 @@ defmodule PhoenixKitBilling.SubscriptionStripeUnknownTest do
       assert alerts(admin) == 1
     end
 
+    test "waits for a first charge running on an invoice made long ago" do
+      {subscription, _first} = unanswered!()
+      cancel!(subscription)
+      period_over!(subscription)
+      current = invoice(subscription)
+      now = DateTime.utc_now()
+
+      metadata =
+        current.metadata
+        |> put_in(["payment_uncertain", "reason"], ":charge_started")
+        |> put_in(["payment_uncertain", "at"], DateTime.to_iso8601(now))
+        |> put_in(
+          ["payment_uncertain", "request", "first_sent_at"],
+          now |> DateTime.add(-30, :hour) |> DateTime.to_iso8601()
+        )
+
+      current |> Ecto.Changeset.change(metadata: metadata) |> Repo.update!()
+
+      assert {:snooze, _} = renew(subscription)
+      assert stored(subscription).status == "past_due"
+    end
+
     test "waits for a charge still running before it is ended" do
       {subscription, _first} = unanswered!()
       cancel!(subscription)
@@ -1420,6 +1442,98 @@ defmodule PhoenixKitBilling.SubscriptionStripeUnknownTest do
   end
 
   # -- signup -------------------------------------------------------------------
+
+  # -- after the end ------------------------------------------------------------
+
+  # A renewal with no answer, cancelled, and ended by the daily run: the invoice stays
+  # open with the mark, for an admin.
+  defp ended_with_mark! do
+    {subscription, _first} = unanswered!()
+    cancel!(subscription)
+    period_over!(subscription)
+    capture_log(fn -> renew(subscription) end)
+    assert stored(subscription).status == "cancelled"
+    assert %{"reason" => ":charge_interrupted"} = mark(subscription)
+    subscription
+  end
+
+  defp paid_late!(subscription) do
+    event = %WebhookEventData{
+      provider: :stripe,
+      event_id: "evt_late_#{System.unique_integer([:positive])}",
+      type: "payment.succeeded",
+      data: %{
+        invoice_uuid: invoice(subscription).uuid,
+        amount_total: 500,
+        currency: "eur",
+        charge_id: "ch_1",
+        payment_intent_id: "pi_1"
+      }
+    }
+
+    capture_log(fn -> assert {:ok, _} = WebhookProcessor.process(event) end)
+  end
+
+  defp told(user, text) do
+    {rows, _total} = Notifications.list_for_user(user.uuid)
+    Enum.count(rows, &(&1.metadata["notification_text"] =~ text))
+  end
+
+  describe "a payment that arrives after the subscription ended" do
+    test "is recorded, and an admin is told to refund it", %{admin: admin} do
+      subscription = ended_with_mark!()
+
+      paid_late!(subscription)
+
+      assert invoice(subscription).status == "paid"
+      assert [_payment] = payments(subscription)
+      assert told(admin, "after its subscription had ended") == 1
+      assert stored(subscription).status == "cancelled"
+    end
+
+    test "of a subscription still running is told as any payment", %{admin: admin} do
+      {subscription, _first} = unanswered!()
+
+      paid_late!(subscription)
+
+      assert invoice(subscription).status == "paid"
+      assert told(admin, "after its subscription had ended") == 0
+    end
+  end
+
+  describe "\"no payment was taken\" on an ended subscription's invoice" do
+    test "voids it, as ending does, and no payment link is made" do
+      subscription = ended_with_mark!()
+      stripe(succeeded())
+      # The repeat queued by the first charge is not what this is about.
+      Repo.delete_all(Oban.Job)
+
+      assert {:ok, voided} = Billing.confirm_no_payment_taken(invoice(subscription))
+
+      assert voided.status == "void"
+      assert invoice(subscription).status == "void"
+      assert mark(subscription) == nil
+      assert queued(subscription) == []
+
+      assert {:error, _} =
+               Billing.create_checkout_session(invoice(subscription), :stripe,
+                 success_url: "https://example.test/ok"
+               )
+
+      assert asked() == []
+    end
+
+    test "of a subscription set to cancel but still running leaves it open" do
+      {subscription, _first} = unanswered!()
+      cancel!(subscription)
+      capture_log(fn -> retry(subscription) end)
+
+      assert {:ok, cleared} = Billing.confirm_no_payment_taken(invoice(subscription))
+
+      assert cleared.status == "sent"
+      assert mark(subscription) == nil
+    end
+  end
 
   describe "a first payment with no answer" do
     test "leaves the subscription past due and asks again in an hour" do

@@ -6065,6 +6065,10 @@ defmodule PhoenixKitBilling do
   When the money WAS taken, record the payment on the invoice instead. A flag that was
   already cleared queues nothing.
 
+  An ended subscription is owed nothing for the period, so its invoice is voided here,
+  as ending the subscription voids it; the invoice returned is the voided one. A void
+  that is refused (a payment held on it) leaves the invoice as it is.
+
   A flag that waited for a checkout session also needs that session's page to take no
   more money: the sessions that can still be paid are closed at the provider first. One
   that turns out paid flags the invoice again, and while the provider does not answer
@@ -6078,7 +6082,11 @@ defmodule PhoenixKitBilling do
          {:ok, {cleared?, stored}} <- take_payment_uncertain(invoice) do
       stored = if cleared?, do: flag_paid_checkouts(stored, paid), else: stored
       # One that turned out paid after all has flagged it again: nothing to retry.
-      _ = if cleared? and !Invoice.payment_uncertain(stored), do: queue_retry_after_check(stored)
+      stored =
+        if cleared? and !Invoice.payment_uncertain(stored),
+          do: retry_or_void(stored),
+          else: stored
+
       {:ok, stored}
     end
   end
@@ -6109,6 +6117,35 @@ defmodule PhoenixKitBilling do
          do: queue_retry_after_check(stored)
 
     :ok
+  end
+
+  # Nothing is charged for an ended subscription, and nothing is to be paid to it.
+  defp retry_or_void(%Invoice{subscription_uuid: uuid} = invoice) when is_binary(uuid) do
+    case repo().get(PhoenixKitBilling.Subscription, uuid) do
+      %{status: "cancelled"} ->
+        void_of_ended_subscription(invoice)
+
+      _ ->
+        _ = queue_retry_after_check(invoice)
+        invoice
+    end
+  end
+
+  defp retry_or_void(invoice), do: invoice
+
+  defp void_of_ended_subscription(%Invoice{} = invoice) do
+    case void_invoice(invoice, "Subscription ended") do
+      {:ok, voided} ->
+        voided
+
+      {:error, reason} ->
+        Logger.warning(
+          "Invoice #{invoice.invoice_number} left open on ended subscription " <>
+            "#{invoice.subscription_uuid}: #{brief(reason)}"
+        )
+
+        invoice
+    end
   end
 
   defp queue_retry_after_check(%Invoice{subscription_uuid: uuid, metadata: metadata})
