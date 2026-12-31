@@ -251,7 +251,7 @@ lib/phoenix_kit_billing/
 ├── compat/                              # Legacy PhoenixKit.Modules.Billing delegates
 ├── mix_tasks/                           # phoenix_kit_billing.install
 ├── plugs/cache_body_reader.ex           # Raw-body cache for webhook signatures
-├── providers/                           # Provider behaviour (14 callbacks; `detach_payment_method/1`, `expire_checkout_session/1`, `closable_checkout_session?/1`, `refunded_total/1` and `refund_made?/2` optional), registry, 4 impls, types
+├── providers/                           # Provider behaviour (15 callbacks; `detach_payment_method/1`, `expire_checkout_session/1`, `closable_checkout_session?/1`, `refunded_total/1` and `/2`, and `refund_made?/2` optional), registry, 4 impls, types
 ├── schemas/                             # 11 Ecto schemas
 ├── utils/                               # IBAN data, webhook_processor.ex
 ├── workers/                             # Oban: subscription renewal, dunning, invoice and order events; subscription_charge.ex is what signup and the two subscription workers share
@@ -394,16 +394,18 @@ paid, or on a void invoice; after another refund was recorded, until
 `confirmed_repeat:` names the rows seen. It goes when the refund is on the ledger,
 when a request sent once is refused, or an admin confirms on the invoice page that it
 did not go through (`confirm_no_refund_made/2`: not within five minutes of the last
-request, and not when the provider shows a refund the ledger lacks - Stripe's running
-total at Stripe and EveryPay, Razorpay's `refund_made?/2`, where a failed refund is not
-one; activity `billing.refund_not_made_confirmed`). EveryPay's total is the listed
-refunds or `initial_amount` less `standing_amount`, the larger, in the payment's
-currency, else `billing_everypay_account_currency`, else (for this check) the invoice's;
-without the amounts it is unknown and the admin's word is taken. A repeat answered with
-a refund the ledger already counts gets no row: its key is kept in
-`refunds_dismissed`, so the next request under it is not sent. By a total, "shows" means both that it
-differs from what the ledger holds and that it is at least the part above the rows that
-name the payment. A caller's key stays when its request is called not made
+request, and not when the provider shows a refund the ledger lacks - by the running
+total at Stripe and EveryPay, by `refund_made?/2` at Razorpay, where a failed refund is
+not one; activity `billing.refund_not_made_confirmed`). By a total, "shows" means both
+that it differs from what the ledger holds and that it is at least the part above the
+rows that name the payment. EveryPay's total is the listed refunds or `initial_amount`
+less `standing_amount`, the larger, in the payment's currency, else
+`billing_everypay_account_currency`, else (for this check) the invoice's; without the
+amounts it is unknown and the admin's word is taken. A repeat answered with a refund the
+ledger already counts gets no row: the request is kept in `refunds_dismissed`, so the
+next one under its key is not sent - unless a row already carries that key for the
+payment, or, for a request without a key, has the refund's id or appeared during the
+call with at least the amount sent. A caller's key stays when its request is called not made
 (an entry `"not_made"` in `metadata["refunds_dismissed"]`, which counts as a refund
 nowhere): asked again after another refund was recorded, before or after the
 confirmation, it sends nothing until `confirmed_repeat:` (or take a new key).

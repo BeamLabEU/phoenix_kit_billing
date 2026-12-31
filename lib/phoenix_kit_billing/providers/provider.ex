@@ -299,7 +299,8 @@ defmodule PhoenixKitBilling.Providers.Provider do
 
   Called by the webhook processor after a refund failed and was put back on its
   invoice, so the ledger matches the provider even when a replacement refund was
-  reported (and skipped as already booked) before the failure arrived.
+  reported (and skipped as already booked) before the failure arrived. Also asked
+  before an admin's word that a refund did not go through is taken.
 
   `payment_id` is the id billing recorded the payment under (a charge or a
   payment intent). Returns `{:ok, %{amount_refunded_total: minor_units, currency:
@@ -308,6 +309,16 @@ defmodule PhoenixKitBilling.Providers.Provider do
   Optional: a provider that reports refunds one at a time has no running total.
   """
   @callback refunded_total(payment_id :: String.t()) ::
+              {:ok, %{amount_refunded_total: non_neg_integer(), currency: String.t()}}
+              | {:error, term()}
+
+  @doc """
+  `refunded_total/1` for a caller that knows what the payment was made in:
+  `assumed_currency` stands in when the provider's record names none.
+
+  Optional: only for a provider whose payment record may have no currency.
+  """
+  @callback refunded_total(payment_id :: String.t(), assumed_currency :: String.t() | nil) ::
               {:ok, %{amount_refunded_total: non_neg_integer(), currency: String.t()}}
               | {:error, term()}
 
@@ -333,5 +344,6 @@ defmodule PhoenixKitBilling.Providers.Provider do
                       closable_checkout_session?: 1,
                       expire_checkout_session: 1,
                       refunded_total: 1,
+                      refunded_total: 2,
                       refund_made?: 2
 end

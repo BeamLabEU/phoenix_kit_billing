@@ -1220,6 +1220,74 @@ defmodule PhoenixKitBilling.RefundRepeatRulesTest do
       end
     end
 
+    # The rows that appeared during the call are less than what was asked for: they
+    # are another refund, not ours.
+    test "keeps a request without a key when only another refund was booked meanwhile" do
+      invoice = paid()
+      by_hand(invoice, "40.00", "stripe")
+      attrs = %{amount: "30.00"}
+      lose(invoice, attrs)
+
+      answers([
+        fn conn ->
+          ours = List.first(Agent.get(bank(), & &1.made))
+          dashboard(2000)
+          webhook("stripe", "pi_123")
+
+          conn
+          |> Plug.Conn.put_resp_header("idempotent-replayed", "true")
+          |> Req.Test.json(answer("stripe", ours, "pi_123", 0))
+        end
+      ])
+
+      assert {:ok, [%{transaction: nil}]} = refund(invoice, attrs)
+      assert [%{"amount" => "30.00"}] = stored(invoice).metadata["refunds_dismissed"]
+      assert {:error, {:refund_already_recorded, _}} = refund(invoice, attrs)
+      assert made() == [3000, 2000]
+    end
+
+    test "keeps the earlier entries beside the new one" do
+      invoice = paid()
+      by_hand(invoice, "60.00", "stripe")
+
+      for key <- ["job-1", "job-2"] do
+        lose(invoice, %{amount: "30.00", idempotency_key: key})
+        assert {:ok, [%{transaction: nil}]} = job(invoice, %{idempotency_key: key})
+      end
+
+      assert ["job-1", "job-2"] =
+               Enum.map(stored(invoice).metadata["refunds_dismissed"], & &1["request_key"])
+    end
+
+    test "does not take a row that was there before for the one of this request" do
+      invoice = paid()
+      dashboard(4000)
+      webhook("stripe", "pi_123")
+      by_hand(invoice, "30.00", "stripe")
+      lose(invoice, %{amount: "20.00"})
+
+      assert {:ok, [%{transaction: nil}]} = refund(invoice, %{amount: "20.00"})
+      assert [%{"amount" => "20.00"}] = stored(invoice).metadata["refunds_dismissed"]
+    end
+
+    # The entry is what tells the next refund of the same size from the lost one: its
+    # default key counts it, or the provider answers with the old refund again.
+    test "gives one more refund of the same amount a key of its own" do
+      invoice = paid()
+      by_hand(invoice, "30.00", "stripe")
+      attrs = %{amount: "30.00"}
+      assert {:error, {:refund_already_recorded, held}} = refund(invoice, attrs)
+      lose(invoice, Map.put(attrs, :confirmed_another, held.seen))
+      assert {:ok, [%{transaction: nil}]} = refund(invoice, attrs)
+
+      assert {:error, {:refund_already_recorded, held}} = refund(invoice, attrs)
+
+      assert {:ok, [%{transaction: %Transaction{}}]} =
+               refund(invoice, Map.put(attrs, :confirmed_another, held.seen))
+
+      assert made() == [3000, 3000]
+    end
+
     test "keeps the part of a split refund, whose other part has a row" do
       invoice = paid("stripe", [{"100.00", "pi_x"}, {"30.00", "pi_old"}, {"50.00", "pi_new"}])
       by_hand(invoice, "80.00", "stripe")
