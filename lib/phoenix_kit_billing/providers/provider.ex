@@ -296,7 +296,8 @@ defmodule PhoenixKitBilling.Providers.Provider do
 
   Called by the webhook processor after a refund failed and was put back on its
   invoice, so the ledger matches the provider even when a replacement refund was
-  reported (and skipped as already booked) before the failure arrived.
+  reported (and skipped as already booked) before the failure arrived. Also asked
+  before an admin's word that a refund did not go through is taken.
 
   `payment_id` is the id billing recorded the payment under (a charge or a
   payment intent). Returns `{:ok, %{amount_refunded_total: minor_units, currency:

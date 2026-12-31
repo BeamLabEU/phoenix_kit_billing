@@ -47,9 +47,10 @@ defmodule PhoenixKitBilling.ProviderRefunds do
 
   ## Has this been refunded already
 
-  The ledger rows answer it (and `metadata["refunds_dismissed"]`, the refunds an
-  admin dealt with that are on no row). A row keeps the key of the request that made
-  it, the part sent and the whole asked for.
+  The ledger rows answer it (and `metadata["refunds_dismissed"]`, the refunds on no
+  row: an admin dealt with them, or a repeat was answered with one the ledger already
+  counted). A row keeps the key of the request that made it, the part sent and the
+  whole asked for.
 
   - A caller's own `:idempotency_key` found there sends nothing: the recorded refund
     is returned, or what is left of it (`{:partially_refunded, [], {:remaining, _}}`),
