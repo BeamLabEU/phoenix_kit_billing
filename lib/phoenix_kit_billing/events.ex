@@ -40,8 +40,10 @@ defmodule PhoenixKitBilling.Events do
   - `{:subscription_created, subscription}` - a sign-up went through, its first
     payment included. No `:subscription_renewed` comes with it.
   - `{:subscription_renewed, subscription}` - the current period ends later than it
-    did: the next one was paid (or is free), or the current one was extended
-    (`PhoenixKitBilling.extend_subscription/2`, which keeps `current_period_start`).
+    did: the next one was paid (or is free), the invoice of the last one was voided by a
+    full refund, which closes that period, or the current one was extended
+    (`PhoenixKitBilling.extend_subscription/2`, which keeps `current_period_start`). It
+    does not say that money came in: `PhoenixKitBilling.InvoiceEvents` (`:paid`) does.
   - `{:subscription_status_changed, subscription, old_status, new_status}` - every
     change of the status, a cancellation included.
   - `{:subscription_cancelled, subscription}` - cancelled now (`status` is

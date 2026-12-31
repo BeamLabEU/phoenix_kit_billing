@@ -1043,7 +1043,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   # Its webhook may have booked the payment by now. No attempt is counted: nothing
   # has failed yet.
   defp unanswered_first_charge(%Subscription{} = subscription) do
-    case mark_past_due(subscription, count_attempt: false) do
+    case mark_past_due(subscription, count_attempt: false, signup: true) do
       {:ok, %Subscription{status: "active"} = paid} -> {:ok, paid}
       _past_due -> {:error, {:first_charge_retrying, :charge_unanswered}}
     end
@@ -1322,11 +1322,17 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   # change; when it is the caller's, nobody does.
   defp announce_change(opts) do
     with false <- RepoHelper.repo().in_transaction?(),
-         {before, now} <- Process.delete(@changed),
-         false <- opts[:signup] == true and now.status == "active" do
-      Events.broadcast_subscription_change(before, now)
+         {before, now} <- Process.delete(@changed) do
+      before |> before_signup(now, opts[:signup]) |> Events.broadcast_subscription_change(now)
     end
   end
+
+  # `:subscription_created` announces the first period, so only a change of status is
+  # left to tell: one already announced as past due is active after all.
+  defp before_signup(before, %Subscription{status: "active"} = now, true),
+    do: %{before | current_period_end: now.current_period_end}
+
+  defp before_signup(before, _now, _signup), do: before
 
   defp lock_subscription(%Subscription{uuid: uuid}, repo) do
     from(s in Subscription,
@@ -1444,7 +1450,8 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         )
       end)
 
-    conclude(result, Process.delete(@charged), invoice, mark, opts)
+    if match?({:ok, _committed}, result), do: announce_change(opts)
+    conclude(result, Process.delete(@charged), invoice, mark)
   end
 
   # Under both locks: everything is read again, a session recorded since the close
@@ -1491,9 +1498,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   # After the commit: a notification reports a committed fact, and in a transaction
   # the ledger aborted its write would be lost. `charge` is what `pay` noted when the
   # provider took the money, or could not be asked whether it did.
-  defp conclude(result, charge, invoice, mark, opts) do
-    if match?({:ok, _committed}, result), do: announce_change(opts)
-
+  defp conclude(result, charge, invoice, mark) do
     case {result, charge} do
       {{:ok, {:paid, renewed, amount}}, _taken} ->
         _ = Notifications.payment_received(invoice, amount)

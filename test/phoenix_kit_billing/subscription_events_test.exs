@@ -168,6 +168,18 @@ defmodule PhoenixKitBilling.SubscriptionEventsTest do
     result
   end
 
+  # The charge's mark is older than a live charge could be.
+  defp age_charge(subscription) do
+    invoice = Repo.get_by!(Invoice, subscription_uuid: subscription.uuid)
+    long_ago = DateTime.to_iso8601(in_seconds(-3600))
+
+    invoice
+    |> Ecto.Changeset.change(
+      metadata: put_in(invoice.metadata, ["payment_uncertain", "at"], long_ago)
+    )
+    |> Repo.update!()
+  end
+
   # The events since the last call, in the order they came: a status change as
   # `{old, new}`.
   defp events(acc \\ []) do
@@ -440,14 +452,7 @@ defmodule PhoenixKitBilling.SubscriptionEventsTest do
       assert_raise RuntimeError, fn -> renew(subscription) end
       assert events() == []
 
-      invoice = Repo.get_by!(Invoice, subscription_uuid: subscription.uuid)
-      long_ago = DateTime.to_iso8601(in_seconds(-3600))
-
-      invoice
-      |> Ecto.Changeset.change(
-        metadata: put_in(invoice.metadata, ["payment_uncertain", "at"], long_ago)
-      )
-      |> Repo.update!()
+      age_charge(subscription)
 
       capture_log(fn -> SubscriptionCharge.take_up_abandoned_charges() end)
       assert events() == [{"active", "past_due"}]
@@ -472,6 +477,29 @@ defmodule PhoenixKitBilling.SubscriptionEventsTest do
       result
     end
 
+    # Runs `fun` once, right after the commit that left the subscription past due.
+    defp after_past_due(user, fun) do
+      handler = {__MODULE__, make_ref()}
+      test_pid = self()
+
+      :telemetry.attach(
+        handler,
+        [:phoenix_kit_billing, :test, :repo, :query],
+        fn _event, _measurements, %{query: query}, _config ->
+          if query == "commit" and self() == test_pid and past_due?(user) do
+            :telemetry.detach(handler)
+            fun.()
+          end
+        end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach(handler) end)
+    end
+
+    defp past_due?(user),
+      do: match?(%{status: "past_due"}, Repo.get_by(Subscription, user_uuid: user.uuid))
+
     test "is announced as created alone, its first payment included", context do
       approve()
 
@@ -484,6 +512,14 @@ defmodule PhoenixKitBilling.SubscriptionEventsTest do
 
       assert {:ok, %Subscription{status: "active"}} = sign_up(context)
       assert events() == [:subscription_created]
+    end
+
+    test "is active again, then created, when the webhook paid it after the past due", context do
+      fail()
+      after_past_due(context.user, fn -> charge_webhook(context.user) end)
+
+      assert {:ok, %Subscription{status: "active"}} = sign_up(context)
+      assert events() == [{"active", "past_due"}, {"past_due", "active"}, :subscription_created]
     end
 
     test "is announced as cancelled when the card is declined", context do
@@ -505,8 +541,15 @@ defmodule PhoenixKitBilling.SubscriptionEventsTest do
       assert_raise RuntimeError, fn -> sign_up(context) end
       assert events() == []
 
+      subscription = Repo.get_by!(Subscription, user_uuid: context.user.uuid)
       approve()
-      assert {:ok, _} = renew(Repo.get_by!(Subscription, user_uuid: context.user.uuid))
+
+      # Not while the charge may still be running.
+      assert {:snooze, _} = renew(subscription)
+      assert events() == []
+
+      age_charge(subscription)
+      assert {:ok, _} = renew(subscription)
       assert events() == [:subscription_renewed]
     end
   end
