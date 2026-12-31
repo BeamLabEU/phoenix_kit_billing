@@ -38,10 +38,14 @@ defmodule PhoenixKitBilling.Events do
   renewal run, a dunning retry.
 
   - `{:subscription_created, subscription}` - a sign-up went through, its first
-    payment included. No `:subscription_renewed` comes with it.
+    payment included. It comes alone, unless the provider gave no clear answer and its
+    webhook confirmed the payment a moment later: then the changes to `"past_due"` and
+    back can come first, and a `:subscription_renewed` for the same period too, if a
+    dunning retry took the payment up before the sign-up did. To grant something once
+    per period, go by `current_period_end`.
   - `{:subscription_renewed, subscription}` - the current period ends later than it
-    did: the next one was paid (or is free), the invoice of the last one was voided by a
-    full refund, which closes that period, or the current one was extended
+    did: the next one was paid (or is free), or its invoice was voided by a full refund
+    before the period moved, so nothing is charged for it, or the current one was extended
     (`PhoenixKitBilling.extend_subscription/2`, which keeps `current_period_start`). It
     does not say that money came in: `PhoenixKitBilling.InvoiceEvents` (`:paid`) does.
   - `{:subscription_status_changed, subscription, old_status, new_status}` - every

@@ -426,25 +426,61 @@ defmodule PhoenixKitBilling.SubscriptionEventsTest do
     end
   end
 
-  describe "a charge whose process died" do
-    setup do
-      for {field, value} <- [
-            enabled: "true",
-            api_username: "t",
-            api_secret: "s",
-            account_name: "E"
-          ] do
-        Settings.update_setting("billing_everypay_#{field}", value)
-      end
-
-      options = [plug: {Req.Test, __MODULE__}]
-      Application.put_env(:phoenix_kit_billing, :everypay_req_options, options)
-
-      on_exit(fn ->
-        Application.delete_env(:phoenix_kit_billing, :everypay_req_options)
-        Settings.update_setting("billing_everypay_enabled", "false")
-      end)
+  describe "a period whose invoice a full refund voided" do
+    defp refund!(subscription) do
+      invoice = Repo.get_by!(Invoice, subscription_uuid: subscription.uuid)
+      refund = %{amount: Decimal.new("5.00"), payment_method: "bank", description: "All"}
+      with_log(fn -> {:ok, _} = Billing.record_refund(invoice, refund, nil) end)
+      assert Repo.reload!(invoice).status == "void"
     end
+
+    test "is announced as renewed by the run that moves it on, not by the refund" do
+      subscription = subscription!()
+      approve(fn -> raise "the node went down" end)
+      assert_raise RuntimeError, fn -> renew(subscription) end
+      charge_webhook(%{uuid: subscription.user_uuid})
+      refund!(subscription)
+      assert events() == []
+
+      assert {:ok, _} = renew(subscription)
+      assert events() == [:subscription_renewed]
+    end
+
+    test "is announced as renewed and active again when it was past due" do
+      subscription = subscription!()
+      decline()
+      renew(subscription)
+      invoice = Repo.get_by!(Invoice, subscription_uuid: subscription.uuid)
+      with_log(fn -> {:ok, _} = Billing.mark_invoice_paid(invoice) end)
+      refund!(subscription)
+      assert events() == [{"active", "past_due"}]
+
+      dun(subscription)
+      assert events() == [:subscription_renewed, {"past_due", "active"}]
+    end
+  end
+
+  defp everypay(_context) do
+    for {field, value} <- [
+          enabled: "true",
+          api_username: "t",
+          api_secret: "s",
+          account_name: "E"
+        ] do
+      Settings.update_setting("billing_everypay_#{field}", value)
+    end
+
+    options = [plug: {Req.Test, __MODULE__}]
+    Application.put_env(:phoenix_kit_billing, :everypay_req_options, options)
+
+    on_exit(fn ->
+      Application.delete_env(:phoenix_kit_billing, :everypay_req_options)
+      Settings.update_setting("billing_everypay_enabled", "false")
+    end)
+  end
+
+  describe "a charge whose process died" do
+    setup :everypay
 
     test "is announced as past due when the daily run takes it up, once" do
       subscription = subscription!(provider: "everypay")
@@ -477,8 +513,9 @@ defmodule PhoenixKitBilling.SubscriptionEventsTest do
       result
     end
 
-    # Runs `fun` once, right after the commit that left the subscription past due.
-    defp after_past_due(user, fun) do
+    # Runs `fun` once, right after the first `ending` ("commit", "rollback") of a
+    # transaction at which `reached?` holds.
+    defp after_transaction(ending, reached?, fun) do
       handler = {__MODULE__, make_ref()}
       test_pid = self()
 
@@ -486,7 +523,7 @@ defmodule PhoenixKitBilling.SubscriptionEventsTest do
         handler,
         [:phoenix_kit_billing, :test, :repo, :query],
         fn _event, _measurements, %{query: query}, _config ->
-          if query == "commit" and self() == test_pid and past_due?(user) do
+          if query == ending and self() == test_pid and reached?.() do
             :telemetry.detach(handler)
             fun.()
           end
@@ -516,7 +553,10 @@ defmodule PhoenixKitBilling.SubscriptionEventsTest do
 
     test "is active again, then created, when the webhook paid it after the past due", context do
       fail()
-      after_past_due(context.user, fn -> charge_webhook(context.user) end)
+
+      after_transaction("commit", fn -> past_due?(context.user) end, fn ->
+        charge_webhook(context.user)
+      end)
 
       assert {:ok, %Subscription{status: "active"}} = sign_up(context)
       assert events() == [{"active", "past_due"}, {"past_due", "active"}, :subscription_created]
@@ -551,6 +591,53 @@ defmodule PhoenixKitBilling.SubscriptionEventsTest do
       age_charge(subscription)
       assert {:ok, _} = renew(subscription)
       assert events() == [:subscription_renewed]
+    end
+  end
+
+  describe "a sign-up whose charge could not be noted" do
+    setup :everypay
+
+    # EveryPay gives no clear answer, and the invoice cannot be flagged for it.
+    setup do
+      Repo.query!("""
+      CREATE FUNCTION pkb_test_no_note() RETURNS trigger AS $$
+      BEGIN
+        IF NEW.metadata->'payment_uncertain'->>'reason' <> ':charge_started' THEN
+          RAISE EXCEPTION 'no note';
+        END IF;
+        RETURN NEW;
+      END $$ LANGUAGE plpgsql
+      """)
+
+      Repo.query!("""
+      CREATE TRIGGER pkb_test_no_note BEFORE UPDATE ON phoenix_kit_invoices
+      FOR EACH ROW EXECUTE FUNCTION pkb_test_no_note()
+      """)
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        Req.Test.json(conn, %{"payment_state" => "waiting_for_3ds_response"})
+      end)
+
+      user = fixture_user()
+
+      attrs = %{
+        subscription_type_uuid: plan!().uuid,
+        payment_method_uuid: card!(user, "everypay").uuid
+      }
+
+      %{user: user, attrs: attrs}
+    end
+
+    test "is announced as past due", context do
+      assert {:error, {:payment_uncertain, _}} = sign_up(context)
+      assert events() == [{"active", "past_due"}]
+    end
+
+    test "is announced as created when the webhook paid it meanwhile", %{user: user} = context do
+      after_transaction("rollback", fn -> true end, fn -> charge_webhook(user) end)
+
+      assert {:ok, %Subscription{status: "active"}} = sign_up(context)
+      assert events() == [:subscription_created]
     end
   end
 

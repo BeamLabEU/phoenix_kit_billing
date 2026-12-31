@@ -1018,36 +1018,32 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
         end
 
       {:error, {:charged_not_recorded, _reason}} = error ->
-        case mark_past_due_after_charge(subscription, signup: true) do
-          # The provider's webhook booked it meanwhile: paid after all.
-          {:ok, %Subscription{status: "active"} = paid} -> {:ok, paid}
-          _past_due -> error
-        end
+        subscription |> mark_past_due_after_charge(signup: true) |> unless_paid(error)
 
       # The charge could not be noted: the money may be gone, and the caller must not
       # offer to try again (the form leaves on this shape).
       {:ok, waiting} when waiting in [:payment_uncertain, :payment_under_review] ->
-        {:ok, _past_due} = mark_past_due(subscription, signup: true)
-        {:error, {:payment_uncertain, waiting}}
+        subscription
+        |> mark_past_due(signup: true)
+        |> unless_paid({:error, {:payment_uncertain, waiting}})
 
       # The open checkout could not be closed: nothing was asked of the card.
       {:ok, :checkout_open} ->
         retry_first_charge(subscription, :checkout_open)
 
-      # Stripe gave no clear answer: past due already, the retry queued.
+      # Stripe gave no clear answer: past due already, the retry queued. No attempt is
+      # counted: nothing has failed yet.
       {:ok, :charge_unanswered} ->
-        unanswered_first_charge(subscription)
+        subscription
+        |> mark_past_due(count_attempt: false, signup: true)
+        |> unless_paid({:error, {:first_charge_retrying, :charge_unanswered}})
     end
   end
 
-  # Its webhook may have booked the payment by now. No attempt is counted: nothing
-  # has failed yet.
-  defp unanswered_first_charge(%Subscription{} = subscription) do
-    case mark_past_due(subscription, count_attempt: false, signup: true) do
-      {:ok, %Subscription{status: "active"} = paid} -> {:ok, paid}
-      _past_due -> {:error, {:first_charge_retrying, :charge_unanswered}}
-    end
-  end
+  # What marking a sign-up past due gave: still active, the provider's webhook has booked
+  # the payment meanwhile, and it went through after all.
+  defp unless_paid({:ok, %Subscription{status: "active"} = paid}, _error), do: {:ok, paid}
+  defp unless_paid(_past_due, error), do: error
 
   # Not a refusal (a timeout, a provider outage, a configuration problem): the card may
   # well be good, so the subscription is not ended. It goes past due with the invoice
@@ -1318,7 +1314,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   defp note_change(refused, _before), do: refused
 
   # After a commit. Inside another transaction nothing is final yet: when that one is
-  # the charge's (`:declined` marks the subscription there), `conclude/5` announces the
+  # the charge's (`:declined` marks the subscription there), `settle/5` announces the
   # change; when it is the caller's, nobody does.
   defp announce_change(opts) do
     with false <- RepoHelper.repo().in_transaction?(),
