@@ -6503,3 +6503,38 @@ msgstr "Платёжный провайдер не ответил. Подпис�
 #, elixir-autogen, elixir-format
 msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
 msgstr "Платёжный провайдер не ответил на последнее списание. Тот же запрос повторяется каждый час до %{time} и не может списать деньги дважды. Пока ничего делать не нужно."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the subscription has ended, so the invoice is voided."
+msgstr "Отметка снята: подписка завершена, поэтому счёт аннулирован."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the invoice is not charged again, the subscription is set to cancel."
+msgstr "Отметка снята: по счёту больше не спишут, подписка будет отменена."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the subscription has ended, but the invoice could not be voided and is still open."
+msgstr "Отметка снята: подписка завершена, но счёт не удалось аннулировать, он остаётся открытым."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear and void the invoice"
+msgstr "Снять отметку и аннулировать счёт"
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear the mark"
+msgstr "Снять отметку"
+
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider has not answered the last charge: the invoice can be voided after %{time}, or sooner if the charge is settled first."
+msgstr "Платёжный провайдер не ответил на последнее списание: счёт можно аннулировать после %{time} или раньше, если списание выяснится раньше."
+
+#: lib/phoenix_kit_billing/web/subscription_detail.ex
+#, elixir-autogen, elixir-format
+msgid "This subscription has ended: nothing is charged for it."
+msgstr "Эта подписка завершена: по ней ничего не списывается."

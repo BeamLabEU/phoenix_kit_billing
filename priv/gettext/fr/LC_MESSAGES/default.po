@@ -6347,3 +6347,38 @@ msgstr "Le prestataire de paiement n'a pas répondu. L'abonnement est en retard 
 #, elixir-autogen, elixir-format
 msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
 msgstr "Le prestataire de paiement n'a pas répondu au dernier prélèvement. La même demande est répétée toutes les heures jusqu'au %{time} et ne peut pas prélever l'argent deux fois. Il n'y a rien à faire pour l'instant."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the subscription has ended, so the invoice is voided."
+msgstr "Marque retirée : l'abonnement est terminé, la facture a donc été annulée."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the invoice is not charged again, the subscription is set to cancel."
+msgstr "Marque retirée : la facture ne sera plus prélevée, la résiliation de l'abonnement est programmée."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the subscription has ended, but the invoice could not be voided and is still open."
+msgstr "Marque retirée : l'abonnement est terminé, mais la facture n'a pas pu être annulée et reste ouverte."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear and void the invoice"
+msgstr "Retirer la marque et annuler la facture"
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear the mark"
+msgstr "Retirer la marque"
+
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider has not answered the last charge: the invoice can be voided after %{time}, or sooner if the charge is settled first."
+msgstr "Le prestataire de paiement n'a pas répondu au dernier prélèvement : la facture pourra être annulée après %{time}, ou plus tôt si le sort du prélèvement est connu avant."
+
+#: lib/phoenix_kit_billing/web/subscription_detail.ex
+#, elixir-autogen, elixir-format
+msgid "This subscription has ended: nothing is charged for it."
+msgstr "Cet abonnement est terminé : rien n'est prélevé pour lui."

@@ -6489,3 +6489,38 @@ msgstr "Makseteenuse pakkuja ei vastanud. Tellimus on tähtaja ületanud ja sama
 #, elixir-autogen, elixir-format
 msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
 msgstr "Makseteenuse pakkuja ei vastanud viimasele maksele. Sama päringut korratakse iga tunni järel kuni %{time} ja see ei saa raha kaks korda võtta. Praegu pole midagi teha."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the subscription has ended, so the invoice is voided."
+msgstr "Märge eemaldatud: tellimus on lõppenud, seega on arve tühistatud."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the invoice is not charged again, the subscription is set to cancel."
+msgstr "Märge eemaldatud: arvelt uuesti tasu ei võeta, tellimus on märgitud tühistamisele."
+
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
+msgid "Cleared: the subscription has ended, but the invoice could not be voided and is still open."
+msgstr "Märge eemaldatud: tellimus on lõppenud, kuid arvet ei saanud tühistada ja see on endiselt avatud."
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear and void the invoice"
+msgstr "Eemalda märge ja tühista arve"
+
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Clear the mark"
+msgstr "Eemalda märge"
+
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex
+#, elixir-autogen, elixir-format
+msgid "The payment provider has not answered the last charge: the invoice can be voided after %{time}, or sooner if the charge is settled first."
+msgstr "Makseteenuse pakkuja pole viimasele tasu võtmisele vastanud: arve saab tühistada pärast %{time} või varem, kui makse enne selgub."
+
+#: lib/phoenix_kit_billing/web/subscription_detail.ex
+#, elixir-autogen, elixir-format
+msgid "This subscription has ended: nothing is charged for it."
+msgstr "See tellimus on lõppenud: selle eest tasu ei võeta."

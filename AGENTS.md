@@ -452,7 +452,9 @@ webhook answers handled; an admin marks one dealt with
 (`resolve_unbooked_payment/3`). A charge on a provider without idempotency keys
 (everything but Stripe) that is neither a success nor a refusal sets
 `metadata["payment_uncertain"]` and stops dunning for it; `confirm_no_payment_taken/1`
-clears it and queues a retry. A provider module that knows no money moved says so:
+clears it and queues a retry, or, on a cancelled subscription's invoice, voids it. A
+payment the webhook records for a cancelled subscription's invoice is also reported to
+admins (`:subscription_ended`), to be refunded at the provider. A provider module that knows no money moved says so:
 `{:error, {:not_charged, reason}}` when the payment call itself was refused
 (Razorpay's 400 `BAD_REQUEST_ERROR`) — a refusal, so a first charge ends the
 subscription as with any other provider — and
@@ -592,7 +594,10 @@ and skips an invoice of it that is in the trash, making a new one.
   share. A period has one invoice, found by `subscription_uuid` and
   `metadata["period_end"]`, which also records the billing length the period moves
   by (`metadata["interval"]`, `["interval_count"]`), committed before the provider call so no counter waits on
-  a charge and a retry finds it. A period paid some other way is not charged again. A
+  a charge and a retry finds it. A period paid some other way is not charged again,
+  nor is one whose invoice a full refund voided (`metadata["voided_by_refund"]`, no
+  other invoice of the period standing): the subscription moves on without a charge,
+  unless it is set to cancel. A
   decline is a handled outcome, never `{:error, _}` from `perform/1`: Oban would
   retry it within seconds and use up the dunning attempts. A charge the ledger refused
   (`:charged_not_recorded`) is not retried at all.

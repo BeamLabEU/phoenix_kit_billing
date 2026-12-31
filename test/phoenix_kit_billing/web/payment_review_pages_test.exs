@@ -9,6 +9,8 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
   use PhoenixKitBilling.LiveCase, async: false
   use Oban.Testing, repo: PhoenixKitBilling.Test.Repo
 
+  import PhoenixKitBilling.ActivityLogAssertions
+
   alias PhoenixKit.Settings
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.{CheckoutClosing, Invoice, InvoiceLinks, Subscription}
@@ -410,6 +412,137 @@ defmodule PhoenixKitBilling.Web.PaymentReviewPagesTest do
       resumed = Repo.get!(Subscription, subscription.uuid)
       assert resumed.status == "active"
       assert DateTime.compare(resumed.current_period_end, ended) == :gt
+    end
+  end
+
+  describe "a subscription that is ending or has ended" do
+    # A past-due subscription whose period invoice carries a mark.
+    defp marked_subscription!(user, subscription_attrs, mark_reason \\ :timeout) do
+      ends = DateTime.utc_now() |> DateTime.add(-3600, :second) |> DateTime.truncate(:second)
+
+      {:ok, type} =
+        Billing.create_subscription_type(%{
+          name: "Plan",
+          slug: "plan-#{System.unique_integer([:positive])}",
+          price: Decimal.new("5.00"),
+          currency: "EUR"
+        })
+
+      {:ok, subscription} =
+        Billing.create_subscription(user.uuid, %{subscription_type_uuid: type.uuid, trial_days: 3})
+
+      subscription =
+        subscription
+        |> Ecto.Changeset.change(
+          Map.merge(%{status: "past_due", current_period_end: ends}, subscription_attrs)
+        )
+        |> Repo.update!()
+
+      {:ok, invoice} =
+        Billing.create_invoice(user.uuid, %{
+          subscription_uuid: subscription.uuid,
+          total: Decimal.new("5.00"),
+          currency: "EUR",
+          status: "sent",
+          metadata: %{"period_end" => DateTime.to_iso8601(ends)}
+        })
+
+      {:ok, invoice} = Billing.put_payment_uncertain(invoice, "stripe", mark_reason)
+      {subscription, invoice}
+    end
+
+    defp clear_mark(view) do
+      view |> form("#invoice-confirm-no-payment", %{"checked" => "true"}) |> render_submit()
+      view |> element("#flash-info") |> render()
+    end
+
+    test "the subscription page offers no retry, only the invoice", %{conn: conn, user: user} do
+      for attrs <- [
+            %{cancel_at_period_end: true},
+            %{status: "cancelled", cancelled_at: DateTime.truncate(DateTime.utc_now(), :second)}
+          ] do
+        {subscription, invoice} = marked_subscription!(user, attrs)
+        {:ok, view, _html} = live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}")
+
+        assert has_element?(view, "#subscription-payment-uncertain a[href*='#{invoice.uuid}']")
+        refute has_element?(view, "#subscription-confirm-no-payment")
+      end
+    end
+
+    test "a retry asked from a page read before the end says it has ended",
+         %{conn: conn, user: user} do
+      {subscription, invoice} = marked_subscription!(user, %{})
+      {:ok, view, _html} = live(conn, "/en/admin/billing/subscriptions/#{subscription.uuid}")
+
+      {:ok, _} =
+        Billing.cancel_subscription(Repo.get!(Subscription, subscription.uuid), immediately: true)
+
+      view |> form("#subscription-confirm-no-payment", %{"checked" => "true"}) |> render_submit()
+
+      assert view |> element("#flash-error") |> render() =~ "has ended"
+      assert Invoice.payment_uncertain(Billing.get_invoice!(invoice.uuid))
+    end
+
+    test "clearing the mark of an ended one says the invoice is voided",
+         %{conn: conn, user: user} do
+      {_subscription, invoice} = marked_subscription!(user, %{status: "cancelled"})
+      {:ok, view, html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+
+      assert html =~ "Clear and void the invoice"
+      flash = clear_mark(view)
+
+      assert flash =~ "voided"
+      refute flash =~ "charged again"
+      assert Billing.get_invoice!(invoice.uuid).status == "void"
+      assert_activity_logged("billing.invoice_voided", resource_uuid: invoice.uuid)
+    end
+
+    test "says that the invoice stays open when it cannot be voided",
+         %{conn: conn, user: user} do
+      {_subscription, invoice} = marked_subscription!(user, %{status: "cancelled"})
+
+      {:ok, _} =
+        Billing.record_payment(
+          invoice,
+          %{amount: Decimal.new("2.00"), payment_method: "bank"},
+          nil
+        )
+
+      {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+      flash = clear_mark(view)
+
+      assert flash =~ "could not be voided and is still open"
+      assert Billing.get_invoice!(invoice.uuid).status == "sent"
+      refute_activity_logged("billing.invoice_voided", resource_uuid: invoice.uuid)
+    end
+
+    test "clearing the mark of one set to cancel promises no charge", %{conn: conn, user: user} do
+      {_subscription, invoice} = marked_subscription!(user, %{cancel_at_period_end: true})
+      {:ok, view, html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+
+      refute html =~ "allow charging again"
+      flash = clear_mark(view)
+
+      assert flash =~ "not charged again"
+      refute flash =~ "paid or charged"
+      assert Billing.get_invoice!(invoice.uuid).status == "sent"
+    end
+
+    test "a void refused while the charge is asked about names the time",
+         %{conn: conn, user: user} do
+      {_subscription, invoice} = marked_subscription!(user, %{}, :charge_unanswered)
+      request = %{"first_sent_at" => DateTime.to_iso8601(DateTime.utc_now())}
+      metadata = put_in(invoice.metadata, ["payment_uncertain", "request"], request)
+      invoice |> Ecto.Changeset.change(metadata: metadata) |> Repo.update!()
+
+      {:ok, view, _html} = live(conn, "/en/admin/billing/invoices/#{invoice.uuid}")
+      render_click(view, "open_void_modal", %{})
+      render_submit(view, "void_invoice", %{"reason" => "Test", "void_reviewed" => "true"})
+      flash = view |> element("#flash-error") |> render()
+
+      assert flash =~ "can be voided after"
+      refute flash =~ "try again in a minute"
+      assert Billing.get_invoice!(invoice.uuid).status == "sent"
     end
   end
 

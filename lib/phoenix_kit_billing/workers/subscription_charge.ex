@@ -10,6 +10,12 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   a period paid some other way (*Mark paid*, or the webhook of a charge whose worker
   crashed) is not charged again.
 
+  A period whose invoice a full refund voided, with no other invoice of it left
+  standing, is closed: what was taken was given back, so the subscription moves on with
+  no invoice and no charge, and an operator cancels it separately if it is to end. That
+  holds for an invoice paid only in part, too. One set to cancel is not moved on. A
+  refund that failed at the provider, and a void by hand, leave the period to be charged.
+
   It takes two transactions:
 
     1. Under the subscription's row lock, find or create the invoice, and commit. The
@@ -608,7 +614,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
           :end | {:ok, :charge_unanswered} | {:snooze, pos_integer()}
   def ask_again_before_ending(%Subscription{} = subscription) do
     with %Invoice{} = invoice <- find_period_invoice(subscription),
-         true <- resend_pending?(Invoice.payment_uncertain(invoice)) do
+         true <- charge_in_progress?(Invoice.payment_uncertain(invoice)) do
       case take_up_charge(invoice) do
         :resend ->
           resend_later(invoice, 0)
@@ -693,6 +699,14 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   # Paid: the money is booked, and the mark of a charge says nothing any more.
   defp claim_locked(%Invoice{status: "paid"} = invoice, _locked, _description),
     do: {:ok, drop_charge_mark(invoice), nil}
+
+  # Closed by a full refund: nothing to ask of the card.
+  defp claim_locked(
+         %Invoice{status: "void", metadata: %{"voided_by_refund" => %{}}} = invoice,
+         _locked,
+         _description
+       ),
+       do: {:ok, invoice, nil}
 
   defp claim_locked(%Invoice{} = invoice, %Subscription{} = locked, description) do
     case Invoice.payment_uncertain(invoice) do
@@ -877,12 +891,29 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   end
 
   @doc """
-  Whether the subscription's current period has a paid invoice: `run/2` would move it
-  to the next period without a charge.
+  Whether the current period needs no charge: its invoice is paid, or a full refund
+  voided it - what was taken was given back, so the period is closed and is not billed
+  again. A refund that failed at the provider takes that marker off, and a void by hand
+  never had it. A subscription set to cancel is not moved on by a refund: it ends.
   """
   @spec period_paid?(Subscription.t()) :: boolean()
-  def period_paid?(%Subscription{} = subscription) do
-    match?(%Invoice{status: "paid"}, find_period_invoice(subscription))
+  def period_paid?(%Subscription{} = subscription), do: closing_invoice(subscription) != nil
+
+  # The invoice that closes the current period: a paid one, or, with no invoice of the
+  # period left standing, the one a full refund voided.
+  defp closing_invoice(%Subscription{} = subscription) do
+    case find_period_invoice(subscription) do
+      %Invoice{status: "paid"} = paid ->
+        paid
+
+      nil ->
+        if Subscription.cancelling?(subscription),
+          do: nil,
+          else: find_refunded_invoice(subscription)
+
+      _open ->
+        nil
+    end
   end
 
   @doc """
@@ -1204,7 +1235,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   defp keep_paid(%Subscription{status: "paused"} = stored), do: {:ok, stored}
 
   defp keep_paid(%Subscription{} = stored),
-    do: next_period(stored, find_period_invoice(stored), RepoHelper.repo())
+    do: next_period(stored, closing_invoice(stored), RepoHelper.repo())
 
   # Called after the provider was asked, so it must not raise. Kept between no grace
   # and a century: `DateTime.add/3` cannot take an arbitrary number of days.
@@ -1256,7 +1287,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   end
 
   defp period_invoice(%Subscription{} = subscription) do
-    case find_period_invoice(subscription) do
+    case find_period_invoice(subscription) || find_refunded_invoice(subscription) do
       nil -> bill_period(subscription)
       invoice -> {:ok, invoice}
     end
@@ -1278,6 +1309,20 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
     from(i in Invoice,
       where: i.subscription_uuid == ^uuid and i.status != "void" and is_nil(i.trashed_at),
       where: fragment("?->>'period_end' = ?", i.metadata, ^period_end),
+      order_by: [desc: i.inserted_at, desc: i.uuid],
+      limit: 1
+    )
+    |> RepoHelper.repo().one()
+  end
+
+  # The period's invoice a full refund voided (`metadata["voided_by_refund"]`), or nil.
+  defp find_refunded_invoice(%Subscription{uuid: uuid} = subscription) do
+    period_end = period_key(subscription)
+
+    from(i in Invoice,
+      where: i.subscription_uuid == ^uuid and i.status == "void" and is_nil(i.trashed_at),
+      where: fragment("?->>'period_end' = ?", i.metadata, ^period_end),
+      where: fragment("?->'voided_by_refund' IS NOT NULL", i.metadata),
       order_by: [desc: i.inserted_at, desc: i.uuid],
       limit: 1
     )
@@ -1497,6 +1542,20 @@ defmodule PhoenixKitBilling.Workers.SubscriptionCharge do
   # Paid since the invoice was found, or before: the money is in, nothing is charged.
   defp pay(%Subscription{} = locked, %Invoice{status: "paid"} = invoice, _marked, _opts, repo) do
     next_period(locked, invoice, repo)
+  end
+
+  # The money was given back: the period is closed, so the subscription moves on with no
+  # charge. One set to cancel stays where it is, and ends.
+  defp pay(
+         %Subscription{} = locked,
+         %Invoice{status: "void", metadata: %{"voided_by_refund" => %{}}} = invoice,
+         _marked,
+         _opts,
+         repo
+       ) do
+    if Subscription.cancelling?(locked),
+      do: {:ok, :skipped},
+      else: next_period(locked, invoice, repo)
   end
 
   defp pay(%Subscription{} = locked, %Invoice{} = invoice, marked, opts, repo) do
