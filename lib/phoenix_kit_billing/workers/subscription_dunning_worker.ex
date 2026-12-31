@@ -380,11 +380,13 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
   # try or the end. Stopping here on the last attempt left the subscription past due
   # for good, and `active?/1` counts that as in service.
   #
-  # Only a job that is still to run keeps the slot, so two are never queued side by side.
+  # Only a job that is still to run keeps the slot, and keeps it however long it has
+  # waited (the worker's own period is an hour), so a second next day is not queued
+  # beside it.
   # Not `:executing`: a retry queued to run at once (the period's invoice paid, a wait
   # ended) schedules the next day while it is still executing, would conflict with
-  # itself, and leave the subscription past due with nothing queued. Not `:completed`:
-  # the job that flagged the invoice finished within the hour before
+  # itself, and leave the subscription past due with nothing queued.
+  # Not `:completed`: the job that flagged the invoice finished within the hour before
   # `checkout.session.expired` or "no payment was taken", and would do the same.
   defp schedule_next_retry(%Subscription{} = subscription) do
     states = [:available, :scheduled, :retryable]
@@ -393,7 +395,7 @@ defmodule PhoenixKitBilling.Workers.SubscriptionDunningWorker do
       subscription_uuid: subscription.uuid,
       period_end: DateTime.to_iso8601(subscription.current_period_end)
     }
-    |> __MODULE__.new(schedule_in: 86_400, unique: [states: states])
+    |> __MODULE__.new(schedule_in: 86_400, unique: [period: :infinity, states: states])
     |> Oban.insert()
     |> case do
       {:ok, _job} ->

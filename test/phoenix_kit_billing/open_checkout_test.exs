@@ -610,6 +610,18 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
       assert stored(subscription).renewal_attempts == counted + 2
       assert [%{state: "scheduled"}] = dunning_queued()
     end
+
+    test "leaves the next day to a retry that has been waiting for more than an hour" do
+      subscription = past_due!(due!())
+      declines()
+      queue_retry!(subscription, schedule_in: 86_400)
+      Repo.query!("update oban_jobs set inserted_at = inserted_at - interval '2 hours'")
+
+      queue_retry!(subscription, unique: [states: [:available]])
+      run_queued()
+
+      assert [%{state: "scheduled"}] = dunning_queued()
+    end
   end
 
   # A run that claims an invoice under a flag marks nothing. Should the flag go before
