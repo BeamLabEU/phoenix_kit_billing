@@ -537,4 +537,108 @@ defmodule PhoenixKitBilling.SubscriptionRefundedPeriodTest do
       assert %Subscription{status: "cancelled", current_period_end: ^ends} = stored(subscription)
     end
   end
+
+  # -- which invoice closes it, and for how long --------------------------------
+
+  describe "the invoice that closes a period" do
+    # A past-due period paid by hand and given back before anything moved it.
+    defp refunded_past_due! do
+      subscription = due!()
+      stripe(declined())
+      renew(subscription)
+      capture_log(fn -> {:ok, _} = Billing.mark_invoice_paid(invoice(subscription)) end)
+      refund!(subscription)
+      subscription
+    end
+
+    test "is this subscription's, not another's with the same end" do
+      refunded = refunded_past_due!()
+      other = due!()
+
+      other =
+        other
+        |> Ecto.Changeset.change(current_period_end: stored(refunded).current_period_end)
+        |> Repo.update!()
+
+      stripe(succeeded())
+      refute SubscriptionCharge.period_paid?(other)
+      run_everything(other)
+
+      assert charges() == 1
+      assert [%Invoice{status: "paid"}] = invoices(other)
+    end
+
+    test "is not the refunded one while another invoice of the period stands" do
+      subscription = refunded_past_due!()
+      refunded = invoice(subscription)
+
+      capture_log(fn ->
+        {:ok, _} =
+          Billing.create_invoice(refunded.user_uuid, %{
+            subscription_uuid: subscription.uuid,
+            total: Decimal.new("5.00"),
+            subtotal: Decimal.new("5.00"),
+            currency: "EUR",
+            status: "sent",
+            metadata: Map.take(refunded.metadata, ["period_end", "interval", "interval_count"])
+          })
+      end)
+
+      stripe(succeeded())
+      refute SubscriptionCharge.period_paid?(stored(subscription))
+      run_everything(subscription)
+
+      assert charges() == 1
+      assert Enum.map(invoices(subscription), & &1.status) == ["void", "paid"]
+    end
+
+    # The refunded invoice says a year, the plan says a month. Three ways close a period:
+    # the dunning job a past-due one, a charge run an active one, and a job that was
+    # about to mark it past due.
+    for {how, status} <- [
+          {:dunning_job, "past_due"},
+          {:charge_run, "active"},
+          {:late_past_due_mark, "active"}
+        ] do
+      test "moves the subscription by its own length (#{how})" do
+        subscription = refunded_past_due!()
+        refunded = invoice(subscription)
+
+        refunded
+        |> Ecto.Changeset.change(
+          metadata: Map.merge(refunded.metadata, %{"interval" => "year", "interval_count" => 1})
+        )
+        |> Repo.update!()
+
+        current =
+          stored(subscription)
+          |> Ecto.Changeset.change(status: unquote(status))
+          |> Repo.update!()
+
+        stripe(succeeded())
+        close_by(unquote(how), current)
+
+        assert charges() == 0
+        moved = stored(subscription)
+        assert moved.status == "active"
+
+        assert DateTime.diff(moved.current_period_end, current.current_period_end, :day) > 360
+      end
+    end
+
+    defp close_by(:dunning_job, current) do
+      capture_log(fn ->
+        perform_job(SubscriptionDunningWorker, %{
+          subscription_uuid: current.uuid,
+          period_end: DateTime.to_iso8601(current.current_period_end)
+        })
+      end)
+    end
+
+    defp close_by(:charge_run, current), do: renew(current)
+
+    defp close_by(:late_past_due_mark, current) do
+      {:ok, _} = SubscriptionCharge.mark_past_due(current)
+    end
+  end
 end

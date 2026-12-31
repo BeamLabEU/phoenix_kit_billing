@@ -6489,23 +6489,37 @@ msgstr "The payment provider did not answer. The subscription is past due and th
 msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
 msgstr "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
 
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
 msgid "Cleared: the subscription has ended, so the invoice is voided."
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
 msgid "Cleared: the invoice is not charged again, the subscription is set to cancel."
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
 msgid "Cleared: the subscription has ended, but the invoice could not be voided and is still open."
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
 msgid "Clear and void the invoice"
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
 msgid "Clear the mark"
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex
+#, elixir-autogen, elixir-format
 msgid "The payment provider has not answered the last charge: the invoice can be voided after %{time}, or sooner if the charge is settled first."
 msgstr ""
 
+#: lib/phoenix_kit_billing/web/subscription_detail.ex
+#, elixir-autogen, elixir-format
 msgid "This subscription has ended: nothing is charged for it."
 msgstr ""

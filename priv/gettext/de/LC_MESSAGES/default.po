@@ -6348,23 +6348,37 @@ msgstr "Der Zahlungsanbieter hat nicht geantwortet. Das Abonnement ist überfäl
 msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
 msgstr "Der Zahlungsanbieter hat auf die letzte Abbuchung nicht geantwortet. Dieselbe Anfrage wird bis %{time} stündlich wiederholt und kann das Geld nicht zweimal abbuchen. Es ist noch nichts zu tun."
 
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
 msgid "Cleared: the subscription has ended, so the invoice is voided."
-msgstr ""
+msgstr "Vermerk entfernt: Das Abonnement ist beendet, daher wurde die Rechnung storniert."
 
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
 msgid "Cleared: the invoice is not charged again, the subscription is set to cancel."
-msgstr ""
+msgstr "Vermerk entfernt: Die Rechnung wird nicht erneut abgebucht, das Abonnement ist zur Kündigung vorgemerkt."
 
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
 msgid "Cleared: the subscription has ended, but the invoice could not be voided and is still open."
-msgstr ""
+msgstr "Vermerk entfernt: Das Abonnement ist beendet, aber die Rechnung konnte nicht storniert werden und ist noch offen."
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
 msgid "Clear and void the invoice"
-msgstr ""
+msgstr "Vermerk entfernen und Rechnung stornieren"
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
 msgid "Clear the mark"
-msgstr ""
+msgstr "Vermerk entfernen"
 
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex
+#, elixir-autogen, elixir-format
 msgid "The payment provider has not answered the last charge: the invoice can be voided after %{time}, or sooner if the charge is settled first."
-msgstr ""
+msgstr "Der Zahlungsanbieter hat auf die letzte Abbuchung nicht geantwortet: Die Rechnung kann nach %{time} storniert werden, oder früher, wenn die Abbuchung vorher geklärt wird."
 
+#: lib/phoenix_kit_billing/web/subscription_detail.ex
+#, elixir-autogen, elixir-format
 msgid "This subscription has ended: nothing is charged for it."
-msgstr ""
+msgstr "Dieses Abonnement ist beendet: Dafür wird nichts abgebucht."

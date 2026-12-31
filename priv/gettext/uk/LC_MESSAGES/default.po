@@ -6361,23 +6361,37 @@ msgstr "Платіжний провайдер не відповів. Підпи�
 msgid "The payment provider did not answer the last charge. The same request is repeated every hour until %{time}, and cannot take the money twice. There is nothing to do yet."
 msgstr "Платіжний провайдер не відповів на останнє списання. Той самий запит повторюється щогодини до %{time} і не може списати кошти двічі. Поки нічого робити не потрібно."
 
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
 msgid "Cleared: the subscription has ended, so the invoice is voided."
 msgstr "Позначку знято: підписка завершена, тому рахунок анульовано."
 
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
 msgid "Cleared: the invoice is not charged again, the subscription is set to cancel."
 msgstr "Позначку знято: за рахунком більше не спишуть, підписку буде скасовано."
 
+#: lib/phoenix_kit_billing/web/invoice_detail/helpers.ex
+#, elixir-autogen, elixir-format
 msgid "Cleared: the subscription has ended, but the invoice could not be voided and is still open."
 msgstr "Позначку знято: підписка завершена, але рахунок не вдалося анулювати, він залишається відкритим."
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
 msgid "Clear and void the invoice"
 msgstr "Зняти позначку й анулювати рахунок"
 
+#: lib/phoenix_kit_billing/web/invoice_detail.html.heex
+#, elixir-autogen, elixir-format
 msgid "Clear the mark"
 msgstr "Зняти позначку"
 
+#: lib/phoenix_kit_billing/web/invoice_detail/actions.ex
+#, elixir-autogen, elixir-format
 msgid "The payment provider has not answered the last charge: the invoice can be voided after %{time}, or sooner if the charge is settled first."
 msgstr "Платіжний провайдер не відповів на останнє списання: рахунок можна анулювати після %{time} або раніше, якщо списання з’ясується раніше."
 
+#: lib/phoenix_kit_billing/web/subscription_detail.ex
+#, elixir-autogen, elixir-format
 msgid "This subscription has ended: nothing is charged for it."
 msgstr "Цю підписку завершено: за нею нічого не списується."
