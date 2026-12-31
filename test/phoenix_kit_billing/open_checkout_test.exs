@@ -17,8 +17,8 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
   alias PhoenixKitBilling, as: Billing
   alias PhoenixKitBilling.CheckoutClosing
   alias PhoenixKitBilling.Errors
-  alias PhoenixKitBilling.Providers
   alias PhoenixKitBilling.{Invoice, PaymentMethod, Subscription, WebhookProcessor}
+  alias PhoenixKitBilling.Providers
   alias PhoenixKitBilling.Providers.Types.CheckoutSession
   alias PhoenixKitBilling.Web.InvoiceDetail.Helpers
 
@@ -1147,6 +1147,38 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
       assert_live_page_gone(invoice)
     end
 
+    test "because sessions kept being opened while it closed them" do
+      invoice = sent_invoice!() |> with_session("cs_0")
+
+      Req.Test.stub(__MODULE__, fn conn ->
+        opened = Process.get(:opened, 0) + 1
+        Process.put(:opened, opened)
+        current = stored(invoice)
+
+        record = %{
+          "provider" => "stripe",
+          "provider_session_id" => "cs_#{opened}",
+          "created_at" => ago(0),
+          "expires_at" => ago(-3600)
+        }
+
+        current
+        |> Ecto.Changeset.change(metadata: CheckoutClosing.replace(current.metadata, record))
+        |> Repo.update!()
+
+        Req.Test.json(conn, %{"status" => "expired"})
+      end)
+
+      capture_log(fn ->
+        assert {:error, :checkout_reopened} = Billing.void_invoice(stored(invoice), "x")
+      end)
+
+      assert stored(invoice).status == "sent"
+      records = CheckoutClosing.records(stored(invoice).metadata)
+      first = Enum.find(records, &(&1["provider_session_id"] == "cs_0"))
+      assert first["closed_reason"] == "void_refused"
+    end
+
     test "leaves open what the provider did not confirm closed" do
       invoice = sent_invoice!()
       two_sessions(invoice, "cs_old", "cs_live")
@@ -2030,6 +2062,22 @@ defmodule PhoenixKitBilling.OpenCheckoutTest do
       assert stored(invoice).status == "void"
       row = assert_activity_logged("billing.invoice_voided", resource_uuid: invoice.uuid)
       assert row.actor_uuid == nil
+    end
+
+    test "of an ended subscription whose invoice is void already just ends the wait" do
+      {subscription, invoice} = left_unanswered()
+
+      stored(invoice) |> Ecto.Changeset.change(status: "void") |> Repo.update!()
+
+      capture_log(fn ->
+        {:ok, _} = Billing.cancel_subscription(stored(subscription), immediately: true)
+      end)
+
+      log = expired_event(invoice, "cs_past")
+
+      assert flag(invoice) == nil
+      refute log =~ "left open"
+      refute_activity_logged("billing.invoice_voided", resource_uuid: invoice.uuid)
     end
 
     test "leaves the wait while another session is unaccounted for" do

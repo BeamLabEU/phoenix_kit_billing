@@ -5636,8 +5636,6 @@ defmodule PhoenixKitBilling do
 
   # Closes the open checkout session (outside any lock), then voids under the
   # lock - provided no other session was opened in between, which goes round again.
-  defp void_closing_checkout(_invoice, _reason, _opts, 0), do: {:error, :checkout_reopened}
-
   defp void_closing_checkout(invoice, reason, opts, rounds) do
     with {:ok, handled} <- close_open_checkout(invoice, opts) do
       # A transaction so the durable event commits with the void.
@@ -5647,7 +5645,7 @@ defmodule PhoenixKitBilling do
       end
 
       case unwrap_transaction(void) do
-        {:error, :checkout_reopened} ->
+        {:error, :checkout_reopened} when rounds > 1 ->
           void_closing_checkout(invoice, reason, opts, rounds - 1)
 
         {:error, _} = refusal ->
