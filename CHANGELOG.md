@@ -4,6 +4,109 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.33.0 - 2027-01-01
+
+Charges, refunds and payment links that cannot be taken twice when a provider's answer is lost,
+plan changes made from the subscription page, and events for renewals and status changes.
+There is no new billing migration.
+
+**Upgrading.**
+
+- **Requires `phoenix_kit >= 3.15.0 and < 4.0.0`** (was `>= 3.14.1`). Update core together with
+  this release (`mix deps.update phoenix_kit`).
+- **Subscribe Stripe's webhook to `checkout.session.expired`.** It ends a wait for a session
+  Stripe could not answer for; without it an admin has to.
+- **More work can wait for an admin.** A charge, refund or checkout session whose outcome the
+  provider cannot tell is held on its invoice, and the page says what to check. Nothing is charged
+  or refunded again meanwhile.
+- **Voiding can be refused** while a checkout on the invoice was paid through or cannot be closed
+  (`:checkout_completed`, `{:checkout_not_closed, reason}`), or while a charge is under way.
+- **A charge is refused inside the caller's own transaction**, where a rollback would lose the
+  record of it.
+- **A customer without a payment method is notified of each renewal invoice**. Nobody was
+  told before, and dunning ended the subscription some days later.
+- **Trials are limited to 365 days**, and a plan's billing interval cannot change while a
+  subscription that is not cancelled is on it.
+- **The default tax rate is read one way**: 0 to 100, with a comma or a dot. "24,5" used to be
+  charged as 24%. A stored value that cannot be read is shown on the settings page, and an order
+  that would take it is not saved.
+- **Delayed payment methods (SEPA, ACH, Bacs) are not fully supported yet**; see the README before
+  switching one on in the Stripe dashboard.
+
+### Added
+
+- **`Billing.user_has_feature?/2`, `Billing.user_features/1` and `Subscription.in_service?/2`**, to
+  open a part of a product to subscribers. `Subscription.active?/1` looks at the status only, and
+  says yes to a past-due subscription whose grace period is over.
+- **Subscription events are sent**: `:subscription_renewed` and `:subscription_status_changed` were
+  declared and never broadcast. Each goes out once, after the commit. The `Events` moduledoc says
+  what each one means.
+- `update_order/3` takes `:expected_currency` and writes nothing when the stored order is in another.
+
+### Changed
+
+- **A subscription's plan can be changed from its page**, at the price shown there; when the price
+  or interval changed meanwhile, the page shows the new one and asks again. A paid period moves by
+  the length its invoice was made for.
+- **One payment link at a time.** A live link is handed out again, and the provider is asked about
+  earlier ones before a new one is made.
+- The EveryPay account currency is a menu of the site's currencies, and the PayPal card says it has
+  no pay button.
+- Lists, dialogs, badges and dates use core's components.
+
+### Fixed
+
+**Charges**
+
+- **A charge with no clear answer is no longer retried as a new one.** At Stripe the same request is
+  repeated under the same key for 23 hours; elsewhere, or after that, an admin is asked. Before, the
+  next day's retry could take the money twice.
+- **A process that dies in the middle of a charge no longer leads to a second charge**, and a charge
+  that was taken but could not be recorded stays on its invoice.
+- **A billing job no longer writes over a subscription that changed while the provider was asked.**
+- **A period whose invoice was fully refunded is not billed again.**
+- **A subscription set to cancel is not charged**, and a payment that lands for an ended one is
+  reported to admins.
+- Dunning queues one next day, not two or none.
+
+**Refunds**
+
+- **A refund whose answer was lost is not made a second time.** Further refunds wait until its outcome
+  is known, and the ledger is asked before one is sent. Razorpay now gets the idempotency key.
+- A refund that was made and not booked can be confirmed as such.
+
+**Checkout**
+
+- **A payment page left open is closed when the invoice is paid another way**, Razorpay payment links
+  included, so a customer cannot pay twice.
+
+**Orders, plans and currencies**
+
+- **Saving an order no longer changes its currency** when that currency was disabled, or when another
+  admin changed it meanwhile; the subscription type form had the same fault.
+- **Saving a billing profile with no country no longer stores EE**, which sets the tax of new orders.
+  A customer cannot take the country off a profile.
+- An order's exchange rate and base total follow its new total or currency.
+- A rate refresh that overlaps a change of the base currency writes nothing, and the two no longer
+  deadlock. The default currency cannot be disabled.
+- **Setting the default billing profile again no longer leaves the user with none.**
+- **The first invoice number of a year** no longer counts invoices with other prefixes.
+
+**Admin pages**
+
+- **Extend, Cancel, Pause and the edit form refuse to act on a subscription that changed since the page
+  was opened**, and show what is stored.
+- A plan cannot be deleted while a sign-up or a plan change is taking it.
+- A hand-edited address, a grace period or a price that is not a number no longer crashes a page or a
+  job. A ticked trial with no days is refused; it used to charge at once.
+
+**Logs and hosts**
+
+- **Provider replies no longer reach the log** or the failed-payment notification. They hold what the
+  buyer typed.
+- **`mix phoenix_kit.update` no longer takes an unreadable database for a missing installation.** The migration version is read through core's `ModuleChain`, which raises when it cannot read it. A failed read used to count as "not installed", which could produce a migration whose rollback drops the module's tables.
+- **Billing jobs are queued on a host whose Oban tables are older than Oban's schema version 14.** The insert named a job state such a schema does not have and was refused.
+
 ## 0.32.0 - 2026-12-28
 
 Payments that cannot be booked safely are held for an admin instead of being booked or dropped,
